@@ -56,47 +56,33 @@ The engine is pre-1.0. Protocols follow the buf compatibility rules (wire-compat
 changes only). The Go API in `pkg/` may change between minor versions; breaking changes are
 listed in the release notes. Distributions should pin a released version.
 
-## Building the private SaaS repository
+## Building a distribution
 
-Suggested layout of the private repository:
-
-```
-sancho-cloud/                      (private)
-  go.mod                           requires github.com/nomukaiki/sancho-observer vX.Y.Z
-  cmd/monitor/main.go              monitor.NewHandler + cloud auth middleware/interceptors
-  cmd/collector/main.go            collector.NewService with a quota-enforcing Verifier
-  cmd/migrate/main.go              engine migrations, then migrations.Set{Namespace: "cloud"}
-  cmd/admin/                       operator back office (service)
-  internal/auth, internal/billing  hosted-only code
-  migrations/{postgres,clickhouse} cloud tables (NNNN_name.sql)
-  proto/sancho/cloud/v1/           cloud-only APIs (accounts, billing, admin)
-  admin/                           admin web app
-  site/                            marketing website
-  web/                             optional: branded build of the engine UI
-  deploy/                          production infrastructure
-```
+A distribution (for example a hosted service) is its own Go module that depends on a tagged
+engine release, wires its own authentication, quotas and extra services through the
+extension points above, and keeps its own migrations and protos in separate namespaces.
 
 How it consumes the engine:
 
 - **Go**: a normal module dependency on a tagged release. For local work on both at once,
   use a `go.work` file (not committed) or a temporary `replace` directive.
-- **Protobuf**: cloud-only protos import the engine's protos (vendor `proto/` at the pinned
-  tag, or depend on a published buf module). Use a separate package (`sancho.cloud.v1`)
+- **Protobuf**: distribution-only protos import the engine's protos (vendor `proto/` at the pinned
+  tag, or depend on a published buf module). Use a separate package
   so the engine's packages are never redefined.
-- **Container images**: build the cloud binaries from the private repo with the same
+- **Container images**: build the distribution's binaries from its own repository with the same
   Dockerfile pattern (`deploy/docker/go.Dockerfile`). Engine-only images (exporter) can be
   used as published.
 - **Web UI**: either serve the engine's UI as is (the default), or build it from the pinned
-  engine source with cloud pages added. Upstream UI changes that are useful to self-hosters.
-- **Migrations**: run the engine's `migrations.Postgres`/`ClickHouse` first, then the cloud
-  `Set`. Cloud tables may reference engine tables; never alter engine tables from the cloud
+  engine source with the distribution's pages added. Upstream UI changes that are useful to self-hosters.
+- **Migrations**: run the engine's `migrations.Postgres`/`ClickHouse` first, then the distribution's
+  `Set`. Its tables may reference engine tables; never alter engine tables from that
   set. Propose the change upstream instead.
 
-### Workflow between the two
+### Working across both
 
 1. Fix bugs and build general features in the engine first (public PR), then bump the
-   version in the private repo.
-2. Keep the private repo free of engine copies: if you find yourself copying a file from
+   version in the distribution.
+2. Keep the distribution free of engine copies: if you find yourself copying a file from
    here, add an extension point instead.
-3. Never push private branches to the public repository. Keep them in the private remote
-   only.
+3. Never push private branches to the public repository. Keep them in the distribution's
+   own remote.
