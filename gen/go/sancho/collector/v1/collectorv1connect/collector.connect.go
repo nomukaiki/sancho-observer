@@ -57,10 +57,11 @@ type CollectorServiceClient interface {
 	// Export a batch of events. Idempotent per event_id.
 	//
 	// Errors (Connect codes):
-	//   unauthenticated     missing / unknown / revoked token -> SDK should stop sending
-	//   invalid_argument    malformed batch; retrying the same batch will not help
-	//   resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
-	//   unavailable         transient; retry with backoff
+	//
+	//	unauthenticated     missing / unknown / revoked token -> SDK should stop sending
+	//	invalid_argument    malformed batch; retrying the same batch will not help
+	//	resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
+	//	unavailable         transient; retry with backoff
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
 }
 
@@ -99,10 +100,11 @@ type CollectorServiceHandler interface {
 	// Export a batch of events. Idempotent per event_id.
 	//
 	// Errors (Connect codes):
-	//   unauthenticated     missing / unknown / revoked token -> SDK should stop sending
-	//   invalid_argument    malformed batch; retrying the same batch will not help
-	//   resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
-	//   unavailable         transient; retry with backoff
+	//
+	//	unauthenticated     missing / unknown / revoked token -> SDK should stop sending
+	//	invalid_argument    malformed batch; retrying the same batch will not help
+	//	resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
+	//	unavailable         transient; retry with backoff
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
 }
 
