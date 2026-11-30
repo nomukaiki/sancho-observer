@@ -59,6 +59,20 @@ request ──► Options.Middleware ──► Principal{user, org, role} in the
 5. The **exporter** copies each organization's events (only its servers) to that
    organization's BigQuery table in `ingested_at` windows, with a checkpoint per organization.
 
+## Sancho MCP server
+
+The monitor also serves an MCP endpoint at `<public origin>/mcp` (nginx proxies `/mcp`,
+`/oauth/` and `/.well-known/oauth-*`) with analytics and dashboard tools. It is its own OAuth
+2.1 authorization server for MCP clients and delegates the sign-in step to the app's own
+sign-in. Every authorization is bound to one organization: the sign-in returns an
+`account.Principal`, its organization is stored with the code and tokens, and every MCP
+request rebuilds the Principal (checking the membership again) before the tools call the
+monitor API in-process with the same tenant check and interceptors as the UI. See
+[mcp-server.md](mcp-server.md) and [ADR 0008](adr/0008-mcp-server.md).
+
+Dashboards (`DashboardService`, Postgres `dashboards`, scoped by `org_id`) are widget lists
+over the analytics RPCs, edited from the UI and from MCP tools.
+
 ## MCP server registration and tokens
 
 - A server is registered with a **name** and optional **reference URL**; Sancho creates its

@@ -68,11 +68,11 @@ type Options struct {
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService,
-// SettingsService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
+// SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
 // Tenant isolation is not optional: TenantInterceptor always runs first, and the server,
-// settings and account handlers scope their queries by the caller's organization.
+// settings, dashboard and account handlers scope their queries by the caller's organization.
 func NewHandler(o Options) http.Handler {
 	poll := o.LivePoll
 	if poll <= 0 {
@@ -89,6 +89,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(NewAnalyticsService(o.ClickHouse), opts...))
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
+	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
 	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store), opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)

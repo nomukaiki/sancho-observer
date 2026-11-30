@@ -1,0 +1,376 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Options configures a Server.
+type Options struct {
+	Info         Implementation
+	Instructions string
+	Tools        []Tool
+
+	// AllowedOrigins are the browser origins (scheme://host[:port]) accepted in the
+	// Origin header. Requests without Origin (non-browser clients) are always accepted;
+	// requests with any other Origin get 403 (DNS-rebinding protection).
+	AllowedOrigins []string
+
+	// Scopes returns the scopes granted to the caller of ctx. Nil means scopes are not
+	// enforced. A tool with a Scope the caller lacks answers 403 insufficient_scope.
+	Scopes func(ctx context.Context) []string
+	// ResourceMetadataURL goes in WWW-Authenticate challenges (RFC 9728).
+	ResourceMetadataURL string
+
+	// ToolTimeout bounds each tools/call. 0 means 60s.
+	ToolTimeout time.Duration
+	// MaxBodyBytes bounds a request body. 0 means 1 MiB.
+	MaxBodyBytes int64
+	Logger       *slog.Logger
+}
+
+// Server is an http.Handler for the MCP endpoint.
+type Server struct {
+	o     Options
+	tools map[string]*Tool
+	list  []toolJSON
+	log   *slog.Logger
+}
+
+// NewServer validates the tools and returns the handler.
+func NewServer(o Options) (*Server, error) {
+	if o.Info.Name == "" || o.Info.Version == "" {
+		return nil, errors.New("mcp: Info.Name and Info.Version are required")
+	}
+	if o.ToolTimeout <= 0 {
+		o.ToolTimeout = 60 * time.Second
+	}
+	if o.MaxBodyBytes <= 0 {
+		o.MaxBodyBytes = 1 << 20
+	}
+	s := &Server{o: o, tools: map[string]*Tool{}, log: o.Logger}
+	if s.log == nil {
+		s.log = slog.Default()
+	}
+	for i := range o.Tools {
+		t := &o.Tools[i]
+		if t.Name == "" || t.Handler == nil {
+			return nil, fmt.Errorf("mcp: tool %d needs a name and a handler", i)
+		}
+		if _, dup := s.tools[t.Name]; dup {
+			return nil, fmt.Errorf("mcp: duplicate tool %q", t.Name)
+		}
+		schema := t.InputSchema
+		if schema == nil {
+			schema = map[string]any{"type": "object", "additionalProperties": false}
+		}
+		s.tools[t.Name] = t
+		s.list = append(s.list, toolJSON{
+			Name: t.Name, Title: t.Title, Description: t.Description,
+			InputSchema: schema, OutputSchema: t.OutputSchema, Annotations: t.Annotations,
+		})
+	}
+	// Deterministic order (2026-07-28 recommends it).
+	slices.SortFunc(s.list, func(a, b toolJSON) int { return strings.Compare(a.Name, b.Name) })
+	return s, nil
+}
+
+// call is one request being served.
+type call struct {
+	w       http.ResponseWriter
+	r       *http.Request
+	req     rpcRequest
+	modern  bool
+	version string
+	client  ClientInfo
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		// No GET stream (removed in 2026-07-28, optional before) and no sessions to DELETE.
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if o := r.Header.Get("Origin"); o != "" && !slices.Contains(s.o.AllowedOrigins, o) {
+		writeJSON(w, http.StatusForbidden, rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
+			Error: &rpcError{Code: CodeInvalidRequest, Message: "origin not allowed"}})
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.o.MaxBodyBytes))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, errResponse(nil, CodeInvalidRequest, "request body too large", nil))
+		return
+	}
+	body = bytes.TrimSpace(body)
+	if len(body) > 0 && body[0] == '[' {
+		writeJSON(w, http.StatusBadRequest, errResponse(nil, CodeInvalidRequest, "JSON-RPC batches are not supported", nil))
+		return
+	}
+	c := &call{w: w, r: r}
+	if err := json.Unmarshal(body, &c.req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errResponse(nil, CodeParseError, "invalid JSON", nil))
+		return
+	}
+	if c.req.JSONRPC != "2.0" || c.req.Method == "" {
+		writeJSON(w, http.StatusBadRequest, errResponse(c.req.ID, CodeInvalidRequest, "not a JSON-RPC 2.0 request", nil))
+		return
+	}
+	if status, e := s.negotiate(c); e != nil {
+		writeJSON(w, status, rpcResponse{JSONRPC: "2.0", ID: idOrNull(c.req.ID), Error: e})
+		return
+	}
+	if c.req.isNotification() {
+		// notifications/initialized, notifications/cancelled, …: nothing to do statelessly.
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	s.dispatch(c)
+}
+
+// negotiate decides the protocol era and validates version headers and _meta.
+func (s *Server) negotiate(c *call) (int, *rpcError) {
+	var bp baseParams
+	if len(c.req.Params) > 0 {
+		if err := json.Unmarshal(c.req.Params, &bp); err != nil {
+			return http.StatusBadRequest, &rpcError{Code: CodeInvalidParams, Message: "params must be an object"}
+		}
+	}
+	header := c.r.Header.Get("MCP-Protocol-Version")
+	metaVersion := ""
+	if bp.Meta != nil {
+		metaVersion = bp.Meta.ProtocolVersion
+		if bp.Meta.ClientInfo != nil {
+			c.client = *bp.Meta.ClientInfo
+		}
+	}
+	unsupported := func(v string) (int, *rpcError) {
+		return http.StatusBadRequest, &rpcError{Code: CodeUnsupportedVersion, Message: "Unsupported protocol version",
+			Data: map[string]any{"supported": SupportedVersions, "requested": v}}
+	}
+
+	switch {
+	case c.req.Method == "initialize":
+		c.version = Version20251125 // refined in initialize
+		return 0, nil
+	case metaVersion != "" || header == Version20260728:
+		if metaVersion == "" {
+			return http.StatusBadRequest, &rpcError{Code: CodeInvalidParams, Message: "missing _meta[\"" + MetaProtocolVersion + "\"]"}
+		}
+		if metaVersion != Version20260728 {
+			return unsupported(metaVersion)
+		}
+		if header != metaVersion {
+			return http.StatusBadRequest, mismatch("MCP-Protocol-Version", header, metaVersion)
+		}
+		if m := decodeHeader(c.r.Header.Get("Mcp-Method")); m != c.req.Method {
+			return http.StatusBadRequest, mismatch("Mcp-Method", m, c.req.Method)
+		}
+		if c.req.Method == "tools/call" {
+			var p callParams
+			_ = json.Unmarshal(c.req.Params, &p)
+			if n := decodeHeader(c.r.Header.Get("Mcp-Name")); n != p.Name {
+				return http.StatusBadRequest, mismatch("Mcp-Name", n, p.Name)
+			}
+		}
+		c.modern, c.version = true, metaVersion
+		return 0, nil
+	case header != "":
+		if !slices.Contains(LegacyVersions, header) {
+			return unsupported(header)
+		}
+		c.version = header
+		return 0, nil
+	default:
+		// 2025-03-26 clients send no version header after initialize.
+		c.version = Version20250326
+		return 0, nil
+	}
+}
+
+func mismatch(name, got, want string) *rpcError {
+	if got == "" {
+		return &rpcError{Code: CodeHeaderMismatch, Message: "Header mismatch: missing required " + name + " header"}
+	}
+	return &rpcError{Code: CodeHeaderMismatch, Message: fmt.Sprintf("Header mismatch: %s header value %q does not match body value %q", name, got, want)}
+}
+
+// decodeHeader decodes the =?base64?…?= sentinel used for non-ASCII header values.
+func decodeHeader(v string) string {
+	if strings.HasPrefix(v, "=?base64?") && strings.HasSuffix(v, "?=") && len(v) >= len("=?base64??=") {
+		if b, err := base64.StdEncoding.DecodeString(v[len("=?base64?") : len(v)-2]); err == nil {
+			return string(b)
+		}
+	}
+	return v
+}
+
+func (s *Server) dispatch(c *call) {
+	switch c.req.Method {
+	case "initialize":
+		s.initialize(c)
+	case "server/discover":
+		s.reply(c, map[string]any{
+			"supportedVersions": SupportedVersions,
+			"capabilities":      s.capabilities(),
+			"instructions":      s.o.Instructions,
+			"ttlMs":             3600000,
+			"cacheScope":        "public",
+		})
+	case "ping":
+		s.reply(c, map[string]any{})
+	case "tools/list":
+		res := map[string]any{"tools": s.list}
+		if c.modern {
+			res["ttlMs"] = 300000
+			res["cacheScope"] = "public"
+		}
+		s.reply(c, res)
+	case "tools/call":
+		s.callTool(c)
+	default:
+		status := http.StatusOK
+		if c.modern {
+			status = http.StatusNotFound
+		}
+		s.fail(c, status, CodeMethodNotFound, "method not found: "+c.req.Method, nil)
+	}
+}
+
+func (s *Server) capabilities() map[string]any {
+	return map[string]any{"tools": map[string]any{"listChanged": false}}
+}
+
+func (s *Server) initialize(c *call) {
+	var p initializeParams
+	if err := json.Unmarshal(c.req.Params, &p); err != nil {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "invalid initialize params", nil)
+		return
+	}
+	c.client = p.ClientInfo
+	version := LegacyVersions[0]
+	if slices.Contains(LegacyVersions, p.ProtocolVersion) {
+		version = p.ProtocolVersion
+	}
+	s.log.Debug("mcp initialize", "client", p.ClientInfo.Name, "client_version", p.ClientInfo.Version, "requested", p.ProtocolVersion, "version", version)
+	writeJSON(c.w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: c.req.ID, Result: map[string]any{
+		"protocolVersion": version,
+		"capabilities":    s.capabilities(),
+		"serverInfo":      s.o.Info,
+		"instructions":    s.o.Instructions,
+	}})
+}
+
+func (s *Server) granted(ctx context.Context, scope string) bool {
+	if scope == "" || s.o.Scopes == nil {
+		return true
+	}
+	return slices.Contains(s.o.Scopes(ctx), scope)
+}
+
+func (s *Server) callTool(c *call) {
+	var p callParams
+	if err := json.Unmarshal(c.req.Params, &p); err != nil || p.Name == "" {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "tools/call needs params.name", nil)
+		return
+	}
+	t, ok := s.tools[p.Name]
+	if !ok {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "unknown tool: "+p.Name, nil)
+		return
+	}
+	ctx := c.r.Context()
+	if !s.granted(ctx, t.Scope) {
+		// Step-up: tell the client which scope to request (MCP authorization, RFC 6750).
+		ch := fmt.Sprintf(`Bearer error="insufficient_scope", scope=%q, error_description="this tool needs the %s scope"`, t.Scope, t.Scope)
+		if s.o.ResourceMetadataURL != "" {
+			ch += fmt.Sprintf(`, resource_metadata=%q`, s.o.ResourceMetadataURL)
+		}
+		c.w.Header().Set("WWW-Authenticate", ch)
+		s.fail(c, http.StatusForbidden, CodeInvalidRequest, "insufficient scope: "+t.Scope, nil)
+		return
+	}
+	args := p.Arguments
+	if len(bytes.TrimSpace(args)) == 0 || string(bytes.TrimSpace(args)) == "null" {
+		args = json.RawMessage("{}")
+	}
+	ctx = context.WithValue(ctx, requestInfoKey{}, RequestInfo{ProtocolVersion: c.version, Client: c.client, Method: c.req.Method, Tool: t.Name})
+	ctx, cancel := context.WithTimeout(ctx, s.o.ToolTimeout)
+	defer cancel()
+
+	start := time.Now()
+	out, err := s.run(ctx, t, args)
+	log := s.log.With("tool", t.Name, "client", c.client.Name, "duration_ms", time.Since(start).Milliseconds())
+	if err != nil {
+		msg := "internal error"
+		if te, ok := AsToolError(err); ok {
+			msg = te.Message
+			log.Debug("mcp tool error", "err", err)
+		} else {
+			log.Error("mcp tool failed", "err", err)
+		}
+		s.reply(c, map[string]any{"content": []textContent{{Type: "text", Text: msg}}, "isError": true})
+		return
+	}
+	log.Debug("mcp tool call")
+	b, err := json.Marshal(out)
+	if err != nil {
+		log.Error("mcp tool result", "err", err)
+		s.reply(c, map[string]any{"content": []textContent{{Type: "text", Text: "internal error"}}, "isError": true})
+		return
+	}
+	s.reply(c, map[string]any{
+		"content":           []textContent{{Type: "text", Text: string(b)}},
+		"structuredContent": json.RawMessage(b),
+		"isError":           false,
+	})
+}
+
+func (s *Server) run(ctx context.Context, t *Tool, args json.RawMessage) (out any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("panic in tool %s: %v", t.Name, p)
+		}
+	}()
+	return t.Handler(ctx, args)
+}
+
+func (s *Server) reply(c *call, result map[string]any) {
+	if c.modern {
+		result["resultType"] = "complete"
+		result["_meta"] = map[string]any{MetaServerInfo: s.o.Info}
+	}
+	writeJSON(c.w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: c.req.ID, Result: result})
+}
+
+func (s *Server) fail(c *call, status, code int, msg string, data any) {
+	writeJSON(c.w, status, errResponse(c.req.ID, code, msg, data))
+}
+
+func errResponse(id json.RawMessage, code int, msg string, data any) rpcResponse {
+	return rpcResponse{JSONRPC: "2.0", ID: idOrNull(id), Error: &rpcError{Code: code, Message: msg, Data: data}}
+}
+
+func idOrNull(id json.RawMessage) json.RawMessage {
+	if len(id) == 0 {
+		return json.RawMessage("null")
+	}
+	return id
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

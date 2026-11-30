@@ -13,6 +13,9 @@ Sancho is open source under the [Apache License 2.0](LICENSE). Contributions are
 see [CONTRIBUTING.md](CONTRIBUTING.md). This repository is the engine; hosted offerings
 build on it through the extension points described in [docs/open-core.md](docs/open-core.md).
 
+- **Sancho MCP server** at `https://<domain>/mcp`: agents query analytics and build dashboards,
+  signing in with the same account as the web app ([docs/mcp-server.md](docs/mcp-server.md)).
+
 See [docs/architecture.md](docs/architecture.md) for the diagram and data flow.
 
 ## Quick start
@@ -42,8 +45,8 @@ Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs
 | Service | Port | Purpose | Expose publicly? |
 |---|---|---|---|
 | `collector` | 8081 | Receives SDK batches (`sancho.collector.v1`), writes ClickHouse | Yes (to MCP servers) |
-| `web` | 8080 | UI; proxies `/api` to monitor | Yes (to people), behind TLS |
-| `monitor` | 8082 | Monitor API (`sancho.monitor.v1`, `sancho.account.v1`): servers, tokens, analytics, live, settings, organizations | No |
+| `web` | 8080 | UI; proxies `/api`, `/mcp`, `/oauth/` to monitor | Yes (to people), behind TLS |
+| `monitor` | 8082 | Monitor API (`sancho.monitor.v1`, `sancho.account.v1`): servers, tokens, analytics, live, settings, organizations, dashboards; MCP server + OAuth | No |
 | `exporter` | – | Periodic BigQuery load jobs when enabled in Settings | No |
 | `migrate` | – | One-shot schema migrations | – |
 | `clickhouse`, `postgres` | – | Event store, control plane | No |
@@ -56,6 +59,7 @@ Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs
 | `SANCHO_CLICKHOUSE_URL` | all | `clickhouse://sancho:sancho@localhost:9000/sancho` |
 | `SANCHO_ADMIN_TOKEN` | monitor | empty = API unauthenticated (dev only) |
 | `SANCHO_SECRET_KEY` | monitor, exporter | empty = BigQuery credentials can't be stored |
+| `SANCHO_PUBLIC_URL` | monitor | empty = MCP server disabled; origin of the web app (OAuth issuer) |
 | `SANCHO_COLLECTOR_ADDR` / `SANCHO_MONITOR_ADDR` | collector / monitor | `:8081` / `:8082` |
 | `SANCHO_TOKEN_CACHE_TTL` | collector | `60s` (revocation delay) |
 | `SANCHO_MAX_BODY_BYTES` | collector | 8 MiB |
@@ -94,6 +98,7 @@ cd web && npm install && npm run dev      # http://localhost:5173, proxies /api 
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, storage, security |
 | [docs/protocols.md](docs/protocols.md) | Collection protocol (for SDK authors) and monitor API |
+| [docs/mcp-server.md](docs/mcp-server.md) | The Sancho MCP server: connecting clients, tools, OAuth endpoints |
 | [docs/deployment.md](docs/deployment.md) | Production on any VM; automated GCP deployment (`deploy/gcp/`) |
 | [docs/open-core.md](docs/open-core.md) | What belongs in the engine, extension points, building a distribution |
 | [docs/adr/](docs/adr/) | Decisions |

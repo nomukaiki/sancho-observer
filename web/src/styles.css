@@ -245,3 +245,10 @@ tr.fresh td { animation: fresh 1.2s ease-out; }
   .grid.cols-2 { grid-template-columns: 1fr; }
   .barlist .bar-cell { display: none; }
 }
+
+/* Dashboards: 12-column grid; widgets span their configured width, full width on phones. */
+.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.dash-cell { min-width: 0; }
+.dash-widget { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+.dash-widget .flush-body { margin: 0 -16px -16px; }
+@media (max-width: 760px) { .dash-cell { grid-column: 1 / -1 !important; } }

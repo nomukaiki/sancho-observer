@@ -15,7 +15,7 @@ import (
 )
 
 // orgScopedInHandler lists RPCs without a server_id field. Their handlers scope every query
-// by the caller's org_id (servers.go, settings.go); the integration test covers each one.
+// by the caller's org_id (servers.go, settings.go, dashboards.go); the integration test covers each one.
 var orgScopedInHandler = map[string]bool{
 	"sancho.monitor.v1.ServerService.CreateServer":            true,
 	"sancho.monitor.v1.ServerService.ListServers":             true,
@@ -27,6 +27,11 @@ var orgScopedInHandler = map[string]bool{
 	"sancho.monitor.v1.SettingsService.UpdateStorageSettings": true,
 	"sancho.monitor.v1.SettingsService.GetBigQueryExport":     true,
 	"sancho.monitor.v1.SettingsService.UpdateBigQueryExport":  true,
+	"sancho.monitor.v1.DashboardService.ListDashboards":       true,
+	"sancho.monitor.v1.DashboardService.GetDashboard":         true,
+	"sancho.monitor.v1.DashboardService.CreateDashboard":      true,
+	"sancho.monitor.v1.DashboardService.UpdateDashboard":      true,
+	"sancho.monitor.v1.DashboardService.DeleteDashboard":      true,
 	"sancho.account.v1.AccountService.GetCurrentUser":         true,
 	"sancho.account.v1.AccountService.UpdateOrganization":     true,
 	"sancho.account.v1.AccountService.ListMembers":            true,
@@ -39,6 +44,7 @@ func TestEveryRPCIsTenantScoped(t *testing.T) {
 	files := []protoreflect.FileDescriptor{
 		monitorv1.File_sancho_monitor_v1_servers_proto, monitorv1.File_sancho_monitor_v1_analytics_proto,
 		monitorv1.File_sancho_monitor_v1_live_proto, monitorv1.File_sancho_monitor_v1_settings_proto,
+		monitorv1.File_sancho_monitor_v1_dashboards_proto,
 		accountv1.File_sancho_account_v1_account_proto,
 	}
 	n := 0
@@ -64,7 +70,7 @@ func TestEveryRPCIsTenantScoped(t *testing.T) {
 			}
 		}
 	}
-	if n < 23 {
+	if n < 28 {
 		t.Fatalf("only %d methods found", n)
 	}
 }
