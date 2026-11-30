@@ -1,0 +1,36 @@
+# Single public origin for Sancho:
+#   https://{$SANCHO_DOMAIN}/sancho.collector.v1.*  -> collector (SDK ingest, also gRPC via h2c)
+#   https://{$SANCHO_DOMAIN}/*                      -> web (UI + /api proxy to monitor)
+{
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$SANCHO_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@collector path /sancho.collector.v1.*
+	handle @collector {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy h2c://collector:8081
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		# flush_interval -1 keeps the live stream (server-streaming RPC) unbuffered.
+		reverse_proxy web:8080 {
+			flush_interval -1
+		}
+	}
+}

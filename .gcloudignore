@@ -1,0 +1,13 @@
+# Files not uploaded by `gcloud builds submit` (deploy/gcp/deploy.sh).
+.git
+.github
+**/node_modules
+web/dist
+bin
+tools
+docs
+.env
+.env.*
+deploy/gcp/terraform/.terraform
+deploy/gcp/terraform/*.tfstate*
+deploy/gcp/terraform/terraform.tfvars

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# GCE startup script (runs on every boot): mount the data disk, install Docker, and start
+# the deployer agent. Rendered by Terraform; edits here require `terraform apply`.
+set -euo pipefail
+exec > >(logger -t sancho-startup) 2>&1
+
+DATA_DEV=/dev/disk/by-id/google-sancho-data
+DATA_DIR=/mnt/sancho
+
+# 1. Data disk: format once, mount at every boot.
+if ! blkid "$DATA_DEV" >/dev/null 2>&1; then
+  mkfs.ext4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0,discard "$DATA_DEV"
+fi
+mkdir -p "$DATA_DIR"
+if ! grep -q " $DATA_DIR " /etc/fstab; then
+  echo "UUID=$(blkid -s UUID -o value "$DATA_DEV") $DATA_DIR ext4 discard,defaults,nofail 0 2" >> /etc/fstab
+fi
+mountpoint -q "$DATA_DIR" || mount "$DATA_DIR"
+resize2fs "$DATA_DEV" || true # picks up disk size increases
+
+# 2. Tools.
+mkdir -p /opt/sancho/bin
+cat > /opt/sancho/bin/install-docker.sh <<'SANCHO_EOF'
+${install_docker}
+SANCHO_EOF
+cat > /opt/sancho/bin/sancho-deployer.sh <<'SANCHO_EOF'
+${deployer}
+SANCHO_EOF
+chmod +x /opt/sancho/bin/*.sh
+command -v python3 >/dev/null || (apt-get update -q && apt-get install -y -q python3)
+/opt/sancho/bin/install-docker.sh
+
+# 3. Deployer agent.
+cat > /etc/systemd/system/sancho-deployer.service <<'UNIT'
+[Unit]
+Description=Sancho deployer (rolls out the version in instance metadata)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+ExecStart=/opt/sancho/bin/sancho-deployer.sh
+Restart=always
+RestartSec=10
+Environment=SANCHO_DATA_DIR=/mnt/sancho
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable sancho-deployer
+systemctl restart sancho-deployer

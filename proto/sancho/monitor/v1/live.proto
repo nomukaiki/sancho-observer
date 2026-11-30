@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/monitor/v1/analytics.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+// Real-time view of incoming traffic.
+service LiveService {
+  // Streams new events as they are stored, plus a rate tick every `tick_seconds`.
+  // Server-streaming: works over Connect (HTTP/1.1 and HTTP/2), gRPC and gRPC-Web.
+  rpc StreamEvents(StreamEventsRequest) returns (stream StreamEventsResponse) {}
+}
+
+message StreamEventsRequest {
+  string server_id = 1;
+  repeated Filter filters = 2;
+  // Default 5.
+  uint32 tick_seconds = 3;
+}
+
+message StreamEventsResponse {
+  oneof message {
+    // One or more new events (oldest first).
+    EventBatch events = 1;
+    // Rolling throughput summary.
+    LiveTick tick = 2;
+  }
+}
+
+message EventBatch {
+  repeated Event events = 1;
+}
+
+message LiveTick {
+  google.protobuf.Timestamp time = 1;
+  // Over the last minute.
+  double calls_per_second = 2;
+  double errors_per_second = 3;
+  double p95_ms = 4;
+}

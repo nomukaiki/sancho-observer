@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+// Shared MCP vocabulary used by both the collection and the serving protocols.
+// Keep this package small and stable: both sides depend on it.
+package sancho.mcp.v1;
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/mcp/v1;mcpv1";
+
+// Outcome of one MCP request.
+enum CallStatus {
+  CALL_STATUS_UNSPECIFIED = 0;
+  // Result returned with resultType "complete" (or no resultType, pre-2026-07-28).
+  CALL_STATUS_OK = 1;
+  // tools/call result with isError: true.
+  CALL_STATUS_TOOL_ERROR = 2;
+  // JSON-RPC error response.
+  CALL_STATUS_PROTOCOL_ERROR = 3;
+  // Result with resultType "input_required" (Multi Round-Trip Request, MCP 2026-07-28).
+  CALL_STATUS_INPUT_REQUIRED = 4;
+  // Request cancelled by the client before completion.
+  CALL_STATUS_CANCELLED = 5;
+  // Server never answered before the SDK gave up waiting.
+  CALL_STATUS_TIMEOUT = 6;
+}
+
+// MCP transport the request arrived on.
+enum Transport {
+  TRANSPORT_UNSPECIFIED = 0;
+  TRANSPORT_STDIO = 1;
+  TRANSPORT_STREAMABLE_HTTP = 2;
+  // Deprecated HTTP+SSE transport.
+  TRANSPORT_SSE = 3;
+  TRANSPORT_OTHER = 4;
+}
+
+// Identity of the MCP client (the agent / host application).
+// From `_meta["io.modelcontextprotocol/clientInfo"]` (2026-07-28) or the
+// `initialize` request (2025-11-25 and earlier).
+message ClientInfo {
+  string name = 1;
+  string version = 2;
+  string title = 3;
+}

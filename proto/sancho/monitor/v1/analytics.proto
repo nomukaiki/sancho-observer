@@ -1,0 +1,213 @@
+syntax = "proto3";
+
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/mcp/v1/mcp.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+// Historical MCP analytics for one MCP server.
+service AnalyticsService {
+  // Headline numbers for a time range.
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse) {}
+  // Bucketed series, optionally split by one dimension.
+  rpc GetTimeSeries(GetTimeSeriesRequest) returns (GetTimeSeriesResponse) {}
+  // Top values of a dimension with their stats (e.g. calls per tool, per client).
+  rpc GetBreakdown(GetBreakdownRequest) returns (GetBreakdownResponse) {}
+  // Latest catalog with per-item usage, including never-called tools.
+  rpc GetCatalogUsage(GetCatalogUsageRequest) returns (GetCatalogUsageResponse) {}
+  // Which tool is called after which, within the same session/trace.
+  rpc GetToolTransitions(GetToolTransitionsRequest) returns (GetToolTransitionsResponse) {}
+  // Raw events, newest first.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
+}
+
+message TimeRange {
+  google.protobuf.Timestamp start = 1;
+  // Unset means "now".
+  google.protobuf.Timestamp end = 2;
+}
+
+enum Dimension {
+  DIMENSION_UNSPECIFIED = 0;
+  DIMENSION_METHOD = 1;
+  // Tool / prompt / resource name.
+  DIMENSION_TARGET = 2;
+  DIMENSION_STATUS = 3;
+  DIMENSION_CLIENT_NAME = 4;
+  DIMENSION_CLIENT_VERSION = 5;
+  DIMENSION_PROTOCOL_VERSION = 6;
+  DIMENSION_TRANSPORT = 7;
+  DIMENSION_SERVER_VERSION = 8;
+}
+
+// Equality filter; all filters are ANDed. Multiple values for one filter are ORed.
+// Values use the stored string forms that breakdowns return, e.g. status "ok",
+// "tool_error", "protocol_error", "input_required", "cancelled", "timeout";
+// transport "stdio", "streamable-http", "sse".
+message Filter {
+  Dimension dimension = 1;
+  repeated string values = 2;
+}
+
+message Stats {
+  uint64 calls = 1;
+  uint64 errors = 2;
+  // errors / calls, 0..1.
+  double error_rate = 3;
+  // Latency percentiles in milliseconds.
+  double p50_ms = 4;
+  double p95_ms = 5;
+  double p99_ms = 6;
+  double avg_ms = 7;
+  uint64 request_bytes = 8;
+  uint64 response_bytes = 9;
+}
+
+message GetOverviewRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  repeated Filter filters = 3;
+}
+
+message GetOverviewResponse {
+  Stats stats = 1;
+  uint64 distinct_clients = 2;
+  uint64 distinct_targets = 3;
+  uint64 tool_calls = 4;
+  uint64 input_required = 5;
+}
+
+message GetTimeSeriesRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  repeated Filter filters = 3;
+  // Bucket size in seconds. 0 = chosen automatically (~120 buckets). Minimum 60.
+  uint32 step_seconds = 4;
+  // Optional split. UNSPECIFIED = a single series.
+  Dimension group_by = 5;
+  // Max number of series when grouping (others are merged into "other"). Default 8.
+  uint32 limit = 6;
+}
+
+message TimeSeriesPoint {
+  google.protobuf.Timestamp time = 1;
+  Stats stats = 2;
+}
+
+message TimeSeries {
+  // Value of the group_by dimension; empty for the single-series case.
+  string key = 1;
+  repeated TimeSeriesPoint points = 2;
+}
+
+message GetTimeSeriesResponse {
+  uint32 step_seconds = 1;
+  repeated TimeSeries series = 2;
+}
+
+message GetBreakdownRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  repeated Filter filters = 3;
+  Dimension dimension = 4;
+  // Default 50.
+  uint32 limit = 5;
+}
+
+message BreakdownRow {
+  string key = 1;
+  Stats stats = 2;
+}
+
+message GetBreakdownResponse {
+  repeated BreakdownRow rows = 1;
+}
+
+message GetCatalogUsageRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+}
+
+enum CatalogItemKind {
+  CATALOG_ITEM_KIND_UNSPECIFIED = 0;
+  CATALOG_ITEM_KIND_TOOL = 1;
+  CATALOG_ITEM_KIND_PROMPT = 2;
+  CATALOG_ITEM_KIND_RESOURCE = 3;
+}
+
+message CatalogItemUsage {
+  CatalogItemKind kind = 1;
+  string name = 2;
+  string description = 3;
+  // False when the item was called but is not in the latest catalog snapshot.
+  bool in_catalog = 4;
+  Stats stats = 5;
+}
+
+message GetCatalogUsageResponse {
+  // Unset when the SDK never sent a catalog snapshot.
+  google.protobuf.Timestamp catalog_time = 1;
+  string catalog_hash = 2;
+  repeated CatalogItemUsage items = 3;
+}
+
+message GetToolTransitionsRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Default 50.
+  uint32 limit = 3;
+}
+
+message ToolTransition {
+  // Empty "from" means the first call of a session/trace.
+  string from = 1;
+  string to = 2;
+  uint64 count = 3;
+}
+
+message GetToolTransitionsResponse {
+  repeated ToolTransition transitions = 1;
+}
+
+message ListEventsRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  repeated Filter filters = 3;
+  // Default 100, max 1000.
+  uint32 page_size = 4;
+  // From a previous response.
+  string page_token = 5;
+}
+
+message ListEventsResponse {
+  repeated Event events = 1;
+  string next_page_token = 2;
+}
+
+// Stored event as served to clients.
+message Event {
+  string event_id = 1;
+  google.protobuf.Timestamp time = 2;
+  google.protobuf.Timestamp ingest_time = 3;
+  double duration_ms = 4;
+  string method = 5;
+  string target = 6;
+  sancho.mcp.v1.CallStatus status = 7;
+  optional int32 error_code = 8;
+  string error_message = 9;
+  sancho.mcp.v1.ClientInfo client = 10;
+  string protocol_version = 11;
+  sancho.mcp.v1.Transport transport = 12;
+  string trace_id = 13;
+  string session_key = 14;
+  uint32 request_bytes = 15;
+  uint32 response_bytes = 16;
+  string server_version = 17;
+  string instance_id = 18;
+  map<string, string> attributes = 19;
+  // Present only when payload capture is enabled in the SDK.
+  string arguments_json = 20;
+  string result_json = 21;
+}

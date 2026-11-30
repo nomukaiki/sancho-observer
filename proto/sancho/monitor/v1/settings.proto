@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+// Deployment-wide storage and export configuration.
+service SettingsService {
+  rpc GetStorageSettings(GetStorageSettingsRequest) returns (GetStorageSettingsResponse) {}
+  // Applies retention to the event store immediately.
+  rpc UpdateStorageSettings(UpdateStorageSettingsRequest) returns (UpdateStorageSettingsResponse) {}
+
+  rpc GetBigQueryExport(GetBigQueryExportRequest) returns (GetBigQueryExportResponse) {}
+  rpc UpdateBigQueryExport(UpdateBigQueryExportRequest) returns (UpdateBigQueryExportResponse) {}
+}
+
+message StorageSettings {
+  // Raw events older than this are deleted. 1..3650.
+  uint32 event_retention_days = 1;
+  // Per-minute rollups (dashboards) older than this are deleted. >= event_retention_days.
+  uint32 rollup_retention_days = 2;
+}
+
+message GetStorageSettingsRequest {}
+
+message GetStorageSettingsResponse {
+  StorageSettings settings = 1;
+}
+
+message UpdateStorageSettingsRequest {
+  StorageSettings settings = 1;
+}
+
+message UpdateStorageSettingsResponse {
+  StorageSettings settings = 1;
+}
+
+message BigQueryExport {
+  bool enabled = 1;
+  string project_id = 2;
+  string dataset_id = 3;
+  // Default "mcp_events".
+  string table_id = 4;
+  // Default 900 (15 minutes). Minimum 60.
+  uint32 interval_seconds = 5;
+  // Output only: whether a service account key is stored.
+  bool has_credentials = 6;
+  // Output only: service account e-mail parsed from the stored key.
+  string service_account_email = 7;
+  // Output only: export progress.
+  google.protobuf.Timestamp last_export_time = 8;
+  google.protobuf.Timestamp exported_until = 9;
+  string last_error = 10;
+}
+
+message GetBigQueryExportRequest {}
+
+message GetBigQueryExportResponse {
+  BigQueryExport export = 1;
+}
+
+message UpdateBigQueryExportRequest {
+  BigQueryExport export = 1;
+  // Service account JSON key. Write-only: stored encrypted, never returned.
+  // Leave empty to keep the stored key.
+  string service_account_key_json = 2;
+  // Remove the stored key.
+  bool clear_credentials = 3;
+}
+
+message UpdateBigQueryExportResponse {
+  BigQueryExport export = 1;
+}

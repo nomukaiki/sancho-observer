@@ -1,0 +1,107 @@
+# Sancho: single-node deployment.
+#   cp .env.example .env   # set secrets
+#   docker compose up -d --build
+# Web UI:     http://localhost:${SANCHO_WEB_PORT:-8080}
+# Collector:  http://localhost:${SANCHO_COLLECTOR_PORT:-8081}  (SANCHO_ENDPOINT for SDKs)
+#
+# Each service is an independent image and can be deployed on its own; they only share
+# the two databases.
+
+name: sancho
+
+x-db-env: &db-env
+  SANCHO_POSTGRES_URL: postgres://sancho:${POSTGRES_PASSWORD:-sancho}@postgres:5432/sancho?sslmode=disable
+  SANCHO_CLICKHOUSE_URL: clickhouse://sancho:${CLICKHOUSE_PASSWORD:-sancho}@clickhouse:9000/sancho
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sancho
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sancho}
+      POSTGRES_DB: sancho
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sancho -d sancho"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: sancho
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-sancho}
+      CLICKHOUSE_DB: sancho
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./deploy/clickhouse/config.xml:/etc/clickhouse-server/config.d/sancho.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user sancho --password \"$${CLICKHOUSE_PASSWORD}\" -q 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: migrate }
+    image: sancho/migrate:dev
+    environment: *db-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    restart: "no"
+
+  collector:
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: collector }
+    image: sancho/collector:dev
+    environment:
+      <<: *db-env
+      SANCHO_COLLECTOR_ADDR: ":8081"
+    ports:
+      - "${SANCHO_COLLECTOR_PORT:-8081}:8081"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  monitor:
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: monitor }
+    image: sancho/monitor:dev
+    environment:
+      <<: *db-env
+      SANCHO_MONITOR_ADDR: ":8082"
+      SANCHO_ADMIN_TOKEN: ${SANCHO_ADMIN_TOKEN:-}
+      SANCHO_SECRET_KEY: ${SANCHO_SECRET_KEY:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  exporter:
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: exporter }
+    image: sancho/exporter:dev
+    environment:
+      <<: *db-env
+      SANCHO_SECRET_KEY: ${SANCHO_SECRET_KEY:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: deploy/docker/web.Dockerfile }
+    image: sancho/web:dev
+    environment:
+      SANCHO_MONITOR_UPSTREAM: http://monitor:8082
+    ports:
+      - "${SANCHO_WEB_PORT:-8080}:8080"
+    depends_on:
+      - monitor
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  clickhouse-data:

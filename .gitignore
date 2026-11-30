@@ -1,0 +1,27 @@
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+coverage/
+# local data volumes
+data/
+bin/
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+**/terraform.tfvars
+
+# Cloud credentials (never commit)
+sancho-deployer.json
+*-sa-key.json
+*.serviceaccount.json

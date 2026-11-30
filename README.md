@@ -1,0 +1,115 @@
+# Sancho — Agent Analytics for MCP servers
+
+Sancho tells MCP server authors **what agents actually do with their server**: which tools
+get called, by which clients/agents, how often, how fast, how often they fail, which tools
+are never used, and what agents call next.
+
+- **Sancho SDKs** (next step) live inside MCP servers, read `SANCHO_TOKEN` and
+  `SANCHO_ENDPOINT` from the environment, and send batches of events to the collector.
+- **Sancho platform** is self-hosted with Docker: a collector, a monitor API, a web UI, a
+  BigQuery exporter, on ClickHouse (events) and Postgres (configuration).
+
+Sancho is open source under the [Apache License 2.0](LICENSE). Contributions are welcome —
+see [CONTRIBUTING.md](CONTRIBUTING.md). This repository is the engine; hosted offerings
+build on it through the extension points described in [docs/open-core.md](docs/open-core.md).
+
+See [docs/architecture.md](docs/architecture.md) for the diagram and data flow.
+
+## Quick start
+
+```bash
+cp .env.example .env        # set SANCHO_ADMIN_TOKEN and SANCHO_SECRET_KEY
+docker compose up -d --build
+```
+
+- Web UI: http://localhost:8080 — sign in with `SANCHO_ADMIN_TOKEN`, add an MCP server
+  (name + optional URL), copy its token.
+- Collector (the MCP servers' `SANCHO_ENDPOINT`): http://localhost:8081
+
+Try it without an SDK — send synthetic traffic from several fake agents:
+
+```bash
+make loadgen TOKEN=sancho_xxxxxxxxxxxxxxxx_...
+```
+
+For production (HTTPS, persistent disk, generated secrets) see [docs/deployment.md](docs/deployment.md):
+portable Compose overlay for any cloud, plus Terraform + Cloud Build automation for GCP.
+
+## Services
+
+Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs/adr/0003-services-and-stack.md)).
+
+| Service | Port | Purpose | Expose publicly? |
+|---|---|---|---|
+| `collector` | 8081 | Receives SDK batches (`sancho.collector.v1`), writes ClickHouse | Yes (to MCP servers) |
+| `web` | 8080 | UI; proxies `/api` to monitor | Yes (to people), behind TLS |
+| `monitor` | 8082 | Monitor API (`sancho.monitor.v1`): servers, tokens, analytics, live, settings | No |
+| `exporter` | – | Periodic BigQuery load jobs when enabled in Settings | No |
+| `migrate` | – | One-shot schema migrations | – |
+| `clickhouse`, `postgres` | – | Event store, control plane | No |
+
+### Configuration
+
+| Variable | Used by | Default |
+|---|---|---|
+| `SANCHO_POSTGRES_URL` | all | `postgres://sancho:sancho@localhost:5432/sancho?sslmode=disable` |
+| `SANCHO_CLICKHOUSE_URL` | all | `clickhouse://sancho:sancho@localhost:9000/sancho` |
+| `SANCHO_ADMIN_TOKEN` | monitor | empty = API unauthenticated (dev only) |
+| `SANCHO_SECRET_KEY` | monitor, exporter | empty = BigQuery credentials can't be stored |
+| `SANCHO_COLLECTOR_ADDR` / `SANCHO_MONITOR_ADDR` | collector / monitor | `:8081` / `:8082` |
+| `SANCHO_TOKEN_CACHE_TTL` | collector | `60s` (revocation delay) |
+| `SANCHO_MAX_BODY_BYTES` | collector | 8 MiB |
+| `SANCHO_LIVE_POLL` | monitor | `1s` |
+| `SANCHO_EXPORT_CHECK` | exporter | `30s` |
+| `SANCHO_LOG_FORMAT=json`, `SANCHO_LOG_LEVEL=debug` | all | text, info |
+
+## Repository layout
+
+```
+proto/sancho/            Protobuf: collector/v1 (SDK→collector), monitor/v1 (UI→monitor), mcp/v1 (shared)
+gen/go/                  Generated Go (committed)
+cmd/                     collector, monitor, exporter, migrate, loadgen (stock wiring)
+pkg/                     Service code, migrations (SQL), tokens, secrets — importable by distributions
+examples/                How to extend the engine (custom auth on the monitor API)
+web/                     React UI (Vite); web/src/gen = generated TypeScript
+deploy/                  Dockerfiles, nginx, ClickHouse config, compose/ (production overlay), vm/ (any host), gcp/ (Terraform, Cloud Build)
+docs/                    Architecture, protocols, ADRs, research
+```
+
+## Development
+
+```bash
+make tools        # buf + protoc plugins
+make generate     # after editing proto/
+make test lint
+docker compose up -d postgres clickhouse && go run ./cmd/migrate
+go run ./cmd/collector & go run ./cmd/monitor &
+cd web && npm install && npm run dev      # http://localhost:5173, proxies /api to :8082
+```
+
+## Documentation
+
+| Doc | |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Components, data flow, storage, security |
+| [docs/protocols.md](docs/protocols.md) | Collection protocol (for SDK authors) and monitor API |
+| [docs/deployment.md](docs/deployment.md) | Production on any VM; automated GCP deployment (`deploy/gcp/`) |
+| [docs/open-core.md](docs/open-core.md) | What belongs in the engine, extension points, building a distribution |
+| [docs/adr/](docs/adr/) | Decisions |
+| [docs/open-questions.md](docs/open-questions.md) | Decided and still open |
+| [docs/research/](docs/research/) | MCP landscape, storage evaluation |
+
+## Status
+
+Platform v0: collector, monitor API, UI, exporter and schemas work end to end with synthetic
+data. Not yet built: the TypeScript and Python SDKs, OTLP ingest, users/SSO.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) (sign off
+your commits with `git commit -s`), follow the [Code of Conduct](CODE_OF_CONDUCT.md), and
+report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).

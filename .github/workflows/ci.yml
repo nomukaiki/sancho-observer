@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proto-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install generators
+        run: make tools
+      - name: Lint protos
+        run: $(go env GOPATH)/bin/buf lint
+      - name: Generated code is up to date
+        run: make check-generated
+      - name: Vet and test (includes examples/)
+        run: |
+          go vet ./...
+          go test ./...
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+
+  deploy-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shellcheck deployment scripts
+        run: shellcheck -S warning deploy/vm/*.sh deploy/gcp/*.sh deploy/gcp/vm/*.sh
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.4
+      - name: Terraform fmt and validate
+        working-directory: deploy/gcp/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Production compose overlay resolves
+        run: |
+          SANCHO_DATA_DIR=/tmp/sancho SANCHO_DOMAIN=example.com \
+            docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml config -q
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [proto-go, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all images
+        run: |
+          for t in collector monitor migrate exporter; do
+            docker build -f deploy/docker/go.Dockerfile --target "$t" -t "sancho/$t:ci" .
+          done
+          docker build -f deploy/docker/web.Dockerfile -t sancho/web:ci .

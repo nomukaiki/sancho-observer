@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+// Serving protocol: Sancho monitor API -> monitoring UI (and any other API client).
+// Transport: Connect protocol (JSON or binary) over HTTP, gRPC, gRPC-Web.
+// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` when the monitor is
+// configured with one.
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+// Registration of MCP servers and their ingest tokens.
+service ServerService {
+  // Registers an MCP server and issues its first ingest token.
+  rpc CreateServer(CreateServerRequest) returns (CreateServerResponse) {}
+  rpc ListServers(ListServersRequest) returns (ListServersResponse) {}
+  rpc GetServer(GetServerRequest) returns (GetServerResponse) {}
+  rpc UpdateServer(UpdateServerRequest) returns (UpdateServerResponse) {}
+  // Deletes the registration and revokes all its tokens. Stored events age out with retention.
+  rpc DeleteServer(DeleteServerRequest) returns (DeleteServerResponse) {}
+
+  // Issues an additional token (for rotation). The plaintext token is returned only once.
+  rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {}
+  rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {}
+  rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse) {}
+}
+
+message McpServer {
+  string id = 1;
+  string name = 2;
+  // Optional reference URL (repository, docs, or the server's endpoint).
+  string url = 3;
+  google.protobuf.Timestamp create_time = 4;
+  google.protobuf.Timestamp update_time = 5;
+  // Time of the most recent event received, if any.
+  google.protobuf.Timestamp last_event_time = 6;
+}
+
+// Token metadata. The secret is never returned after creation.
+message IngestToken {
+  string id = 1;
+  string server_id = 2;
+  string name = 3;
+  // Non-secret prefix shown in the UI to identify the token, e.g. "sancho_ab12cd34ef56".
+  string display_prefix = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // Unset while active.
+  google.protobuf.Timestamp revoke_time = 6;
+}
+
+message CreateServerRequest {
+  string name = 1;
+  string url = 2;
+}
+
+message CreateServerResponse {
+  McpServer server = 1;
+  IngestToken token = 2;
+  // Full token to place in the MCP server's SANCHO_TOKEN env var. Shown once.
+  string token_secret = 3;
+}
+
+message ListServersRequest {}
+
+message ListServersResponse {
+  repeated McpServer servers = 1;
+}
+
+message GetServerRequest {
+  string id = 1;
+}
+
+message GetServerResponse {
+  McpServer server = 1;
+}
+
+message UpdateServerRequest {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+}
+
+message UpdateServerResponse {
+  McpServer server = 1;
+}
+
+message DeleteServerRequest {
+  string id = 1;
+}
+
+message DeleteServerResponse {}
+
+message CreateTokenRequest {
+  string server_id = 1;
+  string name = 2;
+}
+
+message CreateTokenResponse {
+  IngestToken token = 1;
+  string token_secret = 2;
+}
+
+message ListTokensRequest {
+  string server_id = 1;
+}
+
+message ListTokensResponse {
+  repeated IngestToken tokens = 1;
+}
+
+message RevokeTokenRequest {
+  string id = 1;
+}
+
+message RevokeTokenResponse {}

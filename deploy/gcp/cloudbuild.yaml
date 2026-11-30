@@ -1,0 +1,57 @@
+# Builds the five Sancho images into Artifact Registry and uploads the release bundle
+# (compose files + configs the VM needs). Run through deploy/gcp/deploy.sh.
+substitutions:
+  _REGION: europe-west1
+  _REPO: sancho
+  _BUCKET: ""
+  _VERSION: dev
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  env:
+    - DOCKER_BUILDKIT=1
+
+timeout: 1800s
+
+steps:
+  - id: go-images
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        for t in migrate collector monitor exporter; do
+          docker build -f deploy/docker/go.Dockerfile --target "$$t" \
+            -t "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$$t:${_VERSION}" .
+        done
+
+  - id: web-image
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args:
+      - build
+      - -f
+      - deploy/docker/web.Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/web:${_VERSION}
+      - .
+
+  - id: bundle
+    name: gcr.io/cloud-builders/gcloud
+    waitFor: ["-"]
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        tar -czf /workspace/bundle.tgz compose.yaml deploy/compose deploy/clickhouse deploy/vm
+        gcloud storage cp /workspace/bundle.tgz "gs://${_BUCKET}/releases/${_VERSION}/bundle.tgz"
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/migrate:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/collector:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/monitor:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/exporter:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/web:${_VERSION}

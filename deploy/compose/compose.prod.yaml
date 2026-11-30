@@ -1,0 +1,72 @@
+# Production overlay for any Linux host with Docker (any cloud, or bare metal).
+#
+#   docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
+#     --env-file "$SANCHO_DATA_DIR/.env" up -d [--build]
+#
+# - Data lives under SANCHO_DATA_DIR (put it on a persistent disk).
+# - Caddy is the only public entry point: HTTPS on SANCHO_DOMAIN (certificates from
+#   Let's Encrypt), routing the collector protocol to `collector` and everything else to `web`.
+#   SDKs use SANCHO_ENDPOINT=https://$SANCHO_DOMAIN.
+# - Images: with SANCHO_IMAGE_PREFIX/SANCHO_VERSION set, images are pulled from a registry;
+#   otherwise `--build` builds them on the host.
+# Generate the env file with deploy/vm/init-env.sh.
+
+services:
+  postgres:
+    volumes: !override
+      - ${SANCHO_DATA_DIR:?set SANCHO_DATA_DIR}/postgres:/var/lib/postgresql/data
+    logging: &logging
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  clickhouse:
+    volumes: !override
+      - ${SANCHO_DATA_DIR:?set SANCHO_DATA_DIR}/clickhouse:/var/lib/clickhouse
+      - ./deploy/clickhouse/config.xml:/etc/clickhouse-server/config.d/sancho.xml:ro
+    logging: *logging
+
+  migrate:
+    image: ${SANCHO_IMAGE_PREFIX:-sancho}/migrate:${SANCHO_VERSION:-dev}
+    logging: *logging
+
+  collector:
+    image: ${SANCHO_IMAGE_PREFIX:-sancho}/collector:${SANCHO_VERSION:-dev}
+    ports: !reset []
+    environment:
+      SANCHO_LOG_FORMAT: json
+    logging: *logging
+
+  monitor:
+    image: ${SANCHO_IMAGE_PREFIX:-sancho}/monitor:${SANCHO_VERSION:-dev}
+    environment:
+      SANCHO_LOG_FORMAT: json
+    logging: *logging
+
+  exporter:
+    image: ${SANCHO_IMAGE_PREFIX:-sancho}/exporter:${SANCHO_VERSION:-dev}
+    environment:
+      SANCHO_LOG_FORMAT: json
+    logging: *logging
+
+  web:
+    image: ${SANCHO_IMAGE_PREFIX:-sancho}/web:${SANCHO_VERSION:-dev}
+    ports: !reset []
+    logging: *logging
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    environment:
+      SANCHO_DOMAIN: ${SANCHO_DOMAIN:?set SANCHO_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SANCHO_DATA_DIR:?set SANCHO_DATA_DIR}/caddy/data:/data
+      - ${SANCHO_DATA_DIR:?set SANCHO_DATA_DIR}/caddy/config:/config
+    depends_on:
+      - collector
+      - web
+    restart: unless-stopped
+    logging: *logging
