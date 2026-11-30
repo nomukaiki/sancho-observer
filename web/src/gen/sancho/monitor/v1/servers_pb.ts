@@ -4,8 +4,9 @@
 
 // Serving protocol: Sancho monitor API -> monitoring UI (and any other API client).
 // Transport: Connect protocol (JSON or binary) over HTTP, gRPC, gRPC-Web.
-// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` when the monitor is
-// configured with one.
+// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` (optionally with
+// `X-Sancho-Org: <organization id>`), or whatever a distribution built on the engine adds. Every call acts within the caller's active organization: servers,
+// tokens, analytics and settings of other organizations are reported as not found.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -417,7 +418,8 @@ export const RevokeTokenResponseSchema: GenMessage<RevokeTokenResponse> = /*@__P
  */
 export const ServerService: GenService<{
   /**
-   * Registers an MCP server and issues its first ingest token.
+   * Registers an MCP server and issues its first ingest token. Fails with
+   * RESOURCE_EXHAUSTED when a quota set by the deployment is reached.
    *
    * @generated from rpc sancho.monitor.v1.ServerService.CreateServer
    */

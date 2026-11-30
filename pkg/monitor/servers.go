@@ -16,19 +16,36 @@ import (
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/tokens"
 )
 
-// ServerService implements registration of MCP servers and their ingest tokens.
+// ServerService implements registration of MCP servers and their ingest tokens. Every query
+// is scoped to the caller's organization (org_id); see tenancy.go.
 type ServerService struct {
-	pg *pgxpool.Pool
-	ch driver.Conn
+	pg     *pgxpool.Pool
+	ch     driver.Conn
+	store  *account.Store
+	limits Limits // nil: no quotas
 }
 
 var _ monitorv1connect.ServerServiceHandler = (*ServerService)(nil)
 
-func NewServerService(pg *pgxpool.Pool, ch driver.Conn) *ServerService {
-	return &ServerService{pg: pg, ch: ch}
+func NewServerService(pg *pgxpool.Pool, ch driver.Conn, store *account.Store, limits Limits) *ServerService {
+	return &ServerService{pg: pg, ch: ch, store: store, limits: limits}
+}
+
+// checkLimits lets Options.Limits refuse creating one more token (and, if newServer, one
+// more server). It runs inside the creating transaction after locking the organization
+// row, so concurrent creations cannot overshoot.
+func (s *ServerService) checkLimits(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, newServer bool) error {
+	if s.limits == nil {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, orgID); err != nil {
+		return err
+	}
+	return s.limits.CheckCreate(ctx, tx, orgID, newServer)
 }
 
 func validateServerFields(name, rawURL string) (string, string, error) {
@@ -55,6 +72,10 @@ func parseID(field, id string) (uuid.UUID, error) {
 }
 
 func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[monitorv1.CreateServerRequest]) (*connect.Response[monitorv1.CreateServerResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	name, u, err := validateServerFields(req.Msg.GetName(), req.Msg.GetUrl())
 	if err != nil {
 		return nil, err
@@ -65,10 +86,13 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[m
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if err := s.checkLimits(ctx, tx, p.OrgID, true); err != nil {
+		return nil, err
+	}
 	id := uuid.New()
 	srv := &monitorv1.McpServer{Id: id.String(), Name: name, Url: u}
 	var created time.Time
-	if err := tx.QueryRow(ctx, `INSERT INTO mcp_servers (id, name, url) VALUES ($1, $2, $3) RETURNING created_at`, id, name, u).Scan(&created); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO mcp_servers (id, org_id, name, url) VALUES ($1, $2, $3, $4) RETURNING created_at`, id, p.OrgID, name, u).Scan(&created); err != nil {
 		return nil, err
 	}
 	srv.CreateTime = timestamppb.New(created)
@@ -81,6 +105,8 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[m
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
+	s.store.Record(ctx, "server.create", "server", id.String(), map[string]string{"name": name})
+	s.store.Record(ctx, "token.create", "token", tok.Id, map[string]string{"server_id": id.String(), "prefix": tok.DisplayPrefix})
 	return connect.NewResponse(&monitorv1.CreateServerResponse{Server: srv, Token: tok, TokenSecret: secret}), nil
 }
 
@@ -102,9 +128,14 @@ func insertToken(ctx context.Context, tx pgx.Tx, serverID uuid.UUID, name string
 	}, t.String(), nil
 }
 
-func (s *ServerService) lastEventTimes(ctx context.Context) map[string]time.Time {
+// lastEventTimes returns the latest rollup minute per server, for the given servers only.
+func (s *ServerService) lastEventTimes(ctx context.Context, ids []string) map[string]time.Time {
 	out := map[string]time.Time{}
-	rows, err := s.ch.Query(ctx, `SELECT toString(server_id), max(minute) FROM events_1m GROUP BY server_id`)
+	if len(ids) == 0 {
+		return out
+	}
+	rows, err := s.ch.Query(ctx, `SELECT toString(server_id), max(minute) FROM events_1m
+		WHERE has(arrayMap(x -> toUUID(x), ?), server_id) GROUP BY server_id`, ids)
 	if err != nil {
 		return out // analytics store down: still list servers
 	}
@@ -120,24 +151,35 @@ func (s *ServerService) lastEventTimes(ctx context.Context) map[string]time.Time
 }
 
 func (s *ServerService) ListServers(ctx context.Context, _ *connect.Request[monitorv1.ListServersRequest]) (*connect.Response[monitorv1.ListServersResponse], error) {
-	rows, err := s.pg.Query(ctx, `SELECT id::text, name, url, created_at, updated_at FROM mcp_servers ORDER BY name, created_at`)
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pg.Query(ctx, `SELECT id::text, name, url, created_at, updated_at FROM mcp_servers WHERE org_id = $1 ORDER BY name, created_at`, p.OrgID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	last := s.lastEventTimes(ctx)
 	res := &monitorv1.ListServersResponse{}
+	var ids []string
 	for rows.Next() {
 		srv, err := scanServer(rows)
 		if err != nil {
 			return nil, err
 		}
+		res.Servers = append(res.Servers, srv)
+		ids = append(ids, srv.Id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	last := s.lastEventTimes(ctx, ids)
+	for _, srv := range res.Servers {
 		if t, ok := last[srv.Id]; ok {
 			srv.LastEventTime = timestamppb.New(t)
 		}
-		res.Servers = append(res.Servers, srv)
 	}
-	return connect.NewResponse(res), rows.Err()
+	return connect.NewResponse(res), nil
 }
 
 func scanServer(row pgx.Row) (*monitorv1.McpServer, error) {
@@ -149,30 +191,40 @@ func scanServer(row pgx.Row) (*monitorv1.McpServer, error) {
 	return &monitorv1.McpServer{Id: id, Name: name, Url: u, CreateTime: timestamppb.New(created), UpdateTime: timestamppb.New(updated)}, nil
 }
 
-func (s *ServerService) getServer(ctx context.Context, id uuid.UUID) (*monitorv1.McpServer, error) {
-	srv, err := scanServer(s.pg.QueryRow(ctx, `SELECT id::text, name, url, created_at, updated_at FROM mcp_servers WHERE id = $1`, id))
+// getServer loads a server of the caller's organization; servers of other organizations
+// are not found.
+func (s *ServerService) getServer(ctx context.Context, orgID, id uuid.UUID) (*monitorv1.McpServer, error) {
+	srv, err := scanServer(s.pg.QueryRow(ctx, `SELECT id::text, name, url, created_at, updated_at FROM mcp_servers WHERE id = $1 AND org_id = $2`, id, orgID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("server not found"))
+		return nil, errServerNotFound
 	}
 	return srv, err
 }
 
 func (s *ServerService) GetServer(ctx context.Context, req *connect.Request[monitorv1.GetServerRequest]) (*connect.Response[monitorv1.GetServerResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	srv, err := s.getServer(ctx, id)
+	srv, err := s.getServer(ctx, p.OrgID, id)
 	if err != nil {
 		return nil, err
 	}
-	if t, ok := s.lastEventTimes(ctx)[srv.Id]; ok {
+	if t, ok := s.lastEventTimes(ctx, []string{srv.Id})[srv.Id]; ok {
 		srv.LastEventTime = timestamppb.New(t)
 	}
 	return connect.NewResponse(&monitorv1.GetServerResponse{Server: srv}), nil
 }
 
 func (s *ServerService) UpdateServer(ctx context.Context, req *connect.Request[monitorv1.UpdateServerRequest]) (*connect.Response[monitorv1.UpdateServerResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
@@ -181,14 +233,15 @@ func (s *ServerService) UpdateServer(ctx context.Context, req *connect.Request[m
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.pg.Exec(ctx, `UPDATE mcp_servers SET name = $2, url = $3, updated_at = now() WHERE id = $1`, id, name, u)
+	tag, err := s.pg.Exec(ctx, `UPDATE mcp_servers SET name = $3, url = $4, updated_at = now() WHERE id = $1 AND org_id = $2`, id, p.OrgID, name, u)
 	if err != nil {
 		return nil, err
 	}
 	if tag.RowsAffected() == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("server not found"))
+		return nil, errServerNotFound
 	}
-	srv, err := s.getServer(ctx, id)
+	s.store.Record(ctx, "server.update", "server", id.String(), map[string]string{"name": name, "url": u})
+	srv, err := s.getServer(ctx, p.OrgID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -196,26 +249,35 @@ func (s *ServerService) UpdateServer(ctx context.Context, req *connect.Request[m
 }
 
 func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[monitorv1.DeleteServerRequest]) (*connect.Response[monitorv1.DeleteServerResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.pg.Exec(ctx, `DELETE FROM mcp_servers WHERE id = $1`, id) // tokens cascade
+	tag, err := s.pg.Exec(ctx, `DELETE FROM mcp_servers WHERE id = $1 AND org_id = $2`, id, p.OrgID) // tokens cascade
 	if err != nil {
 		return nil, err
 	}
 	if tag.RowsAffected() == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("server not found"))
+		return nil, errServerNotFound
 	}
+	s.store.Record(ctx, "server.delete", "server", id.String(), nil)
 	return connect.NewResponse(&monitorv1.DeleteServerResponse{}), nil
 }
 
 func (s *ServerService) CreateToken(ctx context.Context, req *connect.Request[monitorv1.CreateTokenRequest]) (*connect.Response[monitorv1.CreateTokenResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	sid, err := parseID("server_id", req.Msg.GetServerId())
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.getServer(ctx, sid); err != nil {
+	if _, err := s.getServer(ctx, p.OrgID, sid); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Msg.GetName())
@@ -227,6 +289,9 @@ func (s *ServerService) CreateToken(ctx context.Context, req *connect.Request[mo
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.checkLimits(ctx, tx, p.OrgID, false); err != nil {
+		return nil, err
+	}
 	tok, secret, err := insertToken(ctx, tx, sid, name)
 	if err != nil {
 		return nil, err
@@ -234,16 +299,25 @@ func (s *ServerService) CreateToken(ctx context.Context, req *connect.Request[mo
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
+	s.store.Record(ctx, "token.create", "token", tok.Id, map[string]string{"server_id": sid.String(), "prefix": tok.DisplayPrefix})
 	return connect.NewResponse(&monitorv1.CreateTokenResponse{Token: tok, TokenSecret: secret}), nil
 }
 
 func (s *ServerService) ListTokens(ctx context.Context, req *connect.Request[monitorv1.ListTokensRequest]) (*connect.Response[monitorv1.ListTokensResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	sid, err := parseID("server_id", req.Msg.GetServerId())
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pg.Query(ctx, `SELECT id::text, server_id::text, name, public_id, created_at, revoked_at
-		FROM ingest_tokens WHERE server_id = $1 ORDER BY created_at`, sid)
+	if _, err := s.getServer(ctx, p.OrgID, sid); err != nil {
+		return nil, err
+	}
+	rows, err := s.pg.Query(ctx, `SELECT t.id::text, t.server_id::text, t.name, t.public_id, t.created_at, t.revoked_at
+		FROM ingest_tokens t JOIN mcp_servers s ON s.id = t.server_id
+		WHERE t.server_id = $1 AND s.org_id = $2 ORDER BY t.created_at`, sid, p.OrgID)
 	if err != nil {
 		return nil, err
 	}
@@ -266,16 +340,22 @@ func (s *ServerService) ListTokens(ctx context.Context, req *connect.Request[mon
 }
 
 func (s *ServerService) RevokeToken(ctx context.Context, req *connect.Request[monitorv1.RevokeTokenRequest]) (*connect.Response[monitorv1.RevokeTokenResponse], error) {
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.pg.Exec(ctx, `UPDATE ingest_tokens SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL`, id)
+	tag, err := s.pg.Exec(ctx, `UPDATE ingest_tokens t SET revoked_at = now() FROM mcp_servers s
+		WHERE t.id = $1 AND t.revoked_at IS NULL AND s.id = t.server_id AND s.org_id = $2`, id, p.OrgID)
 	if err != nil {
 		return nil, err
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("active token not found"))
 	}
+	s.store.Record(ctx, "token.revoke", "token", id.String(), nil)
 	return connect.NewResponse(&monitorv1.RevokeTokenResponse{}), nil
 }

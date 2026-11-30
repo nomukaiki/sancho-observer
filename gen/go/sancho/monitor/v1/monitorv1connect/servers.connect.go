@@ -4,8 +4,9 @@
 
 // Serving protocol: Sancho monitor API -> monitoring UI (and any other API client).
 // Transport: Connect protocol (JSON or binary) over HTTP, gRPC, gRPC-Web.
-// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` when the monitor is
-// configured with one.
+// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` (optionally with
+// `X-Sancho-Org: <organization id>`), or whatever a distribution built on the engine adds. Every call acts within the caller's active organization: servers,
+// tokens, analytics and settings of other organizations are reported as not found.
 package monitorv1connect
 
 import (
@@ -64,7 +65,8 @@ const (
 
 // ServerServiceClient is a client for the sancho.monitor.v1.ServerService service.
 type ServerServiceClient interface {
-	// Registers an MCP server and issues its first ingest token.
+	// Registers an MCP server and issues its first ingest token. Fails with
+	// RESOURCE_EXHAUSTED when a quota set by the deployment is reached.
 	CreateServer(context.Context, *connect.Request[v1.CreateServerRequest]) (*connect.Response[v1.CreateServerResponse], error)
 	ListServers(context.Context, *connect.Request[v1.ListServersRequest]) (*connect.Response[v1.ListServersResponse], error)
 	GetServer(context.Context, *connect.Request[v1.GetServerRequest]) (*connect.Response[v1.GetServerResponse], error)
@@ -193,7 +195,8 @@ func (c *serverServiceClient) RevokeToken(ctx context.Context, req *connect.Requ
 
 // ServerServiceHandler is an implementation of the sancho.monitor.v1.ServerService service.
 type ServerServiceHandler interface {
-	// Registers an MCP server and issues its first ingest token.
+	// Registers an MCP server and issues its first ingest token. Fails with
+	// RESOURCE_EXHAUSTED when a quota set by the deployment is reached.
 	CreateServer(context.Context, *connect.Request[v1.CreateServerRequest]) (*connect.Response[v1.CreateServerResponse], error)
 	ListServers(context.Context, *connect.Request[v1.ListServersRequest]) (*connect.Response[v1.ListServersResponse], error)
 	GetServer(context.Context, *connect.Request[v1.GetServerRequest]) (*connect.Response[v1.GetServerResponse], error)

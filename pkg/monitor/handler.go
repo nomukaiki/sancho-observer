@@ -1,16 +1,35 @@
 package monitor
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1/accountv1connect"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
+
+// Limits lets a distribution enforce quotas (for example plan limits) inside the engine's
+// own transactions, where an interceptor could not prevent concurrent requests from
+// overshooting. Nil Options.Limits means no limits beyond the storage-wide bounds.
+type Limits interface {
+	// CheckCreate runs in the transaction that creates a server (newServer) or an ingest
+	// token, after the organization row is locked FOR UPDATE. Return a connect error (for
+	// example ResourceExhausted) to refuse.
+	CheckCreate(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, newServer bool) error
+	// MaxRetention returns the organization's maximum event and rollup retention in days.
+	// Values <= 0 or above account.HardMaxRetentionDays mean the storage-wide maximum.
+	MaxRetention(ctx context.Context, orgID uuid.UUID) (eventDays, rollupDays int, err error)
+}
 
 // Options configures the monitor API handler. The zero value of every extension field
 // gives the behaviour of the stock `monitor` command.
@@ -23,37 +42,54 @@ type Options struct {
 	ClickHouse driver.Conn
 	Secrets    *secrets.Box  // nil: BigQuery credentials cannot be stored
 	LivePoll   time.Duration // live stream poll interval; 0 means 1s
+	Logger     *slog.Logger  // nil: slog.Default
 
-	// Interceptors run around every monitor RPC, in order (authorization, tenant
-	// checks, audit logging, rate limits).
-	Interceptors []connect.Interceptor
-
-	// Middleware wraps the whole API handler, including routes added by Register
-	// (authentication, sessions, CSRF). Nil means no wrapping.
+	// Middleware wraps the whole API handler, including routes added by Register. It must
+	// authenticate the caller and store an account.Principal in the request context
+	// (account.WithPrincipal); the stock command uses account.AdminAuth. Requests that
+	// reach an RPC without a Principal are rejected as unauthenticated.
 	Middleware func(http.Handler) http.Handler
 
+	// Interceptors run around every RPC, in order, after the engine's tenant check
+	// (TenantInterceptor), so they always see an authenticated caller whose server_id, if
+	// any, belongs to its organization. Use them for authorization, audit logging and rate
+	// limits.
+	Interceptors []connect.Interceptor
+
 	// Register adds extra routes to the API mux, behind Middleware. handlerOpts carries
-	// the engine's handler options (compression and Interceptors) so extra Connect
-	// services behave like the built-in ones.
+	// the engine's handler options (compression, the tenant check and Interceptors) so
+	// extra Connect services behave like the built-in ones. A service with procedures that
+	// callers use before they have a Principal (for example sign-in configuration) must
+	// not be given handlerOpts: the tenant check rejects unauthenticated calls.
 	Register func(mux *http.ServeMux, handlerOpts ...connect.HandlerOption)
+
+	// Limits enforces quotas on servers, tokens and retention. Nil: no quotas.
+	Limits Limits
 }
 
-// NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService and
-// SettingsService, plus anything added through Options.
+// NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService,
+// SettingsService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
+// added through Options.
+//
+// Tenant isolation is not optional: TenantInterceptor always runs first, and the server,
+// settings and account handlers scope their queries by the caller's organization.
 func NewHandler(o Options) http.Handler {
 	poll := o.LivePoll
 	if poll <= 0 {
 		poll = time.Second
 	}
-	opts := []connect.HandlerOption{connect.WithCompressMinBytes(1024)}
-	if len(o.Interceptors) > 0 {
-		opts = append(opts, connect.WithInterceptors(o.Interceptors...))
+	store := account.NewStore(o.Postgres, o.Logger)
+	interceptors := append([]connect.Interceptor{TenantInterceptor(PostgresServerChecker(o.Postgres))}, o.Interceptors...)
+	opts := []connect.HandlerOption{
+		connect.WithCompressMinBytes(1024),
+		connect.WithInterceptors(interceptors...),
 	}
 	mux := http.NewServeMux()
-	mux.Handle(monitorv1connect.NewServerServiceHandler(NewServerService(o.Postgres, o.ClickHouse), opts...))
+	mux.Handle(monitorv1connect.NewServerServiceHandler(NewServerService(o.Postgres, o.ClickHouse, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(NewAnalyticsService(o.ClickHouse), opts...))
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
-	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets), opts...))
+	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store), opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)
 	}

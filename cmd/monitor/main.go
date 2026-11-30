@@ -6,20 +6,25 @@
 //	SANCHO_MONITOR_ADDR      listen address (default :8082)
 //	SANCHO_POSTGRES_URL      control-plane database
 //	SANCHO_CLICKHOUSE_URL    event store
-//	SANCHO_ADMIN_TOKEN       bearer token required for all API calls (strongly recommended)
+//	SANCHO_ADMIN_TOKEN       operator bearer token, required for all API calls (strongly
+//	                         recommended; unset means open, local development only)
 //	SANCHO_SECRET_KEY        key for encrypting stored credentials (BigQuery)
 //	SANCHO_LIVE_POLL         live stream poll interval (default 1s)
+//	SANCHO_TRUSTED_PROXY_HOPS reverse proxies in front of the web container (default 0)
+//
+// The operator works in the default organization, or in the one named by the X-Sancho-Org
+// header. Distributions that sign users in wrap the handler themselves (docs/open-core.md).
 package main
 
 import (
 	"context"
 	"errors"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
 	"github.com/nomukaiki/sancho-observer/pkg/httpserver"
@@ -58,12 +63,18 @@ func main() {
 		log.Warn("SANCHO_ADMIN_TOKEN not set: the API is unauthenticated")
 	}
 
+	auth := &account.AdminAuth{
+		Token:            adminToken,
+		Store:            account.NewStore(pg, log),
+		TrustedProxyHops: config.Int("SANCHO_TRUSTED_PROXY_HOPS", 0),
+	}
 	api := monitor.NewHandler(monitor.Options{
 		Postgres:   pg,
 		ClickHouse: ch,
 		Secrets:    box,
 		LivePoll:   config.Duration("SANCHO_LIVE_POLL", time.Second),
-		Middleware: func(h http.Handler) http.Handler { return monitor.RequireAdminToken(adminToken, h) },
+		Logger:     log,
+		Middleware: auth.Middleware,
 	})
 
 	ready := func(ctx context.Context) error {

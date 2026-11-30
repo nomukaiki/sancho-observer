@@ -6,96 +6,129 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
+	"github.com/nomukaiki/sancho-observer/pkg/retention"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
 
-// SettingsService manages retention and the BigQuery export configuration.
+// SettingsService manages retention and the BigQuery export configuration of the caller's
+// organization. Reads are open to members; updates require the owner role.
 type SettingsService struct {
-	pg  *pgxpool.Pool
-	ch  driver.Conn
-	box *secrets.Box // nil when SANCHO_SECRET_KEY is unset
+	pg     *pgxpool.Pool
+	ch     driver.Conn
+	box    *secrets.Box // nil when SANCHO_SECRET_KEY is unset
+	store  *account.Store
+	limits Limits // nil: storage-wide bounds only
 }
 
 var _ monitorv1connect.SettingsServiceHandler = (*SettingsService)(nil)
 
-func NewSettingsService(pg *pgxpool.Pool, ch driver.Conn, box *secrets.Box) *SettingsService {
-	return &SettingsService{pg: pg, ch: ch, box: box}
+func NewSettingsService(pg *pgxpool.Pool, ch driver.Conn, box *secrets.Box, store *account.Store, limits Limits) *SettingsService {
+	return &SettingsService{pg: pg, ch: ch, box: box, store: store, limits: limits}
 }
 
-func (s *SettingsService) storage(ctx context.Context) (*monitorv1.StorageSettings, error) {
-	var ev, ru int32
-	if err := s.pg.QueryRow(ctx, `SELECT event_retention_days, rollup_retention_days FROM storage_settings WHERE id = 1`).Scan(&ev, &ru); err != nil {
-		return nil, err
+// maxRetention returns the organization's retention bounds: Options.Limits if set, capped
+// at account.HardMaxRetentionDays.
+func (s *SettingsService) maxRetention(ctx context.Context, orgID uuid.UUID) (ev, ru int, err error) {
+	ev, ru = account.HardMaxRetentionDays, account.HardMaxRetentionDays
+	if s.limits == nil {
+		return ev, ru, nil
 	}
-	return &monitorv1.StorageSettings{EventRetentionDays: uint32(ev), RollupRetentionDays: uint32(ru)}, nil
+	le, lr, err := s.limits.MaxRetention(ctx, orgID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if le > 0 && le < ev {
+		ev = le
+	}
+	if lr > 0 && lr < ru {
+		ru = lr
+	}
+	return ev, ru, nil
+}
+
+func storageProto(o *account.Org, maxEv, maxRu int) *monitorv1.StorageSettings {
+	return &monitorv1.StorageSettings{
+		EventRetentionDays: uint32(o.EventRetentionDays), RollupRetentionDays: uint32(o.RollupRetentionDays),
+		MaxEventRetentionDays: uint32(maxEv), MaxRollupRetentionDays: uint32(maxRu),
+	}
 }
 
 func (s *SettingsService) GetStorageSettings(ctx context.Context, _ *connect.Request[monitorv1.GetStorageSettingsRequest]) (*connect.Response[monitorv1.GetStorageSettingsResponse], error) {
-	st, err := s.storage(ctx)
+	p, err := account.Require(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&monitorv1.GetStorageSettingsResponse{Settings: st}), nil
+	o, err := s.store.Org(ctx, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	maxEv, maxRu, err := s.maxRetention(ctx, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&monitorv1.GetStorageSettingsResponse{Settings: storageProto(o, maxEv, maxRu)}), nil
 }
 
 func (s *SettingsService) UpdateStorageSettings(ctx context.Context, req *connect.Request[monitorv1.UpdateStorageSettingsRequest]) (*connect.Response[monitorv1.UpdateStorageSettingsResponse], error) {
+	p, err := account.RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	o, err := s.store.Org(ctx, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	maxEv, maxRu, err := s.maxRetention(ctx, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
 	st := req.Msg.GetSettings()
-	ev, ru := st.GetEventRetentionDays(), st.GetRollupRetentionDays()
-	if ev < 1 || ev > 3650 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("event_retention_days must be 1..3650"))
+	ev, ru := int(st.GetEventRetentionDays()), int(st.GetRollupRetentionDays())
+	if ev < 1 || ev > maxEv {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("event_retention_days must be 1..%d for this organization", maxEv))
 	}
 	if ru == 0 {
 		ru = ev
 	}
-	if ru < ev || ru > 3650 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("rollup_retention_days must be >= event_retention_days and <= 3650"))
+	if ru < ev || ru > maxRu {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("rollup_retention_days must be >= event_retention_days and <= %d for this organization", maxRu))
 	}
-	// Apply to the event store first; the stored settings only change if that worked.
-	if err := ApplyRetention(ctx, s.ch, ev, ru); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("apply retention: %w", err))
+	if ev == o.EventRetentionDays && ru == o.RollupRetentionDays {
+		return connect.NewResponse(&monitorv1.UpdateStorageSettingsResponse{Settings: storageProto(o, maxEv, maxRu)}), nil
 	}
-	if _, err := s.pg.Exec(ctx, `UPDATE storage_settings SET event_retention_days = $1, rollup_retention_days = $2, updated_at = now() WHERE id = 1`, ev, ru); err != nil {
+	if _, err := s.pg.Exec(ctx, `UPDATE organizations SET event_retention_days = $2, rollup_retention_days = $3, updated_at = now() WHERE id = $1`, p.OrgID, ev, ru); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&monitorv1.UpdateStorageSettingsResponse{Settings: &monitorv1.StorageSettings{EventRetentionDays: ev, RollupRetentionDays: ru}}), nil
+	// New rows pick up the change within the collector's token cache TTL; existing rows are
+	// re-stamped in the background.
+	ids, err := retention.OrgServerIDs(ctx, s.pg, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	if err := retention.Restamp(ctx, s.ch, ids, uint16(ev), uint16(ru)); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("apply retention to stored events: %w", err))
+	}
+	s.store.Record(ctx, "settings.retention.update", "organization", p.OrgID.String(), map[string]string{
+		"event_retention_days": strconv.Itoa(ev), "rollup_retention_days": strconv.Itoa(ru)})
+	o.EventRetentionDays, o.RollupRetentionDays = ev, ru
+	return connect.NewResponse(&monitorv1.UpdateStorageSettingsResponse{Settings: storageProto(o, maxEv, maxRu)}), nil
 }
 
-// ApplyRetention sets ClickHouse TTLs, skipping tables whose TTL already matches (changing a
-// TTL rewrites parts, so it must not run on every start-up). Values are validated integers,
-// so formatting them into DDL is safe.
-func ApplyRetention(ctx context.Context, ch driver.Conn, eventDays, rollupDays uint32) error {
-	targets := []struct {
-		table, expr string
-	}{
-		{"events", fmt.Sprintf("toDateTime(timestamp) + toIntervalDay(%d)", eventDays)},
-		{"events_1m", fmt.Sprintf("minute + toIntervalDay(%d)", rollupDays)},
-	}
-	for _, t := range targets {
-		var create string
-		if err := ch.QueryRow(ctx, `SELECT create_table_query FROM system.tables WHERE database = currentDatabase() AND name = ?`, t.table).Scan(&create); err != nil {
-			return fmt.Errorf("inspect %s: %w", t.table, err)
-		}
-		if strings.Contains(create, "TTL "+t.expr) {
-			continue
-		}
-		if err := ch.Exec(ctx, fmt.Sprintf("ALTER TABLE %s MODIFY TTL %s", t.table, t.expr)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *SettingsService) bigQuery(ctx context.Context) (*monitorv1.BigQueryExport, error) {
+func (s *SettingsService) bigQuery(ctx context.Context, orgID uuid.UUID) (*monitorv1.BigQueryExport, error) {
 	var (
 		e                         monitorv1.BigQueryExport
 		interval                  int32
@@ -103,8 +136,11 @@ func (s *SettingsService) bigQuery(ctx context.Context) (*monitorv1.BigQueryExpo
 		lastExport, exportedUntil *time.Time
 	)
 	err := s.pg.QueryRow(ctx, `SELECT enabled, project_id, dataset_id, table_id, interval_seconds, credentials_enc,
-		service_account_email, last_export_at, exported_until, last_error FROM bigquery_export WHERE id = 1`).Scan(
+		service_account_email, last_export_at, exported_until, last_error FROM org_bigquery_exports WHERE org_id = $1`, orgID).Scan(
 		&e.Enabled, &e.ProjectId, &e.DatasetId, &e.TableId, &interval, &creds, &e.ServiceAccountEmail, &lastExport, &exportedUntil, &e.LastError)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &monitorv1.BigQueryExport{TableId: "mcp_events", IntervalSeconds: 900}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +156,11 @@ func (s *SettingsService) bigQuery(ctx context.Context) (*monitorv1.BigQueryExpo
 }
 
 func (s *SettingsService) GetBigQueryExport(ctx context.Context, _ *connect.Request[monitorv1.GetBigQueryExportRequest]) (*connect.Response[monitorv1.GetBigQueryExportResponse], error) {
-	e, err := s.bigQuery(ctx)
+	p, err := account.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
+	e, err := s.bigQuery(ctx, p.OrgID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +191,10 @@ func ServiceAccountEmail(keyJSON string) (string, error) {
 }
 
 func (s *SettingsService) UpdateBigQueryExport(ctx context.Context, req *connect.Request[monitorv1.UpdateBigQueryExportRequest]) (*connect.Response[monitorv1.UpdateBigQueryExportResponse], error) {
+	p, err := account.RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
 	in := req.Msg.GetExport()
 	invalid := func(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }
 
@@ -175,7 +219,7 @@ func (s *SettingsService) UpdateBigQueryExport(ctx context.Context, req *connect
 		return nil, invalid("invalid table_id")
 	}
 
-	current, err := s.bigQuery(ctx)
+	current, err := s.bigQuery(ctx, p.OrgID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +238,7 @@ func (s *SettingsService) UpdateBigQueryExport(ctx context.Context, req *connect
 		if err != nil {
 			return nil, invalid(err.Error())
 		}
-		sealed, err = s.box.Seal([]byte(req.Msg.GetServiceAccountKeyJson()))
+		sealed, err = s.box.SealScoped(secrets.BigQueryScope(p.OrgID.String()), []byte(req.Msg.GetServiceAccountKeyJson()))
 		if err != nil {
 			return nil, err
 		}
@@ -204,19 +248,28 @@ func (s *SettingsService) UpdateBigQueryExport(ctx context.Context, req *connect
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("enabling export requires project_id, dataset_id and a service account key"))
 	}
 
+	if _, err := s.pg.Exec(ctx, `INSERT INTO org_bigquery_exports (org_id) VALUES ($1) ON CONFLICT DO NOTHING`, p.OrgID); err != nil {
+		return nil, err
+	}
 	if setCreds {
-		_, err = s.pg.Exec(ctx, `UPDATE bigquery_export SET enabled = $1, project_id = $2, dataset_id = $3, table_id = $4,
-			interval_seconds = $5, credentials_enc = $6, service_account_email = $7, updated_at = now() WHERE id = 1`,
-			in.GetEnabled(), in.GetProjectId(), in.GetDatasetId(), table, int32(interval), sealed, email)
+		_, err = s.pg.Exec(ctx, `UPDATE org_bigquery_exports SET enabled = $2, project_id = $3, dataset_id = $4, table_id = $5,
+			interval_seconds = $6, credentials_enc = $7, credentials_version = 2, service_account_email = $8, updated_at = now() WHERE org_id = $1`,
+			p.OrgID, in.GetEnabled(), in.GetProjectId(), in.GetDatasetId(), table, int32(interval), sealed, email)
 	} else {
-		_, err = s.pg.Exec(ctx, `UPDATE bigquery_export SET enabled = $1, project_id = $2, dataset_id = $3, table_id = $4,
-			interval_seconds = $5, updated_at = now() WHERE id = 1`,
-			in.GetEnabled(), in.GetProjectId(), in.GetDatasetId(), table, int32(interval))
+		_, err = s.pg.Exec(ctx, `UPDATE org_bigquery_exports SET enabled = $2, project_id = $3, dataset_id = $4, table_id = $5,
+			interval_seconds = $6, updated_at = now() WHERE org_id = $1`,
+			p.OrgID, in.GetEnabled(), in.GetProjectId(), in.GetDatasetId(), table, int32(interval))
 	}
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.bigQuery(ctx)
+	details := map[string]string{"enabled": strconv.FormatBool(in.GetEnabled()), "project_id": in.GetProjectId(), "dataset_id": in.GetDatasetId(), "table_id": table}
+	if setCreds {
+		details["credentials"] = map[bool]string{true: "replaced", false: "removed"}[hasCreds]
+		details["service_account_email"] = email
+	}
+	s.store.Record(ctx, "settings.bigquery.update", "organization", p.OrgID.String(), details)
+	out, err := s.bigQuery(ctx, p.OrgID)
 	if err != nil {
 		return nil, err
 	}

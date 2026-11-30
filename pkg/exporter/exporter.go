@@ -1,7 +1,11 @@
 // Package exporter copies events from ClickHouse to BigQuery with periodic load jobs.
 //
+// Each organization configures its own export (org_bigquery_exports). The exporter iterates
+// the enabled organizations and exports only the events of that organization's MCP servers,
+// with that organization's (separately encrypted) credentials.
+//
 // Windows are cut on events.ingested_at (so late-arriving events are exported too) and
-// checkpointed in Postgres (bigquery_export.exported_until). Each window uses a
+// checkpointed per organization (org_bigquery_exports.exported_until). Each window uses a
 // deterministic BigQuery job id, so a crash between the load and the checkpoint cannot
 // load the same window twice. Load jobs are free; streaming inserts are not.
 package exporter
@@ -19,6 +23,7 @@ import (
 
 	"cloud.google.com/go/bigquery"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/option"
@@ -30,12 +35,15 @@ import (
 const advisoryLockID = 0x5A4C4E43484F // "SANCHO"
 
 type Config struct {
+	OrgID         uuid.UUID
+	ServerIDs     []string // the organization's MCP servers at the start of the cycle
 	Enabled       bool
 	ProjectID     string
 	DatasetID     string
 	TableID       string
 	Interval      time.Duration
 	Credentials   []byte
+	CredVersion   int16
 	LastExportAt  *time.Time
 	ExportedUntil *time.Time
 }
@@ -69,14 +77,28 @@ func (e *Exporter) Run(ctx context.Context, checkEvery time.Duration) {
 	}
 }
 
-func (e *Exporter) loadConfig(ctx context.Context) (*Config, error) {
-	var c Config
-	var interval int32
-	err := e.pg.QueryRow(ctx, `SELECT enabled, project_id, dataset_id, table_id, interval_seconds, credentials_enc,
-		last_export_at, exported_until FROM bigquery_export WHERE id = 1`).Scan(
-		&c.Enabled, &c.ProjectID, &c.DatasetID, &c.TableID, &interval, &c.Credentials, &c.LastExportAt, &c.ExportedUntil)
-	c.Interval = time.Duration(interval) * time.Second
-	return &c, err
+// loadConfigs returns the enabled exports with stored credentials, one per organization.
+func (e *Exporter) loadConfigs(ctx context.Context) ([]*Config, error) {
+	rows, err := e.pg.Query(ctx, `SELECT b.org_id, b.enabled, b.project_id, b.dataset_id, b.table_id, b.interval_seconds,
+		b.credentials_enc, b.credentials_version, b.last_export_at, b.exported_until
+		FROM org_bigquery_exports b JOIN organizations o ON o.id = b.org_id
+		WHERE b.enabled AND b.credentials_enc IS NOT NULL AND o.disabled_at IS NULL ORDER BY b.org_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Config
+	for rows.Next() {
+		var c Config
+		var interval int32
+		if err := rows.Scan(&c.OrgID, &c.Enabled, &c.ProjectID, &c.DatasetID, &c.TableID, &interval, &c.Credentials, &c.CredVersion,
+			&c.LastExportAt, &c.ExportedUntil); err != nil {
+			return nil, err
+		}
+		c.Interval = time.Duration(interval) * time.Second
+		out = append(out, &c)
+	}
+	return out, rows.Err()
 }
 
 func (e *Exporter) runOnce(ctx context.Context) error {
@@ -94,13 +116,36 @@ func (e *Exporter) runOnce(ctx context.Context) error {
 	}
 	defer func() { _, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, advisoryLockID) }()
 
-	cfg, err := e.loadConfig(ctx)
+	cfgs, err := e.loadConfigs(ctx)
 	if err != nil {
 		return err
 	}
-	if !cfg.Enabled || len(cfg.Credentials) == 0 {
-		return nil
+	var errs []error
+	for _, cfg := range cfgs {
+		if err := e.exportOrg(ctx, cfg); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			e.log.Error("export failed", "org_id", cfg.OrgID, "err", err)
+			errs = append(errs, err)
+		}
 	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%d of %d organization exports failed", len(errs), len(cfgs))
+	}
+	return nil
+}
+
+// decrypt opens the stored key: version 2 is bound to the organization, version 1 is the
+// single-tenant format (deployment key, migrated into the default organization).
+func (e *Exporter) decrypt(cfg *Config) ([]byte, error) {
+	if cfg.CredVersion == 1 {
+		return e.box.Open(cfg.Credentials)
+	}
+	return e.box.OpenScoped(secrets.BigQueryScope(cfg.OrgID.String()), cfg.Credentials)
+}
+
+func (e *Exporter) exportOrg(ctx context.Context, cfg *Config) error {
 	now := time.Now().UTC()
 	if cfg.LastExportAt != nil && now.Sub(*cfg.LastExportAt) < cfg.Interval {
 		// Not due, unless we are catching up on a backlog.
@@ -109,11 +154,27 @@ func (e *Exporter) runOnce(ctx context.Context) error {
 		}
 	}
 	if e.box == nil {
-		return e.recordError(ctx, errors.New("SANCHO_SECRET_KEY is not set on the exporter"))
+		return e.recordError(ctx, cfg, errors.New("SANCHO_SECRET_KEY is not set on the exporter"))
 	}
-	keyJSON, err := e.box.Open(cfg.Credentials)
+	keyJSON, err := e.decrypt(cfg)
 	if err != nil {
-		return e.recordError(ctx, fmt.Errorf("decrypt credentials (SANCHO_SECRET_KEY differs from the monitor's?): %w", err))
+		return e.recordError(ctx, cfg, fmt.Errorf("decrypt credentials (SANCHO_SECRET_KEY differs from the monitor's?): %w", err))
+	}
+	rows, err := e.pg.Query(ctx, `SELECT id::text FROM mcp_servers WHERE org_id = $1`, cfg.OrgID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		cfg.ServerIDs = append(cfg.ServerIDs, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
 	}
 
 	from, err := e.windowStart(ctx, cfg)
@@ -129,12 +190,15 @@ func (e *Exporter) runOnce(ctx context.Context) error {
 	}
 	n, err := e.exportWindow(ctx, cfg, keyJSON, from, to)
 	if err != nil {
-		return e.recordError(ctx, err)
+		return e.recordError(ctx, cfg, err)
 	}
-	_, err = e.pg.Exec(ctx, `UPDATE bigquery_export SET exported_until = $1, last_export_at = now(), last_error = '' WHERE id = 1`, to)
-	e.log.Info("exported window", "from", from, "to", to, "rows", n)
+	_, err = e.pg.Exec(ctx, `UPDATE org_bigquery_exports SET exported_until = $2, last_export_at = now(), last_error = '' WHERE org_id = $1`, cfg.OrgID, to)
+	e.log.Info("exported window", "org_id", cfg.OrgID, "from", from, "to", to, "rows", n)
 	return err
 }
+
+// orgFilter restricts events to the organization's servers.
+const orgFilter = `has(arrayMap(x -> toUUID(x), ?), server_id)`
 
 func (e *Exporter) windowStart(ctx context.Context, cfg *Config) (time.Time, error) {
 	if cfg.ExportedUntil != nil {
@@ -142,8 +206,10 @@ func (e *Exporter) windowStart(ctx context.Context, cfg *Config) (time.Time, err
 	}
 	var first time.Time
 	var n uint64
-	if err := e.ch.QueryRow(ctx, `SELECT min(ingested_at), count() FROM events`).Scan(&first, &n); err != nil {
-		return time.Time{}, err
+	if len(cfg.ServerIDs) > 0 {
+		if err := e.ch.QueryRow(ctx, `SELECT min(ingested_at), count() FROM events WHERE `+orgFilter, cfg.ServerIDs).Scan(&first, &n); err != nil {
+			return time.Time{}, err
+		}
 	}
 	if n == 0 {
 		return time.Now().UTC().Add(-e.safetyLag), nil
@@ -151,8 +217,8 @@ func (e *Exporter) windowStart(ctx context.Context, cfg *Config) (time.Time, err
 	return first.UTC().Truncate(time.Millisecond), nil
 }
 
-func (e *Exporter) recordError(ctx context.Context, cause error) error {
-	_, err := e.pg.Exec(ctx, `UPDATE bigquery_export SET last_export_at = now(), last_error = $1 WHERE id = 1`, truncate(cause.Error(), 2000))
+func (e *Exporter) recordError(ctx context.Context, cfg *Config, cause error) error {
+	_, err := e.pg.Exec(ctx, `UPDATE org_bigquery_exports SET last_export_at = now(), last_error = $2 WHERE org_id = $1`, cfg.OrgID, truncate(cause.Error(), 2000))
 	if err != nil {
 		return errors.Join(cause, err)
 	}
@@ -216,9 +282,12 @@ type Row struct {
 }
 
 func (e *Exporter) exportWindow(ctx context.Context, cfg *Config, keyJSON []byte, from, to time.Time) (int, error) {
+	if len(cfg.ServerIDs) == 0 {
+		return 0, nil
+	}
 	var count uint64
-	if err := e.ch.QueryRow(ctx, `SELECT count() FROM events WHERE ingested_at >= fromUnixTimestamp64Milli(?, 'UTC') AND ingested_at < fromUnixTimestamp64Milli(?, 'UTC')`,
-		from.UnixMilli(), to.UnixMilli()).Scan(&count); err != nil {
+	if err := e.ch.QueryRow(ctx, `SELECT count() FROM events WHERE `+orgFilter+` AND ingested_at >= fromUnixTimestamp64Milli(?, 'UTC') AND ingested_at < fromUnixTimestamp64Milli(?, 'UTC')`,
+		cfg.ServerIDs, from.UnixMilli(), to.UnixMilli()).Scan(&count); err != nil {
 		return 0, err
 	}
 	if count == 0 {
@@ -236,7 +305,7 @@ func (e *Exporter) exportWindow(ctx context.Context, cfg *Config, keyJSON []byte
 	}
 
 	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(e.writeRows(ctx, pw, from, to)) }()
+	go func() { pw.CloseWithError(e.writeRows(ctx, pw, cfg.ServerIDs, from, to)) }()
 
 	src := bigquery.NewReaderSource(pr)
 	src.SourceFormat = bigquery.JSON
@@ -244,7 +313,7 @@ func (e *Exporter) exportWindow(ctx context.Context, cfg *Config, keyJSON []byte
 	loader := table.LoaderFrom(src)
 	loader.WriteDisposition = bigquery.WriteAppend
 	loader.CreateDisposition = bigquery.CreateNever
-	loader.JobID = fmt.Sprintf("sancho_%s_%s_%d_%d", cfg.DatasetID, cfg.TableID, from.UnixMilli(), to.UnixMilli())
+	loader.JobID = JobID(cfg, from, to)
 
 	job, err := loader.Run(ctx)
 	if err != nil {
@@ -270,6 +339,11 @@ func (e *Exporter) exportWindow(ctx context.Context, cfg *Config, keyJSON []byte
 	return int(count), nil
 }
 
+// JobID is the deterministic load job id of an organization's window.
+func JobID(cfg *Config, from, to time.Time) string {
+	return fmt.Sprintf("sancho_%s_%s_%s_%d_%d", cfg.OrgID, cfg.DatasetID, cfg.TableID, from.UnixMilli(), to.UnixMilli())
+}
+
 func ensureTable(ctx context.Context, t *bigquery.Table) error {
 	_, err := t.Metadata(ctx)
 	if err == nil {
@@ -291,12 +365,12 @@ func ensureTable(ctx context.Context, t *bigquery.Table) error {
 	return nil
 }
 
-func (e *Exporter) writeRows(ctx context.Context, w io.Writer, from, to time.Time) error {
+func (e *Exporter) writeRows(ctx context.Context, w io.Writer, serverIDs []string, from, to time.Time) error {
 	rows, err := e.ch.Query(ctx, `SELECT toString(server_id), toString(event_id), timestamp, ingested_at, duration_us, method, target, status,
 		error_code, error_message, client_name, client_version, protocol_version, transport, trace_id, session_key,
 		request_bytes, response_bytes, server_name, server_version, sdk_name, sdk_version, instance_id, attributes
-		FROM events WHERE ingested_at >= fromUnixTimestamp64Milli(?, 'UTC') AND ingested_at < fromUnixTimestamp64Milli(?, 'UTC')
-		ORDER BY ingested_at`, from.UnixMilli(), to.UnixMilli())
+		FROM events WHERE `+orgFilter+` AND ingested_at >= fromUnixTimestamp64Milli(?, 'UTC') AND ingested_at < fromUnixTimestamp64Milli(?, 'UTC')
+		ORDER BY ingested_at`, serverIDs, from.UnixMilli(), to.UnixMilli())
 	if err != nil {
 		return err
 	}

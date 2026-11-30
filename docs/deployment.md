@@ -54,6 +54,19 @@ Managed databases are possible later (Cloud SQL/RDS for Postgres, ClickHouse Clo
 events) by pointing `SANCHO_POSTGRES_URL` / `SANCHO_CLICKHOUSE_URL` at them and dropping the
 `postgres` / `clickhouse` services.
 
+## Organizations
+
+Every MCP server, token, retention setting and BigQuery export belongs to an organization
+([ADR 0006](adr/0006-tenancy.md)). A fresh or upgraded deployment has one, the default
+organization, which holds all existing data. The operator (admin token) works there, or in
+another organization named by the `X-Sancho-Org: <organization id>` header on API calls.
+Retention is per organization ([ADR 0007](adr/0007-per-org-retention.md)); upgrading keeps
+the retention configured before.
+
+`SANCHO_TRUSTED_PROXY_HOPS` (monitor, default `0`; `1` in the production overlay, for Caddy)
+is the number of proxies in front of nginx that append to `X-Forwarded-For`, so the audit log
+records the real client address.
+
 ## GCP (automated)
 
 `deploy/gcp/` provisions a dedicated project with Terraform and deploys with Cloud Build:

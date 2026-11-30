@@ -131,52 +131,55 @@ func applyPostgres(ctx context.Context, pool *pgxpool.Pool, ms []migration, logf
 	return nil
 }
 
-// ClickHouse applies the engine's pending ClickHouse migrations. Statements use IF NOT
-// EXISTS so a partially applied file can be re-run.
-func ClickHouse(ctx context.Context, conn driver.Conn, logf func(string, ...any)) error {
+// ClickHouse applies the engine's pending ClickHouse migrations and returns the versions it
+// applied. Statements use IF NOT EXISTS so a partially applied file can be re-run.
+func ClickHouse(ctx context.Context, conn driver.Conn, logf func(string, ...any)) ([]string, error) {
 	ms, err := load(engineFS("clickhouse"), "")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return applyClickHouse(ctx, conn, ms, logf)
 }
 
-// ClickHouseSet applies a Set's pending ClickHouse migrations. Run it after ClickHouse.
-func ClickHouseSet(ctx context.Context, conn driver.Conn, set Set, logf func(string, ...any)) error {
+// ClickHouseSet applies a Set's pending ClickHouse migrations and returns the versions it
+// applied (prefixed with the namespace). Run it after ClickHouse.
+func ClickHouseSet(ctx context.Context, conn driver.Conn, set Set, logf func(string, ...any)) ([]string, error) {
 	if err := set.validate(); err != nil {
-		return err
+		return nil, err
 	}
 	ms, err := load(set.ClickHouse, set.Namespace+"/")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return applyClickHouse(ctx, conn, ms, logf)
 }
 
-func applyClickHouse(ctx context.Context, conn driver.Conn, ms []migration, logf func(string, ...any)) error {
+func applyClickHouse(ctx context.Context, conn driver.Conn, ms []migration, logf func(string, ...any)) ([]string, error) {
+	var applied []string
 	if err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version String, applied_at DateTime DEFAULT now()) ENGINE = MergeTree ORDER BY version`); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
+		return nil, fmt.Errorf("create schema_migrations: %w", err)
 	}
 	for _, m := range ms {
 		var n uint64
 		if err := conn.QueryRow(ctx, `SELECT count() FROM schema_migrations WHERE version = ?`, m.version).Scan(&n); err != nil {
-			return err
+			return applied, err
 		}
 		if n > 0 {
 			continue
 		}
 		for _, stmt := range SplitStatements(m.sql) {
 			if err := conn.Exec(ctx, stmt); err != nil {
-				return fmt.Errorf("clickhouse migration %s: %w\n%s", m.version, err, stmt)
+				return applied, fmt.Errorf("clickhouse migration %s: %w\n%s", m.version, err, stmt)
 			}
 		}
 		if err := conn.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES (?)`, m.version); err != nil {
-			return err
+			return applied, err
 		}
+		applied = append(applied, m.version)
 		logf("clickhouse: applied %s", m.version)
 	}
-	return nil
+	return applied, nil
 }
 
 // SplitStatements splits a SQL file on semicolons that end a line, dropping

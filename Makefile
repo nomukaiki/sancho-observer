@@ -2,7 +2,7 @@
 GOBIN ?= $(shell go env GOPATH)/bin
 BUF   := $(GOBIN)/buf
 
-.PHONY: help tools generate lint test build web up down logs loadgen check-generated
+.PHONY: help tools generate lint test test-integration breaking build web up down logs loadgen check-generated
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -23,6 +23,14 @@ lint: ## Lint protos, vet Go, type-check the web app
 
 test: ## Run Go unit tests
 	go test ./...
+
+test-integration: ## Go tests incl. database-backed ones (needs postgres + clickhouse with published ports)
+	SANCHO_TEST_POSTGRES_URL=$${SANCHO_TEST_POSTGRES_URL:-postgres://sancho:sancho@localhost:5432/sancho?sslmode=disable} \
+	SANCHO_TEST_CLICKHOUSE_URL=$${SANCHO_TEST_CLICKHOUSE_URL:-clickhouse://sancho:sancho@localhost:9000/default} \
+	go test -count=1 ./...
+
+breaking: ## Check protos for wire-incompatible changes against main
+	PATH="$(GOBIN):$$PATH" $(BUF) breaking --against '.git#branch=main'
 
 build: ## Build all Go services into ./bin
 	CGO_ENABLED=0 go build -o bin/ ./cmd/...

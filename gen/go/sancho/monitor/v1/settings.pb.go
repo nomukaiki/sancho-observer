@@ -24,12 +24,16 @@ const (
 
 type StorageSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Raw events older than this are deleted. 1..3650.
+	// Raw events older than this are deleted. 1..max_event_retention_days.
 	EventRetentionDays uint32 `protobuf:"varint,1,opt,name=event_retention_days,json=eventRetentionDays,proto3" json:"event_retention_days,omitempty"`
 	// Per-minute rollups (dashboards) older than this are deleted. >= event_retention_days.
 	RollupRetentionDays uint32 `protobuf:"varint,2,opt,name=rollup_retention_days,json=rollupRetentionDays,proto3" json:"rollup_retention_days,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Output only: the organization's maximum for each value (3650 unless the deployment
+	// sets a lower limit).
+	MaxEventRetentionDays  uint32 `protobuf:"varint,3,opt,name=max_event_retention_days,json=maxEventRetentionDays,proto3" json:"max_event_retention_days,omitempty"`
+	MaxRollupRetentionDays uint32 `protobuf:"varint,4,opt,name=max_rollup_retention_days,json=maxRollupRetentionDays,proto3" json:"max_rollup_retention_days,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *StorageSettings) Reset() {
@@ -72,6 +76,20 @@ func (x *StorageSettings) GetEventRetentionDays() uint32 {
 func (x *StorageSettings) GetRollupRetentionDays() uint32 {
 	if x != nil {
 		return x.RollupRetentionDays
+	}
+	return 0
+}
+
+func (x *StorageSettings) GetMaxEventRetentionDays() uint32 {
+	if x != nil {
+		return x.MaxEventRetentionDays
+	}
+	return 0
+}
+
+func (x *StorageSettings) GetMaxRollupRetentionDays() uint32 {
+	if x != nil {
+		return x.MaxRollupRetentionDays
 	}
 	return 0
 }
@@ -556,10 +574,12 @@ var File_sancho_monitor_v1_settings_proto protoreflect.FileDescriptor
 
 const file_sancho_monitor_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	" sancho/monitor/v1/settings.proto\x12\x11sancho.monitor.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"w\n" +
+	" sancho/monitor/v1/settings.proto\x12\x11sancho.monitor.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xeb\x01\n" +
 	"\x0fStorageSettings\x120\n" +
 	"\x14event_retention_days\x18\x01 \x01(\rR\x12eventRetentionDays\x122\n" +
-	"\x15rollup_retention_days\x18\x02 \x01(\rR\x13rollupRetentionDays\"\x1b\n" +
+	"\x15rollup_retention_days\x18\x02 \x01(\rR\x13rollupRetentionDays\x127\n" +
+	"\x18max_event_retention_days\x18\x03 \x01(\rR\x15maxEventRetentionDays\x129\n" +
+	"\x19max_rollup_retention_days\x18\x04 \x01(\rR\x16maxRollupRetentionDays\"\x1b\n" +
 	"\x19GetStorageSettingsRequest\"\\\n" +
 	"\x1aGetStorageSettingsResponse\x12>\n" +
 	"\bsettings\x18\x01 \x01(\v2\".sancho.monitor.v1.StorageSettingsR\bsettings\"^\n" +

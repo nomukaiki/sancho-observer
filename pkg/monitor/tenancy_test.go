@@ -1,0 +1,101 @@
+package monitor
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	accountv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1"
+	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
+)
+
+// orgScopedInHandler lists RPCs without a server_id field. Their handlers scope every query
+// by the caller's org_id (servers.go, settings.go); the integration test covers each one.
+var orgScopedInHandler = map[string]bool{
+	"sancho.monitor.v1.ServerService.CreateServer":            true,
+	"sancho.monitor.v1.ServerService.ListServers":             true,
+	"sancho.monitor.v1.ServerService.GetServer":               true,
+	"sancho.monitor.v1.ServerService.UpdateServer":            true,
+	"sancho.monitor.v1.ServerService.DeleteServer":            true,
+	"sancho.monitor.v1.ServerService.RevokeToken":             true,
+	"sancho.monitor.v1.SettingsService.GetStorageSettings":    true,
+	"sancho.monitor.v1.SettingsService.UpdateStorageSettings": true,
+	"sancho.monitor.v1.SettingsService.GetBigQueryExport":     true,
+	"sancho.monitor.v1.SettingsService.UpdateBigQueryExport":  true,
+	"sancho.account.v1.AccountService.GetCurrentUser":         true,
+	"sancho.account.v1.AccountService.UpdateOrganization":     true,
+	"sancho.account.v1.AccountService.ListMembers":            true,
+	"sancho.account.v1.AccountService.ListAuditEvents":        true,
+}
+
+// TestEveryRPCIsTenantScoped fails when an RPC is added to the monitor API that neither
+// carries a server_id (checked by TenantInterceptor) nor is reviewed as org-scoped above.
+func TestEveryRPCIsTenantScoped(t *testing.T) {
+	files := []protoreflect.FileDescriptor{
+		monitorv1.File_sancho_monitor_v1_servers_proto, monitorv1.File_sancho_monitor_v1_analytics_proto,
+		monitorv1.File_sancho_monitor_v1_live_proto, monitorv1.File_sancho_monitor_v1_settings_proto,
+		accountv1.File_sancho_account_v1_account_proto,
+	}
+	n := 0
+	for _, f := range files {
+		for i := 0; i < f.Services().Len(); i++ {
+			svc := f.Services().Get(i)
+			for j := 0; j < svc.Methods().Len(); j++ {
+				m := svc.Methods().Get(j)
+				n++
+				full := string(svc.FullName()) + "." + string(m.Name())
+				fd := m.Input().Fields().ByName("server_id")
+				hasServerID := fd != nil && fd.Kind() == protoreflect.StringKind && !fd.IsList()
+				if hasServerID == orgScopedInHandler[full] {
+					t.Errorf("%s: server_id field=%v, listed as handler-scoped=%v; exactly one must hold", full, hasServerID, orgScopedInHandler[full])
+				}
+				// Any other field that looks like a reference to tenant data needs review.
+				for k := 0; k < m.Input().Fields().Len(); k++ {
+					name := string(m.Input().Fields().Get(k).Name())
+					if name != "server_id" && (name == "server_ids" || name == "org_id" || name == "organization_id") {
+						t.Errorf("%s: field %s is not covered by the tenant checks", full, name)
+					}
+				}
+			}
+		}
+	}
+	if n < 23 {
+		t.Fatalf("only %d methods found", n)
+	}
+}
+
+func TestAuthorize(t *testing.T) {
+	orgA, orgB, srvA := uuid.New(), uuid.New(), uuid.New()
+	check := func(_ context.Context, org, srv uuid.UUID) (bool, error) { return org == orgA && srv == srvA, nil }
+	msg := &monitorv1.ListEventsRequest{ServerId: srvA.String()}
+
+	code := func(err error) connect.Code {
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			return ce.Code()
+		}
+		return 0
+	}
+	if err := authorize(context.Background(), check, msg); code(err) != connect.CodeUnauthenticated {
+		t.Fatalf("no principal: %v", err)
+	}
+	ctxA := account.WithPrincipal(context.Background(), &account.Principal{OrgID: orgA})
+	ctxB := account.WithPrincipal(context.Background(), &account.Principal{OrgID: orgB})
+	if err := authorize(ctxA, check, msg); err != nil {
+		t.Fatalf("owner denied: %v", err)
+	}
+	if err := authorize(ctxB, check, msg); code(err) != connect.CodeNotFound {
+		t.Fatalf("other org must get not found: %v", err)
+	}
+	if err := authorize(ctxA, check, &monitorv1.ListEventsRequest{ServerId: "x"}); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad id: %v", err)
+	}
+	if err := authorize(ctxB, check, &monitorv1.ListServersRequest{}); err != nil {
+		t.Fatalf("unscoped message must pass to handler: %v", err)
+	}
+}

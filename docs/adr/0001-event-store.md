@@ -27,7 +27,8 @@ commercial vendor. See [research 02](../research/02-storage.md), including the l
 2. **Postgres** stores the control plane: MCP servers, hashed ingest tokens, storage
    settings, BigQuery export configuration and checkpoint.
 3. **BigQuery is an export sink**, written by periodic load jobs (ADR 0003).
-4. Retention ("max date range") is ClickHouse table TTL, set from the settings UI.
+4. Retention ("max date range") is ClickHouse table TTL, set from the settings UI
+   (per organization since [ADR 0007](0007-per-org-retention.md)).
 
 ## Consequences
 - Fast dashboards from the rollup; raw events for event lists, live view and sequences.

@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+// Account API: the caller, its organization, members and audit log. Served by the monitor
+// service next to sancho.monitor.v1 (same origin, same /api prefix, same authentication).
+//
+// The engine authenticates the operator with `Authorization: Bearer <SANCHO_ADMIN_TOKEN>`
+// (optionally with `X-Sancho-Org: <organization id>`). Distributions built on the engine may
+// authenticate users in other ways (for example browser sessions); every call then acts
+// within that user's active organization.
+package sancho.account.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1;accountv1";
+
+service AccountService {
+  // The caller, the active organization, their role and usage.
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {}
+  // Renames the active organization. Owners only.
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse) {}
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {}
+  // Security-relevant actions in the active organization, newest first. Owners only.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {}
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  // Manages organization settings (retention, BigQuery), members and everything a member can.
+  ROLE_OWNER = 1;
+  // Manages MCP servers and tokens and reads analytics.
+  ROLE_MEMBER = 2;
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  string picture_url = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+message Organization {
+  reserved 3;
+  reserved "plan";
+
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp create_time = 4;
+}
+
+message Membership {
+  Organization organization = 1;
+  Role role = 2;
+}
+
+message Usage {
+  uint32 servers = 1;
+  uint32 active_tokens = 2;
+}
+
+message GetCurrentUserRequest {}
+
+message GetCurrentUserResponse {
+  reserved 5;
+  reserved "limits";
+
+  // Unset for the operator (admin token).
+  User user = 1;
+  Organization organization = 2;
+  Role role = 3;
+  // All organizations the user belongs to.
+  repeated Membership memberships = 4;
+  Usage usage = 6;
+  // True when authenticated with SANCHO_ADMIN_TOKEN.
+  bool operator = 7;
+}
+
+message UpdateOrganizationRequest {
+  string name = 1;
+}
+
+message UpdateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message Member {
+  User user = 1;
+  Role role = 2;
+  google.protobuf.Timestamp join_time = 3;
+}
+
+message ListMembersRequest {}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+}
+
+message AuditEvent {
+  string id = 1;
+  google.protobuf.Timestamp time = 2;
+  // E-mail of the user, or "operator".
+  string actor = 3;
+  // e.g. "server.create", "token.revoke", "settings.retention.update".
+  string action = 4;
+  string target_type = 5;
+  string target_id = 6;
+  string ip = 7;
+  map<string, string> details = 8;
+}
+
+message ListAuditEventsRequest {
+  // Default 50, max 200.
+  uint32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  string next_page_token = 2;
+}

@@ -6,8 +6,9 @@
 
 // Serving protocol: Sancho monitor API -> monitoring UI (and any other API client).
 // Transport: Connect protocol (JSON or binary) over HTTP, gRPC, gRPC-Web.
-// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` when the monitor is
-// configured with one.
+// Authentication: `Authorization: Bearer <SANCHO_ADMIN_TOKEN>` (optionally with
+// `X-Sancho-Org: <organization id>`), or whatever a distribution built on the engine adds. Every call acts within the caller's active organization: servers,
+// tokens, analytics and settings of other organizations are reported as not found.
 
 package monitorv1
 
