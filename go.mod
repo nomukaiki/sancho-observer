@@ -3,12 +3,12 @@ module github.com/nomukaiki/sancho-observer
 go 1.26.0
 
 require (
-	cloud.google.com/go/bigquery v1.86.0
-	connectrpc.com/connect v1.18.1
+	cloud.google.com/go/bigquery v1.86.2
+	connectrpc.com/connect v1.21.1
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
-	google.golang.org/api v0.313.0
+	google.golang.org/api v0.315.0
 	google.golang.org/protobuf v1.36.12
 )
 
