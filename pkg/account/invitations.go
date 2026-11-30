@@ -1,0 +1,359 @@
+package account
+
+import (
+	"context"
+	"errors"
+	"net/mail"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	accountv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1"
+)
+
+// Organizations created by users, members and invitations (ADR 0009).
+
+// InvitationTTL is how long an invitation can be accepted.
+const InvitationTTL = 14 * 24 * time.Hour
+
+// DefaultEventRetentionDays and DefaultRollupRetentionDays are the retention of a new
+// organization (the organizations table defaults), lowered to the Limits maximum if any.
+const (
+	DefaultEventRetentionDays  = 30
+	DefaultRollupRetentionDays = 400
+)
+
+// Limits lets a distribution enforce quotas (for example plan limits) on organizations and
+// members inside the engine's transactions. Nil means no quotas.
+type Limits interface {
+	// CheckCreateOrganization runs in the transaction that creates an organization for
+	// userID, after the user's row is locked FOR UPDATE.
+	CheckCreateOrganization(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error
+	// CheckInvite runs in the transaction that creates an invitation, after the
+	// organization row is locked FOR UPDATE. An open invitation holds a seat: accepting it
+	// is not checked again.
+	CheckInvite(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error
+	// MaxRetention returns the organization's maximum event and rollup retention in days
+	// (<= 0: the storage-wide maximum). For a new organization it is called before the
+	// organization is committed. monitor.Limits has the same method.
+	MaxRetention(ctx context.Context, orgID uuid.UUID) (eventDays, rollupDays int, err error)
+}
+
+// NormalizeEmail lower-cases and validates a bare e-mail address.
+func NormalizeEmail(raw string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	a, err := mail.ParseAddress(email)
+	if err != nil || a.Address != email || len(email) > 320 || !strings.Contains(email[strings.LastIndexByte(email, '@')+1:], ".") {
+		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("enter a valid e-mail address"))
+	}
+	return email, nil
+}
+
+func roleFromProto(r accountv1.Role) Role {
+	if r == accountv1.Role_ROLE_OWNER {
+		return RoleOwner
+	}
+	return RoleMember
+}
+
+func (s *Service) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
+	tx, err := s.store.pg.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Service) CreateOrganization(ctx context.Context, req *connect.Request[accountv1.CreateOrganizationRequest]) (*connect.Response[accountv1.CreateOrganizationResponse], error) {
+	p, err := RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if p.UserID == uuid.Nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the operator has no user to own an organization"))
+	}
+	name := strings.TrimSpace(req.Msg.GetName())
+	if name == "" || len(name) > 100 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name is required (max 100 characters)"))
+	}
+	id := uuid.New()
+	eventDays, rollupDays := DefaultEventRetentionDays, DefaultRollupRetentionDays
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		var locked uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 AND disabled_at IS NULL FOR UPDATE`, p.UserID).Scan(&locked); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+			}
+			return err
+		}
+		if s.limits != nil {
+			if err := s.limits.CheckCreateOrganization(ctx, tx, p.UserID); err != nil {
+				return err
+			}
+			maxEvents, maxRollups, err := s.limits.MaxRetention(ctx, id)
+			if err != nil {
+				return err
+			}
+			eventDays, rollupDays = lower(eventDays, maxEvents), lower(rollupDays, maxRollups)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO organizations (id, name, event_retention_days, rollup_retention_days) VALUES ($1, $2, $3, $4)`,
+			id, name, eventDays, rollupDays); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, 'owner')`, id, p.UserID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.store.Audit(ctx, AuditEntry{OrgID: id, UserID: p.UserID, Actor: p.Actor(), Action: "org.create",
+		TargetType: "organization", TargetID: id.String(), IP: p.IP, UserAgent: p.UserAgent, Details: map[string]string{"name": name}}); err != nil {
+		s.store.log.Error("audit", "err", err, "action", "org.create")
+	}
+	org, err := s.store.Org(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.CreateOrganizationResponse{Organization: orgProto(org)}), nil
+}
+
+// lower returns min(v, max), where max <= 0 means no maximum.
+func lower(v, max int) int {
+	if max > 0 && max < v {
+		return max
+	}
+	return v
+}
+
+func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[accountv1.RemoveMemberRequest]) (*connect.Response[accountv1.RemoveMemberResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	userID, err := uuid.Parse(req.Msg.GetUserId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_id must be a UUID"))
+	}
+	var email string
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, p.OrgID); err != nil {
+			return err
+		}
+		var role string
+		err := tx.QueryRow(ctx, `SELECT m.role, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+			WHERE m.org_id = $1 AND m.user_id = $2`, p.OrgID, userID).Scan(&role, &email)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return connect.NewError(connect.CodeNotFound, errors.New("member not found"))
+		}
+		if err != nil {
+			return err
+		}
+		if role == string(RoleOwner) {
+			var owners int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM memberships WHERE org_id = $1 AND role = 'owner'`, p.OrgID).Scan(&owners); err != nil {
+				return err
+			}
+			if owners <= 1 {
+				return connect.NewError(connect.CodeFailedPrecondition, errors.New("an organization needs at least one owner"))
+			}
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`, p.OrgID, userID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.store.Record(ctx, "member.remove", "user", userID.String(), map[string]string{"email": email})
+	return connect.NewResponse(&accountv1.RemoveMemberResponse{}), nil
+}
+
+const invitationColumns = `i.id, i.email, i.role, i.inviter, i.created_at, i.expires_at, o.id, o.name, o.created_at`
+
+func scanInvitation(row pgx.Row) (*accountv1.Invitation, error) {
+	inv := &accountv1.Invitation{}
+	var id uuid.UUID
+	var role string
+	var created, expires time.Time
+	var o Org
+	if err := row.Scan(&id, &inv.Email, &role, &inv.Inviter, &created, &expires, &o.ID, &o.Name, &o.Created); err != nil {
+		return nil, err
+	}
+	inv.Id, inv.Role = id.String(), roleProto(Role(role))
+	inv.CreateTime, inv.ExpireTime = timestamppb.New(created), timestamppb.New(expires)
+	inv.Organization = orgProto(&o)
+	return inv, nil
+}
+
+func (s *Service) queryInvitations(ctx context.Context, where string, arg any) ([]*accountv1.Invitation, error) {
+	rows, err := s.store.pg.Query(ctx, `SELECT `+invitationColumns+` FROM org_invitations i JOIN organizations o ON o.id = i.org_id
+		WHERE `+where+` AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2 AND o.disabled_at IS NULL
+		ORDER BY i.created_at DESC`, arg, s.now())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*accountv1.Invitation
+	for rows.Next() {
+		inv, err := scanInvitation(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inv)
+	}
+	return out, rows.Err()
+}
+
+// invitationsFor lists the open invitations addressed to email, except to organizations the
+// user already belongs to.
+func (s *Service) invitationsFor(ctx context.Context, email string) ([]*accountv1.Invitation, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil, nil
+	}
+	return s.queryInvitations(ctx, `i.email = $1 AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+		WHERE m.org_id = i.org_id AND lower(u.email) = i.email)`, email)
+}
+
+func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[accountv1.CreateInvitationRequest]) (*connect.Response[accountv1.CreateInvitationResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	email, err := NormalizeEmail(req.Msg.GetEmail())
+	if err != nil {
+		return nil, err
+	}
+	role := roleFromProto(req.Msg.GetRole())
+	id := uuid.New()
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, p.OrgID); err != nil {
+			return err
+		}
+		var member bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+			WHERE m.org_id = $1 AND lower(u.email) = $2)`, p.OrgID, email).Scan(&member); err != nil {
+			return err
+		}
+		if member {
+			return connect.NewError(connect.CodeAlreadyExists, errors.New(email+" is already a member"))
+		}
+		// A new invitation replaces the open one (which then frees its seat before the check).
+		if _, err := tx.Exec(ctx, `UPDATE org_invitations SET revoked_at = now()
+			WHERE org_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`, p.OrgID, email); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE org_invitations SET revoked_at = now()
+			WHERE org_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= $2`, p.OrgID, s.now()); err != nil {
+			return err
+		}
+		if s.limits != nil {
+			if err := s.limits.CheckInvite(ctx, tx, p.OrgID); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO org_invitations (id, org_id, email, role, invited_by, inviter, expires_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, id, p.OrgID, email, string(role), nullUUID(p.UserID), trunc(p.Actor(), 320), s.now().Add(InvitationTTL))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.store.Record(ctx, "invitation.create", "invitation", id.String(), map[string]string{"email": email, "role": string(role)})
+	inv, err := scanInvitation(s.store.pg.QueryRow(ctx, `SELECT `+invitationColumns+` FROM org_invitations i
+		JOIN organizations o ON o.id = i.org_id WHERE i.id = $1`, id))
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.CreateInvitationResponse{Invitation: inv}), nil
+}
+
+func (s *Service) ListInvitations(ctx context.Context, _ *connect.Request[accountv1.ListInvitationsRequest]) (*connect.Response[accountv1.ListInvitationsResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	invs, err := s.queryInvitations(ctx, `i.org_id = $1`, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.ListInvitationsResponse{Invitations: invs}), nil
+}
+
+func (s *Service) RevokeInvitation(ctx context.Context, req *connect.Request[accountv1.RevokeInvitationRequest]) (*connect.Response[accountv1.RevokeInvitationResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.Msg.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id must be a UUID"))
+	}
+	tag, err := s.store.pg.Exec(ctx, `UPDATE org_invitations SET revoked_at = now()
+		WHERE id = $1 AND org_id = $2 AND accepted_at IS NULL AND revoked_at IS NULL`, id, p.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("invitation not found"))
+	}
+	s.store.Record(ctx, "invitation.revoke", "invitation", id.String(), nil)
+	return connect.NewResponse(&accountv1.RevokeInvitationResponse{}), nil
+}
+
+func (s *Service) AcceptInvitation(ctx context.Context, req *connect.Request[accountv1.AcceptInvitationRequest]) (*connect.Response[accountv1.AcceptInvitationResponse], error) {
+	p, err := RequireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.Msg.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id must be a UUID"))
+	}
+	email := strings.ToLower(strings.TrimSpace(p.Email))
+	notFound := connect.NewError(connect.CodeNotFound, errors.New("invitation not found or no longer valid"))
+	if p.UserID == uuid.Nil || email == "" {
+		return nil, notFound
+	}
+	var orgID uuid.UUID
+	var role string
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		// Addressed to the caller's verified e-mail, open and unexpired; locked so it is used once.
+		err := tx.QueryRow(ctx, `SELECT i.org_id, i.role FROM org_invitations i JOIN organizations o ON o.id = i.org_id
+			WHERE i.id = $1 AND i.email = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $3
+			AND o.disabled_at IS NULL FOR UPDATE OF i`, id, email, s.now()).Scan(&orgID, &role)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return notFound
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE org_invitations SET accepted_at = now(), accepted_by = $2 WHERE id = $1`, id, p.UserID); err != nil {
+			return err
+		}
+		// Never lowers the role of someone who is already a member.
+		_, err = tx.Exec(ctx, `INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, $3)
+			ON CONFLICT (org_id, user_id) DO UPDATE SET role = CASE WHEN memberships.role = 'owner' THEN 'owner' ELSE EXCLUDED.role END`,
+			orgID, p.UserID, role)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.store.Audit(ctx, AuditEntry{OrgID: orgID, UserID: p.UserID, Actor: p.Actor(), Action: "invitation.accept",
+		TargetType: "invitation", TargetID: id.String(), IP: p.IP, UserAgent: p.UserAgent, Details: map[string]string{"role": role}}); err != nil {
+		s.store.log.Error("audit", "err", err, "action", "invitation.accept")
+	}
+	org, err := s.store.Org(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.AcceptInvitationResponse{Organization: orgProto(org), Role: roleProto(Role(role))}), nil
+}

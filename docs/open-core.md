@@ -35,6 +35,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Authentication for the monitor API (sessions, OIDC, API keys): store an `account.Principal` with `account.WithPrincipal` | `monitor.Options.Middleware` (put it before `account.AdminAuth` to keep the operator token) | `pkg/monitor`, `pkg/account` |
 | Authorization, audit logging, rate limits on every RPC (they run after the engine's own tenant check, which is always on) | `monitor.Options.Interceptors` (Connect interceptors) | `pkg/monitor` |
 | Quotas on servers, tokens and retention (plan limits), enforced inside the engine's transactions | `monitor.Options.Limits` | `pkg/monitor` |
+| Quotas on the organizations users create and on members (invitations) | `monitor.Options.AccountLimits` (`account.Limits`) | `pkg/monitor`, `pkg/account` |
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
 | The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |
@@ -42,6 +43,23 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |
 | Environment config, logging, DB connections | `config`, `db` | `pkg/config`, `pkg/db` |
+
+### Signing users in with browser sessions
+
+The web UI works with a distribution's cookie sessions without changes when the distribution
+follows these conventions ([ADR 0009](adr/0009-organizations-and-invitations.md)):
+
+- Put the CSRF token in a readable `__Host-sancho_csrf` cookie (`sancho_csrf` on plain HTTP);
+  the UI echoes it in the `X-Sancho-CSRF` header of every API request.
+- Answer unauthenticated API requests with 401 and `X-Sancho-Sign-In: /your/sign-in/page`; the
+  UI navigates there. Without the header it shows the admin-token form.
+- Add `X-Sancho-Sign-Out: /your/sign-out` to authenticated responses; the UI's "Sign out"
+  sends `POST` there with the CSRF header.
+- Honour `X-Sancho-Org` (the organization the user picked) when the user is a member of it,
+  and fall back to your default organization otherwise.
+- A user who belongs to no organization yet gets a Principal with `OrgID == uuid.Nil`; the UI
+  then shows onboarding (create an organization or accept an invitation). `Principal.Email`
+  must be verified: invitations addressed to it can be accepted.
 
 [`examples/custom-monitor`](../examples/custom-monitor/main.go) is a compiled example of a
 monitor with its own authentication, authorization and routes. `TestNewHandlerExtensionPoints`

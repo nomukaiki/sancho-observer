@@ -32,8 +32,12 @@ const (
 type Principal struct {
 	// UserID is uuid.Nil for the operator.
 	UserID uuid.UUID
-	Email  string
-	// OrgID is the active organization: every request is scoped to it.
+	// Email must be an address the distribution has verified: invitations addressed to it
+	// can be accepted by this principal.
+	Email string
+	// OrgID is the active organization: every request is scoped to it. uuid.Nil for a
+	// signed-in user who belongs to no organization yet; such a principal can only call the
+	// RPCs that get it into one (see RequireUser).
 	OrgID uuid.UUID
 	Role  Role
 	// Operator is true for SANCHO_ADMIN_TOKEN callers (and for open single-tenant mode).
@@ -71,6 +75,16 @@ func PrincipalFrom(ctx context.Context) (*Principal, bool) {
 func Require(ctx context.Context) (*Principal, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok || p.OrgID == uuid.Nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	}
+	return p, nil
+}
+
+// RequireUser returns the caller if it is a signed-in user (with or without an active
+// organization) or the operator. Handlers that need a user to make a member check UserID.
+func RequireUser(ctx context.Context) (*Principal, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok || (p.UserID == uuid.Nil && !p.Operator) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
 	}
 	return p, nil

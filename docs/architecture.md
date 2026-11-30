@@ -28,7 +28,8 @@ monitor serves `sancho.monitor.v1` and `sancho.account.v1`; nginx proxies `/api/
 
 Sancho is multi-tenant ([ADR 0006](adr/0006-tenancy.md)): **organizations** own MCP servers
 (and through them tokens and events), retention and the BigQuery export. Users belong to
-organizations with role `owner` or `member`.
+organizations with role `owner` or `member`. Signed-in users create organizations and invite
+members by e-mail address ([ADR 0009](adr/0009-organizations-and-invitations.md)).
 
 ```
 request ──► Options.Middleware ──► Principal{user, org, role} in the context

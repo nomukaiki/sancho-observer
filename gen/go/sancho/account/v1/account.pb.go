@@ -357,6 +357,8 @@ func (*GetCurrentUserRequest) Descriptor() ([]byte, []int) {
 	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{4}
 }
 
+// A signed-in user who belongs to no organization yet gets a response with only `user` and
+// `invitations` set: the client should offer to create an organization or accept one.
 type GetCurrentUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset for the operator (admin token).
@@ -367,7 +369,9 @@ type GetCurrentUserResponse struct {
 	Memberships []*Membership `protobuf:"bytes,4,rep,name=memberships,proto3" json:"memberships,omitempty"`
 	Usage       *Usage        `protobuf:"bytes,6,opt,name=usage,proto3" json:"usage,omitempty"`
 	// True when authenticated with SANCHO_ADMIN_TOKEN.
-	Operator      bool `protobuf:"varint,7,opt,name=operator,proto3" json:"operator,omitempty"`
+	Operator bool `protobuf:"varint,7,opt,name=operator,proto3" json:"operator,omitempty"`
+	// Pending invitations addressed to the caller's e-mail address.
+	Invitations   []*Invitation `protobuf:"bytes,8,rep,name=invitations,proto3" json:"invitations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -442,6 +446,13 @@ func (x *GetCurrentUserResponse) GetOperator() bool {
 		return x.Operator
 	}
 	return false
+}
+
+func (x *GetCurrentUserResponse) GetInvitations() []*Invitation {
+	if x != nil {
+		return x.Invitations
+	}
+	return nil
 }
 
 type UpdateOrganizationRequest struct {
@@ -879,6 +890,621 @@ func (x *ListAuditEventsResponse) GetNextPageToken() string {
 	return ""
 }
 
+type CreateOrganizationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOrganizationRequest) Reset() {
+	*x = CreateOrganizationRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOrganizationRequest) ProtoMessage() {}
+
+func (x *CreateOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*CreateOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *CreateOrganizationRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type CreateOrganizationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Organization  *Organization          `protobuf:"bytes,1,opt,name=organization,proto3" json:"organization,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOrganizationResponse) Reset() {
+	*x = CreateOrganizationResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOrganizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOrganizationResponse) ProtoMessage() {}
+
+func (x *CreateOrganizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOrganizationResponse.ProtoReflect.Descriptor instead.
+func (*CreateOrganizationResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CreateOrganizationResponse) GetOrganization() *Organization {
+	if x != nil {
+		return x.Organization
+	}
+	return nil
+}
+
+type RemoveMemberRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMemberRequest) Reset() {
+	*x = RemoveMemberRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberRequest) ProtoMessage() {}
+
+func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
+func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RemoveMemberRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RemoveMemberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMemberResponse) Reset() {
+	*x = RemoveMemberResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMemberResponse) ProtoMessage() {}
+
+func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
+func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{17}
+}
+
+type Invitation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Email string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// Role the invitee gets on accepting.
+	Role         Role          `protobuf:"varint,3,opt,name=role,proto3,enum=sancho.account.v1.Role" json:"role,omitempty"`
+	Organization *Organization `protobuf:"bytes,4,opt,name=organization,proto3" json:"organization,omitempty"`
+	// E-mail of the member who sent it, or "operator".
+	Inviter       string                 `protobuf:"bytes,5,opt,name=inviter,proto3" json:"inviter,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Invitation) Reset() {
+	*x = Invitation{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Invitation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Invitation) ProtoMessage() {}
+
+func (x *Invitation) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Invitation.ProtoReflect.Descriptor instead.
+func (*Invitation) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *Invitation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Invitation) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Invitation) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *Invitation) GetOrganization() *Organization {
+	if x != nil {
+		return x.Organization
+	}
+	return nil
+}
+
+func (x *Invitation) GetInviter() string {
+	if x != nil {
+		return x.Inviter
+	}
+	return ""
+}
+
+func (x *Invitation) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *Invitation) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+type CreateInvitationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Email string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	// Unspecified means ROLE_MEMBER.
+	Role          Role `protobuf:"varint,2,opt,name=role,proto3,enum=sancho.account.v1.Role" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInvitationRequest) Reset() {
+	*x = CreateInvitationRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInvitationRequest) ProtoMessage() {}
+
+func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInvitationRequest.ProtoReflect.Descriptor instead.
+func (*CreateInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateInvitationRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *CreateInvitationRequest) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+type CreateInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInvitationResponse) Reset() {
+	*x = CreateInvitationResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInvitationResponse) ProtoMessage() {}
+
+func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInvitationResponse.ProtoReflect.Descriptor instead.
+func (*CreateInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CreateInvitationResponse) GetInvitation() *Invitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type ListInvitationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitationsRequest) Reset() {
+	*x = ListInvitationsRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitationsRequest) ProtoMessage() {}
+
+func (x *ListInvitationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitationsRequest.ProtoReflect.Descriptor instead.
+func (*ListInvitationsRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{21}
+}
+
+type ListInvitationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitations   []*Invitation          `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInvitationsResponse) Reset() {
+	*x = ListInvitationsResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInvitationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInvitationsResponse) ProtoMessage() {}
+
+func (x *ListInvitationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInvitationsResponse.ProtoReflect.Descriptor instead.
+func (*ListInvitationsResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListInvitationsResponse) GetInvitations() []*Invitation {
+	if x != nil {
+		return x.Invitations
+	}
+	return nil
+}
+
+type RevokeInvitationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeInvitationRequest) Reset() {
+	*x = RevokeInvitationRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeInvitationRequest) ProtoMessage() {}
+
+func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeInvitationRequest.ProtoReflect.Descriptor instead.
+func (*RevokeInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RevokeInvitationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RevokeInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeInvitationResponse) Reset() {
+	*x = RevokeInvitationResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeInvitationResponse) ProtoMessage() {}
+
+func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeInvitationResponse.ProtoReflect.Descriptor instead.
+func (*RevokeInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{24}
+}
+
+type AcceptInvitationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationRequest) Reset() {
+	*x = AcceptInvitationRequest{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationRequest) ProtoMessage() {}
+
+func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationRequest.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *AcceptInvitationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type AcceptInvitationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Organization  *Organization          `protobuf:"bytes,1,opt,name=organization,proto3" json:"organization,omitempty"`
+	Role          Role                   `protobuf:"varint,2,opt,name=role,proto3,enum=sancho.account.v1.Role" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptInvitationResponse) Reset() {
+	*x = AcceptInvitationResponse{}
+	mi := &file_sancho_account_v1_account_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptInvitationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptInvitationResponse) ProtoMessage() {}
+
+func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_account_v1_account_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptInvitationResponse.ProtoReflect.Descriptor instead.
+func (*AcceptInvitationResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_account_v1_account_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AcceptInvitationResponse) GetOrganization() *Organization {
+	if x != nil {
+		return x.Organization
+	}
+	return nil
+}
+
+func (x *AcceptInvitationResponse) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
 var File_sancho_account_v1_account_proto protoreflect.FileDescriptor
 
 const file_sancho_account_v1_account_proto_rawDesc = "" +
@@ -904,14 +1530,15 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\x05Usage\x12\x18\n" +
 	"\aservers\x18\x01 \x01(\rR\aservers\x12#\n" +
 	"\ractive_tokens\x18\x02 \x01(\rR\factiveTokens\"\x17\n" +
-	"\x15GetCurrentUserRequest\"\xd2\x02\n" +
+	"\x15GetCurrentUserRequest\"\x93\x03\n" +
 	"\x16GetCurrentUserResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.sancho.account.v1.UserR\x04user\x12C\n" +
 	"\forganization\x18\x02 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\x12+\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role\x12?\n" +
 	"\vmemberships\x18\x04 \x03(\v2\x1d.sancho.account.v1.MembershipR\vmemberships\x12.\n" +
 	"\x05usage\x18\x06 \x01(\v2\x18.sancho.account.v1.UsageR\x05usage\x12\x1a\n" +
-	"\boperator\x18\a \x01(\bR\boperatorJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
+	"\boperator\x18\a \x01(\bR\boperator\x12?\n" +
+	"\vinvitations\x18\b \x03(\v2\x1d.sancho.account.v1.InvitationR\vinvitationsJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
 	"\x19UpdateOrganizationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"a\n" +
 	"\x1aUpdateOrganizationResponse\x12C\n" +
@@ -943,17 +1570,59 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"x\n" +
 	"\x17ListAuditEventsResponse\x125\n" +
 	"\x06events\x18\x01 \x03(\v2\x1d.sancho.account.v1.AuditEventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*=\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"/\n" +
+	"\x19CreateOrganizationRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"a\n" +
+	"\x1aCreateOrganizationResponse\x12C\n" +
+	"\forganization\x18\x01 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\".\n" +
+	"\x13RemoveMemberRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
+	"\x14RemoveMemberResponse\"\xb8\x02\n" +
+	"\n" +
+	"Invitation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12+\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role\x12C\n" +
+	"\forganization\x18\x04 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\x12\x18\n" +
+	"\ainviter\x18\x05 \x01(\tR\ainviter\x12;\n" +
+	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\x12;\n" +
+	"\vexpire_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\"\\\n" +
+	"\x17CreateInvitationRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12+\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role\"Y\n" +
+	"\x18CreateInvitationResponse\x12=\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v2\x1d.sancho.account.v1.InvitationR\n" +
+	"invitation\"\x18\n" +
+	"\x16ListInvitationsRequest\"Z\n" +
+	"\x17ListInvitationsResponse\x12?\n" +
+	"\vinvitations\x18\x01 \x03(\v2\x1d.sancho.account.v1.InvitationR\vinvitations\")\n" +
+	"\x17RevokeInvitationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
+	"\x18RevokeInvitationResponse\")\n" +
+	"\x17AcceptInvitationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x8c\x01\n" +
+	"\x18AcceptInvitationResponse\x12C\n" +
+	"\forganization\x18\x01 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\x12+\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role*=\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
 	"ROLE_OWNER\x10\x01\x12\x0f\n" +
-	"\vROLE_MEMBER\x10\x022\xba\x03\n" +
+	"\vROLE_MEMBER\x10\x022\xcb\b\n" +
 	"\x0eAccountService\x12g\n" +
 	"\x0eGetCurrentUser\x12(.sancho.account.v1.GetCurrentUserRequest\x1a).sancho.account.v1.GetCurrentUserResponse\"\x00\x12s\n" +
 	"\x12UpdateOrganization\x12,.sancho.account.v1.UpdateOrganizationRequest\x1a-.sancho.account.v1.UpdateOrganizationResponse\"\x00\x12^\n" +
 	"\vListMembers\x12%.sancho.account.v1.ListMembersRequest\x1a&.sancho.account.v1.ListMembersResponse\"\x00\x12j\n" +
-	"\x0fListAuditEvents\x12).sancho.account.v1.ListAuditEventsRequest\x1a*.sancho.account.v1.ListAuditEventsResponse\"\x00BIZGgithub.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1;accountv1b\x06proto3"
+	"\x0fListAuditEvents\x12).sancho.account.v1.ListAuditEventsRequest\x1a*.sancho.account.v1.ListAuditEventsResponse\"\x00\x12s\n" +
+	"\x12CreateOrganization\x12,.sancho.account.v1.CreateOrganizationRequest\x1a-.sancho.account.v1.CreateOrganizationResponse\"\x00\x12a\n" +
+	"\fRemoveMember\x12&.sancho.account.v1.RemoveMemberRequest\x1a'.sancho.account.v1.RemoveMemberResponse\"\x00\x12m\n" +
+	"\x10CreateInvitation\x12*.sancho.account.v1.CreateInvitationRequest\x1a+.sancho.account.v1.CreateInvitationResponse\"\x00\x12j\n" +
+	"\x0fListInvitations\x12).sancho.account.v1.ListInvitationsRequest\x1a*.sancho.account.v1.ListInvitationsResponse\"\x00\x12m\n" +
+	"\x10RevokeInvitation\x12*.sancho.account.v1.RevokeInvitationRequest\x1a+.sancho.account.v1.RevokeInvitationResponse\"\x00\x12m\n" +
+	"\x10AcceptInvitation\x12*.sancho.account.v1.AcceptInvitationRequest\x1a+.sancho.account.v1.AcceptInvitationResponse\"\x00BIZGgithub.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1;accountv1b\x06proto3"
 
 var (
 	file_sancho_account_v1_account_proto_rawDescOnce sync.Once
@@ -968,7 +1637,7 @@ func file_sancho_account_v1_account_proto_rawDescGZIP() []byte {
 }
 
 var file_sancho_account_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_sancho_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_sancho_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_sancho_account_v1_account_proto_goTypes = []any{
 	(Role)(0),                          // 0: sancho.account.v1.Role
 	(*User)(nil),                       // 1: sancho.account.v1.User
@@ -985,12 +1654,25 @@ var file_sancho_account_v1_account_proto_goTypes = []any{
 	(*AuditEvent)(nil),                 // 12: sancho.account.v1.AuditEvent
 	(*ListAuditEventsRequest)(nil),     // 13: sancho.account.v1.ListAuditEventsRequest
 	(*ListAuditEventsResponse)(nil),    // 14: sancho.account.v1.ListAuditEventsResponse
-	nil,                                // 15: sancho.account.v1.AuditEvent.DetailsEntry
-	(*timestamppb.Timestamp)(nil),      // 16: google.protobuf.Timestamp
+	(*CreateOrganizationRequest)(nil),  // 15: sancho.account.v1.CreateOrganizationRequest
+	(*CreateOrganizationResponse)(nil), // 16: sancho.account.v1.CreateOrganizationResponse
+	(*RemoveMemberRequest)(nil),        // 17: sancho.account.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),       // 18: sancho.account.v1.RemoveMemberResponse
+	(*Invitation)(nil),                 // 19: sancho.account.v1.Invitation
+	(*CreateInvitationRequest)(nil),    // 20: sancho.account.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),   // 21: sancho.account.v1.CreateInvitationResponse
+	(*ListInvitationsRequest)(nil),     // 22: sancho.account.v1.ListInvitationsRequest
+	(*ListInvitationsResponse)(nil),    // 23: sancho.account.v1.ListInvitationsResponse
+	(*RevokeInvitationRequest)(nil),    // 24: sancho.account.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),   // 25: sancho.account.v1.RevokeInvitationResponse
+	(*AcceptInvitationRequest)(nil),    // 26: sancho.account.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),   // 27: sancho.account.v1.AcceptInvitationResponse
+	nil,                                // 28: sancho.account.v1.AuditEvent.DetailsEntry
+	(*timestamppb.Timestamp)(nil),      // 29: google.protobuf.Timestamp
 }
 var file_sancho_account_v1_account_proto_depIdxs = []int32{
-	16, // 0: sancho.account.v1.User.create_time:type_name -> google.protobuf.Timestamp
-	16, // 1: sancho.account.v1.Organization.create_time:type_name -> google.protobuf.Timestamp
+	29, // 0: sancho.account.v1.User.create_time:type_name -> google.protobuf.Timestamp
+	29, // 1: sancho.account.v1.Organization.create_time:type_name -> google.protobuf.Timestamp
 	2,  // 2: sancho.account.v1.Membership.organization:type_name -> sancho.account.v1.Organization
 	0,  // 3: sancho.account.v1.Membership.role:type_name -> sancho.account.v1.Role
 	1,  // 4: sancho.account.v1.GetCurrentUserResponse.user:type_name -> sancho.account.v1.User
@@ -998,27 +1680,50 @@ var file_sancho_account_v1_account_proto_depIdxs = []int32{
 	0,  // 6: sancho.account.v1.GetCurrentUserResponse.role:type_name -> sancho.account.v1.Role
 	3,  // 7: sancho.account.v1.GetCurrentUserResponse.memberships:type_name -> sancho.account.v1.Membership
 	4,  // 8: sancho.account.v1.GetCurrentUserResponse.usage:type_name -> sancho.account.v1.Usage
-	2,  // 9: sancho.account.v1.UpdateOrganizationResponse.organization:type_name -> sancho.account.v1.Organization
-	1,  // 10: sancho.account.v1.Member.user:type_name -> sancho.account.v1.User
-	0,  // 11: sancho.account.v1.Member.role:type_name -> sancho.account.v1.Role
-	16, // 12: sancho.account.v1.Member.join_time:type_name -> google.protobuf.Timestamp
-	9,  // 13: sancho.account.v1.ListMembersResponse.members:type_name -> sancho.account.v1.Member
-	16, // 14: sancho.account.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
-	15, // 15: sancho.account.v1.AuditEvent.details:type_name -> sancho.account.v1.AuditEvent.DetailsEntry
-	12, // 16: sancho.account.v1.ListAuditEventsResponse.events:type_name -> sancho.account.v1.AuditEvent
-	5,  // 17: sancho.account.v1.AccountService.GetCurrentUser:input_type -> sancho.account.v1.GetCurrentUserRequest
-	7,  // 18: sancho.account.v1.AccountService.UpdateOrganization:input_type -> sancho.account.v1.UpdateOrganizationRequest
-	10, // 19: sancho.account.v1.AccountService.ListMembers:input_type -> sancho.account.v1.ListMembersRequest
-	13, // 20: sancho.account.v1.AccountService.ListAuditEvents:input_type -> sancho.account.v1.ListAuditEventsRequest
-	6,  // 21: sancho.account.v1.AccountService.GetCurrentUser:output_type -> sancho.account.v1.GetCurrentUserResponse
-	8,  // 22: sancho.account.v1.AccountService.UpdateOrganization:output_type -> sancho.account.v1.UpdateOrganizationResponse
-	11, // 23: sancho.account.v1.AccountService.ListMembers:output_type -> sancho.account.v1.ListMembersResponse
-	14, // 24: sancho.account.v1.AccountService.ListAuditEvents:output_type -> sancho.account.v1.ListAuditEventsResponse
-	21, // [21:25] is the sub-list for method output_type
-	17, // [17:21] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	19, // 9: sancho.account.v1.GetCurrentUserResponse.invitations:type_name -> sancho.account.v1.Invitation
+	2,  // 10: sancho.account.v1.UpdateOrganizationResponse.organization:type_name -> sancho.account.v1.Organization
+	1,  // 11: sancho.account.v1.Member.user:type_name -> sancho.account.v1.User
+	0,  // 12: sancho.account.v1.Member.role:type_name -> sancho.account.v1.Role
+	29, // 13: sancho.account.v1.Member.join_time:type_name -> google.protobuf.Timestamp
+	9,  // 14: sancho.account.v1.ListMembersResponse.members:type_name -> sancho.account.v1.Member
+	29, // 15: sancho.account.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
+	28, // 16: sancho.account.v1.AuditEvent.details:type_name -> sancho.account.v1.AuditEvent.DetailsEntry
+	12, // 17: sancho.account.v1.ListAuditEventsResponse.events:type_name -> sancho.account.v1.AuditEvent
+	2,  // 18: sancho.account.v1.CreateOrganizationResponse.organization:type_name -> sancho.account.v1.Organization
+	0,  // 19: sancho.account.v1.Invitation.role:type_name -> sancho.account.v1.Role
+	2,  // 20: sancho.account.v1.Invitation.organization:type_name -> sancho.account.v1.Organization
+	29, // 21: sancho.account.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
+	29, // 22: sancho.account.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
+	0,  // 23: sancho.account.v1.CreateInvitationRequest.role:type_name -> sancho.account.v1.Role
+	19, // 24: sancho.account.v1.CreateInvitationResponse.invitation:type_name -> sancho.account.v1.Invitation
+	19, // 25: sancho.account.v1.ListInvitationsResponse.invitations:type_name -> sancho.account.v1.Invitation
+	2,  // 26: sancho.account.v1.AcceptInvitationResponse.organization:type_name -> sancho.account.v1.Organization
+	0,  // 27: sancho.account.v1.AcceptInvitationResponse.role:type_name -> sancho.account.v1.Role
+	5,  // 28: sancho.account.v1.AccountService.GetCurrentUser:input_type -> sancho.account.v1.GetCurrentUserRequest
+	7,  // 29: sancho.account.v1.AccountService.UpdateOrganization:input_type -> sancho.account.v1.UpdateOrganizationRequest
+	10, // 30: sancho.account.v1.AccountService.ListMembers:input_type -> sancho.account.v1.ListMembersRequest
+	13, // 31: sancho.account.v1.AccountService.ListAuditEvents:input_type -> sancho.account.v1.ListAuditEventsRequest
+	15, // 32: sancho.account.v1.AccountService.CreateOrganization:input_type -> sancho.account.v1.CreateOrganizationRequest
+	17, // 33: sancho.account.v1.AccountService.RemoveMember:input_type -> sancho.account.v1.RemoveMemberRequest
+	20, // 34: sancho.account.v1.AccountService.CreateInvitation:input_type -> sancho.account.v1.CreateInvitationRequest
+	22, // 35: sancho.account.v1.AccountService.ListInvitations:input_type -> sancho.account.v1.ListInvitationsRequest
+	24, // 36: sancho.account.v1.AccountService.RevokeInvitation:input_type -> sancho.account.v1.RevokeInvitationRequest
+	26, // 37: sancho.account.v1.AccountService.AcceptInvitation:input_type -> sancho.account.v1.AcceptInvitationRequest
+	6,  // 38: sancho.account.v1.AccountService.GetCurrentUser:output_type -> sancho.account.v1.GetCurrentUserResponse
+	8,  // 39: sancho.account.v1.AccountService.UpdateOrganization:output_type -> sancho.account.v1.UpdateOrganizationResponse
+	11, // 40: sancho.account.v1.AccountService.ListMembers:output_type -> sancho.account.v1.ListMembersResponse
+	14, // 41: sancho.account.v1.AccountService.ListAuditEvents:output_type -> sancho.account.v1.ListAuditEventsResponse
+	16, // 42: sancho.account.v1.AccountService.CreateOrganization:output_type -> sancho.account.v1.CreateOrganizationResponse
+	18, // 43: sancho.account.v1.AccountService.RemoveMember:output_type -> sancho.account.v1.RemoveMemberResponse
+	21, // 44: sancho.account.v1.AccountService.CreateInvitation:output_type -> sancho.account.v1.CreateInvitationResponse
+	23, // 45: sancho.account.v1.AccountService.ListInvitations:output_type -> sancho.account.v1.ListInvitationsResponse
+	25, // 46: sancho.account.v1.AccountService.RevokeInvitation:output_type -> sancho.account.v1.RevokeInvitationResponse
+	27, // 47: sancho.account.v1.AccountService.AcceptInvitation:output_type -> sancho.account.v1.AcceptInvitationResponse
+	38, // [38:48] is the sub-list for method output_type
+	28, // [28:38] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_sancho_account_v1_account_proto_init() }
@@ -1032,7 +1737,7 @@ func file_sancho_account_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_account_v1_account_proto_rawDesc), len(file_sancho_account_v1_account_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

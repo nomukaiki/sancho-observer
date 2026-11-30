@@ -36,6 +36,12 @@ var orgScopedInHandler = map[string]bool{
 	"sancho.account.v1.AccountService.UpdateOrganization":     true,
 	"sancho.account.v1.AccountService.ListMembers":            true,
 	"sancho.account.v1.AccountService.ListAuditEvents":        true,
+	"sancho.account.v1.AccountService.CreateOrganization":     true,
+	"sancho.account.v1.AccountService.RemoveMember":           true,
+	"sancho.account.v1.AccountService.CreateInvitation":       true,
+	"sancho.account.v1.AccountService.ListInvitations":        true,
+	"sancho.account.v1.AccountService.RevokeInvitation":       true,
+	"sancho.account.v1.AccountService.AcceptInvitation":       true,
 }
 
 // TestEveryRPCIsTenantScoped fails when an RPC is added to the monitor API that neither
@@ -87,21 +93,35 @@ func TestAuthorize(t *testing.T) {
 		}
 		return 0
 	}
-	if err := authorize(context.Background(), check, msg); code(err) != connect.CodeUnauthenticated {
+	if err := authorize(context.Background(), check, "", msg); code(err) != connect.CodeUnauthenticated {
 		t.Fatalf("no principal: %v", err)
 	}
 	ctxA := account.WithPrincipal(context.Background(), &account.Principal{OrgID: orgA})
 	ctxB := account.WithPrincipal(context.Background(), &account.Principal{OrgID: orgB})
-	if err := authorize(ctxA, check, msg); err != nil {
+	if err := authorize(ctxA, check, "", msg); err != nil {
 		t.Fatalf("owner denied: %v", err)
 	}
-	if err := authorize(ctxB, check, msg); code(err) != connect.CodeNotFound {
+	if err := authorize(ctxB, check, "", msg); code(err) != connect.CodeNotFound {
 		t.Fatalf("other org must get not found: %v", err)
 	}
-	if err := authorize(ctxA, check, &monitorv1.ListEventsRequest{ServerId: "x"}); code(err) != connect.CodeInvalidArgument {
+	if err := authorize(ctxA, check, "", &monitorv1.ListEventsRequest{ServerId: "x"}); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad id: %v", err)
 	}
-	if err := authorize(ctxB, check, &monitorv1.ListServersRequest{}); err != nil {
+	if err := authorize(ctxB, check, "", &monitorv1.ListServersRequest{}); err != nil {
 		t.Fatalf("unscoped message must pass to handler: %v", err)
+	}
+
+	// A signed-in user without an organization reaches only the onboarding RPCs.
+	ctxNoOrg := account.WithPrincipal(context.Background(), &account.Principal{UserID: uuid.New(), Email: "a@example.com"})
+	if err := authorize(ctxNoOrg, check, "", &monitorv1.ListServersRequest{}); code(err) != connect.CodeUnauthenticated {
+		t.Fatalf("org-less user must not reach tenant RPCs: %v", err)
+	}
+	for proc := range withoutOrganization {
+		if err := authorize(ctxNoOrg, check, proc, &monitorv1.ListServersRequest{}); err != nil {
+			t.Fatalf("%s: org-less user denied: %v", proc, err)
+		}
+		if err := authorize(context.Background(), check, proc, &monitorv1.ListServersRequest{}); code(err) != connect.CodeUnauthenticated {
+			t.Fatalf("%s: no principal: %v", proc, err)
+		}
 	}
 }

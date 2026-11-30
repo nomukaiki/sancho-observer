@@ -21,6 +21,23 @@ service AccountService {
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {}
   // Security-relevant actions in the active organization, newest first. Owners only.
   rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {}
+
+  // Creates an organization with the caller as its owner. Signed-in users only (not the
+  // operator); callers without any organization yet may call it. The active organization
+  // does not change: clients pick it with the X-Sancho-Org header.
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {}
+  // Removes a member from the active organization. Owners only; the last owner stays.
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
+  // Invites an e-mail address to the active organization. Owners only. A pending
+  // invitation to the same address is replaced.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {}
+  // Pending invitations of the active organization. Owners only.
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {}
+  // Withdraws a pending invitation of the active organization. Owners only.
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {}
+  // Joins the organization of a pending invitation addressed to the caller's e-mail
+  // address. Callers without any organization yet may call it.
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {}
 }
 
 enum Role {
@@ -60,6 +77,8 @@ message Usage {
 
 message GetCurrentUserRequest {}
 
+// A signed-in user who belongs to no organization yet gets a response with only `user` and
+// `invitations` set: the client should offer to create an organization or accept one.
 message GetCurrentUserResponse {
   reserved 5;
   reserved "limits";
@@ -73,6 +92,8 @@ message GetCurrentUserResponse {
   Usage usage = 6;
   // True when authenticated with SANCHO_ADMIN_TOKEN.
   bool operator = 7;
+  // Pending invitations addressed to the caller's e-mail address.
+  repeated Invitation invitations = 8;
 }
 
 message UpdateOrganizationRequest {
@@ -117,4 +138,61 @@ message ListAuditEventsRequest {
 message ListAuditEventsResponse {
   repeated AuditEvent events = 1;
   string next_page_token = 2;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+}
+
+message RemoveMemberRequest {
+  string user_id = 1;
+}
+
+message RemoveMemberResponse {}
+
+message Invitation {
+  string id = 1;
+  string email = 2;
+  // Role the invitee gets on accepting.
+  Role role = 3;
+  Organization organization = 4;
+  // E-mail of the member who sent it, or "operator".
+  string inviter = 5;
+  google.protobuf.Timestamp create_time = 6;
+  google.protobuf.Timestamp expire_time = 7;
+}
+
+message CreateInvitationRequest {
+  string email = 1;
+  // Unspecified means ROLE_MEMBER.
+  Role role = 2;
+}
+
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message ListInvitationsRequest {}
+
+message ListInvitationsResponse {
+  repeated Invitation invitations = 1;
+}
+
+message RevokeInvitationRequest {
+  string id = 1;
+}
+
+message RevokeInvitationResponse {}
+
+message AcceptInvitationRequest {
+  string id = 1;
+}
+
+message AcceptInvitationResponse {
+  Organization organization = 1;
+  Role role = 2;
 }

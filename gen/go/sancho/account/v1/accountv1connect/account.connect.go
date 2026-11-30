@@ -52,6 +52,24 @@ const (
 	// AccountServiceListAuditEventsProcedure is the fully-qualified name of the AccountService's
 	// ListAuditEvents RPC.
 	AccountServiceListAuditEventsProcedure = "/sancho.account.v1.AccountService/ListAuditEvents"
+	// AccountServiceCreateOrganizationProcedure is the fully-qualified name of the AccountService's
+	// CreateOrganization RPC.
+	AccountServiceCreateOrganizationProcedure = "/sancho.account.v1.AccountService/CreateOrganization"
+	// AccountServiceRemoveMemberProcedure is the fully-qualified name of the AccountService's
+	// RemoveMember RPC.
+	AccountServiceRemoveMemberProcedure = "/sancho.account.v1.AccountService/RemoveMember"
+	// AccountServiceCreateInvitationProcedure is the fully-qualified name of the AccountService's
+	// CreateInvitation RPC.
+	AccountServiceCreateInvitationProcedure = "/sancho.account.v1.AccountService/CreateInvitation"
+	// AccountServiceListInvitationsProcedure is the fully-qualified name of the AccountService's
+	// ListInvitations RPC.
+	AccountServiceListInvitationsProcedure = "/sancho.account.v1.AccountService/ListInvitations"
+	// AccountServiceRevokeInvitationProcedure is the fully-qualified name of the AccountService's
+	// RevokeInvitation RPC.
+	AccountServiceRevokeInvitationProcedure = "/sancho.account.v1.AccountService/RevokeInvitation"
+	// AccountServiceAcceptInvitationProcedure is the fully-qualified name of the AccountService's
+	// AcceptInvitation RPC.
+	AccountServiceAcceptInvitationProcedure = "/sancho.account.v1.AccountService/AcceptInvitation"
 )
 
 // AccountServiceClient is a client for the sancho.account.v1.AccountService service.
@@ -63,6 +81,22 @@ type AccountServiceClient interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// Security-relevant actions in the active organization, newest first. Owners only.
 	ListAuditEvents(context.Context, *connect.Request[v1.ListAuditEventsRequest]) (*connect.Response[v1.ListAuditEventsResponse], error)
+	// Creates an organization with the caller as its owner. Signed-in users only (not the
+	// operator); callers without any organization yet may call it. The active organization
+	// does not change: clients pick it with the X-Sancho-Org header.
+	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
+	// Removes a member from the active organization. Owners only; the last owner stays.
+	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Invites an e-mail address to the active organization. Owners only. A pending
+	// invitation to the same address is replaced.
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	// Pending invitations of the active organization. Owners only.
+	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
+	// Withdraws a pending invitation of the active organization. Owners only.
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Joins the organization of a pending invitation addressed to the caller's e-mail
+	// address. Callers without any organization yet may call it.
+	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
 }
 
 // NewAccountServiceClient constructs a client for the sancho.account.v1.AccountService service. By
@@ -100,6 +134,42 @@ func NewAccountServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(accountServiceMethods.ByName("ListAuditEvents")),
 			connect.WithClientOptions(opts...),
 		),
+		createOrganization: connect.NewClient[v1.CreateOrganizationRequest, v1.CreateOrganizationResponse](
+			httpClient,
+			baseURL+AccountServiceCreateOrganizationProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("CreateOrganization")),
+			connect.WithClientOptions(opts...),
+		),
+		removeMember: connect.NewClient[v1.RemoveMemberRequest, v1.RemoveMemberResponse](
+			httpClient,
+			baseURL+AccountServiceRemoveMemberProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("RemoveMember")),
+			connect.WithClientOptions(opts...),
+		),
+		createInvitation: connect.NewClient[v1.CreateInvitationRequest, v1.CreateInvitationResponse](
+			httpClient,
+			baseURL+AccountServiceCreateInvitationProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("CreateInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		listInvitations: connect.NewClient[v1.ListInvitationsRequest, v1.ListInvitationsResponse](
+			httpClient,
+			baseURL+AccountServiceListInvitationsProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("ListInvitations")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeInvitation: connect.NewClient[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse](
+			httpClient,
+			baseURL+AccountServiceRevokeInvitationProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("RevokeInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptInvitation: connect.NewClient[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse](
+			httpClient,
+			baseURL+AccountServiceAcceptInvitationProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("AcceptInvitation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -109,6 +179,12 @@ type accountServiceClient struct {
 	updateOrganization *connect.Client[v1.UpdateOrganizationRequest, v1.UpdateOrganizationResponse]
 	listMembers        *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
 	listAuditEvents    *connect.Client[v1.ListAuditEventsRequest, v1.ListAuditEventsResponse]
+	createOrganization *connect.Client[v1.CreateOrganizationRequest, v1.CreateOrganizationResponse]
+	removeMember       *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	createInvitation   *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	listInvitations    *connect.Client[v1.ListInvitationsRequest, v1.ListInvitationsResponse]
+	revokeInvitation   *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	acceptInvitation   *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
 }
 
 // GetCurrentUser calls sancho.account.v1.AccountService.GetCurrentUser.
@@ -131,6 +207,36 @@ func (c *accountServiceClient) ListAuditEvents(ctx context.Context, req *connect
 	return c.listAuditEvents.CallUnary(ctx, req)
 }
 
+// CreateOrganization calls sancho.account.v1.AccountService.CreateOrganization.
+func (c *accountServiceClient) CreateOrganization(ctx context.Context, req *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error) {
+	return c.createOrganization.CallUnary(ctx, req)
+}
+
+// RemoveMember calls sancho.account.v1.AccountService.RemoveMember.
+func (c *accountServiceClient) RemoveMember(ctx context.Context, req *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error) {
+	return c.removeMember.CallUnary(ctx, req)
+}
+
+// CreateInvitation calls sancho.account.v1.AccountService.CreateInvitation.
+func (c *accountServiceClient) CreateInvitation(ctx context.Context, req *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return c.createInvitation.CallUnary(ctx, req)
+}
+
+// ListInvitations calls sancho.account.v1.AccountService.ListInvitations.
+func (c *accountServiceClient) ListInvitations(ctx context.Context, req *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error) {
+	return c.listInvitations.CallUnary(ctx, req)
+}
+
+// RevokeInvitation calls sancho.account.v1.AccountService.RevokeInvitation.
+func (c *accountServiceClient) RevokeInvitation(ctx context.Context, req *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return c.revokeInvitation.CallUnary(ctx, req)
+}
+
+// AcceptInvitation calls sancho.account.v1.AccountService.AcceptInvitation.
+func (c *accountServiceClient) AcceptInvitation(ctx context.Context, req *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error) {
+	return c.acceptInvitation.CallUnary(ctx, req)
+}
+
 // AccountServiceHandler is an implementation of the sancho.account.v1.AccountService service.
 type AccountServiceHandler interface {
 	// The caller, the active organization, their role and usage.
@@ -140,6 +246,22 @@ type AccountServiceHandler interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// Security-relevant actions in the active organization, newest first. Owners only.
 	ListAuditEvents(context.Context, *connect.Request[v1.ListAuditEventsRequest]) (*connect.Response[v1.ListAuditEventsResponse], error)
+	// Creates an organization with the caller as its owner. Signed-in users only (not the
+	// operator); callers without any organization yet may call it. The active organization
+	// does not change: clients pick it with the X-Sancho-Org header.
+	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
+	// Removes a member from the active organization. Owners only; the last owner stays.
+	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Invites an e-mail address to the active organization. Owners only. A pending
+	// invitation to the same address is replaced.
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	// Pending invitations of the active organization. Owners only.
+	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
+	// Withdraws a pending invitation of the active organization. Owners only.
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Joins the organization of a pending invitation addressed to the caller's e-mail
+	// address. Callers without any organization yet may call it.
+	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
 }
 
 // NewAccountServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -173,6 +295,42 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 		connect.WithSchema(accountServiceMethods.ByName("ListAuditEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accountServiceCreateOrganizationHandler := connect.NewUnaryHandler(
+		AccountServiceCreateOrganizationProcedure,
+		svc.CreateOrganization,
+		connect.WithSchema(accountServiceMethods.ByName("CreateOrganization")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceRemoveMemberHandler := connect.NewUnaryHandler(
+		AccountServiceRemoveMemberProcedure,
+		svc.RemoveMember,
+		connect.WithSchema(accountServiceMethods.ByName("RemoveMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceCreateInvitationHandler := connect.NewUnaryHandler(
+		AccountServiceCreateInvitationProcedure,
+		svc.CreateInvitation,
+		connect.WithSchema(accountServiceMethods.ByName("CreateInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceListInvitationsHandler := connect.NewUnaryHandler(
+		AccountServiceListInvitationsProcedure,
+		svc.ListInvitations,
+		connect.WithSchema(accountServiceMethods.ByName("ListInvitations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceRevokeInvitationHandler := connect.NewUnaryHandler(
+		AccountServiceRevokeInvitationProcedure,
+		svc.RevokeInvitation,
+		connect.WithSchema(accountServiceMethods.ByName("RevokeInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceAcceptInvitationHandler := connect.NewUnaryHandler(
+		AccountServiceAcceptInvitationProcedure,
+		svc.AcceptInvitation,
+		connect.WithSchema(accountServiceMethods.ByName("AcceptInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/sancho.account.v1.AccountService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccountServiceGetCurrentUserProcedure:
@@ -183,6 +341,18 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 			accountServiceListMembersHandler.ServeHTTP(w, r)
 		case AccountServiceListAuditEventsProcedure:
 			accountServiceListAuditEventsHandler.ServeHTTP(w, r)
+		case AccountServiceCreateOrganizationProcedure:
+			accountServiceCreateOrganizationHandler.ServeHTTP(w, r)
+		case AccountServiceRemoveMemberProcedure:
+			accountServiceRemoveMemberHandler.ServeHTTP(w, r)
+		case AccountServiceCreateInvitationProcedure:
+			accountServiceCreateInvitationHandler.ServeHTTP(w, r)
+		case AccountServiceListInvitationsProcedure:
+			accountServiceListInvitationsHandler.ServeHTTP(w, r)
+		case AccountServiceRevokeInvitationProcedure:
+			accountServiceRevokeInvitationHandler.ServeHTTP(w, r)
+		case AccountServiceAcceptInvitationProcedure:
+			accountServiceAcceptInvitationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -206,4 +376,28 @@ func (UnimplementedAccountServiceHandler) ListMembers(context.Context, *connect.
 
 func (UnimplementedAccountServiceHandler) ListAuditEvents(context.Context, *connect.Request[v1.ListAuditEventsRequest]) (*connect.Response[v1.ListAuditEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.ListAuditEvents is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.CreateOrganization is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.RemoveMember is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.CreateInvitation is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.ListInvitations is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.RevokeInvitation is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.AcceptInvitation is not implemented"))
 }
