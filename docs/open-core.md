@@ -37,6 +37,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Quotas on servers, tokens and retention (plan limits), enforced inside the engine's transactions | `monitor.Options.Limits` | `pkg/monitor` |
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
+| The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |

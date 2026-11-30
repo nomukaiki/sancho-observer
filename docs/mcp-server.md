@@ -1,0 +1,87 @@
+# Sancho MCP server
+
+Sancho is itself an MCP server: agents can query your MCP analytics and build the dashboards
+you see in the web app. Decision record: [ADR 0008](adr/0008-mcp-server.md).
+
+- **URL**: `https://<your Sancho domain>/mcp` (same origin as the web app). Locally:
+  `http://localhost:8080/mcp`.
+- **Transport**: Streamable HTTP, stateless, JSON responses. Protocol revisions 2026-07-28
+  and 2025-11-25 (also 2025-06-18 / 2025-03-26).
+- **Sign-in**: OAuth 2.1. Your MCP client opens the browser, you sign in exactly as in the
+  web app, then approve the client on a consent page. The connection acts in the
+  organization you were working in when you approved it; connect again to use another one.
+  Static alternative for clients that support headers: `Authorization: Bearer
+  $SANCHO_ADMIN_TOKEN` (operator; default organization, or the one named by `X-Sancho-Org`).
+- **Enable it**: set `SANCHO_PUBLIC_URL` on the monitor to the origin people open (Compose sets
+  `http://localhost:8080`; the production overlay sets `https://$SANCHO_DOMAIN`).
+
+## Connect a client
+
+```bash
+claude mcp add --transport http sancho https://sancho.example.com/mcp
+```
+
+In Claude (web/desktop): *Settings → Connectors → Add custom connector* with the same URL.
+Any client that implements MCP authorization discovers everything from the URL.
+
+## Tools
+
+| Tool | Scope | What it does |
+|---|---|---|
+| `list_servers` | `analytics:read` | MCP servers with ids and last event time |
+| `get_overview` | `analytics:read` | Requests, errors, error rate, latency percentiles, distinct clients/tools |
+| `get_timeseries` | `analytics:read` | Metrics per time bucket, optionally split by a dimension |
+| `get_breakdown` | `analytics:read` | Top values of a dimension (tool, client, status, …) with stats |
+| `get_catalog_usage` | `analytics:read` | Catalog items with usage, including never-called tools |
+| `get_tool_transitions` | `analytics:read` | Which tool agents call after which |
+| `list_events` | `analytics:read` | Raw requests, newest first (never arguments/results) |
+| `list_dashboards`, `get_dashboard` | `analytics:read` | Dashboards and their widgets |
+| `create_dashboard`, `update_dashboard`, `delete_dashboard` | `dashboards:write` | Manage dashboards |
+| `add_widget`, `update_widget`, `remove_widget` | `dashboards:write` | Edit widgets |
+
+Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RFC 3339
+`start`/`end`; `filters` such as `{"tool": ["search"], "status": ["tool_error"]}`. Dimensions:
+`tool`, `method`, `status`, `client`, `client_version`, `protocol_version`, `transport`,
+`server_version`.
+
+Widgets: `stat`, `time_series`, `breakdown`, `transitions`, `catalog`, `events`, each with
+optional `metric`, `dimension`, `filters`, `limit`, `width` (1–12 grid columns) and
+`server_id`. Dashboard tools return the dashboard's web URL (`/#/dashboards/<id>`).
+
+## Endpoints on the public origin
+
+| Path | Purpose |
+|---|---|
+| `POST /mcp` | MCP endpoint (GET/DELETE answer 405) |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | RFC 9728 resource metadata |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 authorization-server metadata |
+| `/oauth/authorize` | Authorization + consent (PKCE S256 required) |
+| `POST /oauth/token` | Code exchange, refresh (rotating) |
+| `POST /oauth/register` | Dynamic client registration (for 2025-era clients) |
+| `POST /oauth/revoke` | Token revocation |
+| `/oauth/login` | Admin-token sign-in page (single-tenant build only) |
+
+Clients may also identify themselves with a Client ID Metadata Document (an https
+`client_id`); Sancho fetches it from public addresses only.
+
+## Security notes
+
+- Access tokens last 1 hour, refresh tokens 30 days; refresh tokens rotate, and reuse of an
+  old one revokes the whole grant. Postgres stores only SHA-256 hashes.
+- Tokens are bound to `<origin>/mcp` (RFC 8707) and are not accepted by the monitor API.
+- Codes and tokens store the organization they were granted in (`org_id`, deleted with the
+  organization). Every MCP request rebuilds the caller (`account.Principal`) from the grant
+  and checks the membership again, so removing a member revokes their agents' access.
+- The tools call the monitor API in-process with the same tenant check and interceptors as
+  the web app, so the agent can see and change exactly what the signed-in user can in that
+  organization.
+- `Origin` is checked on `/mcp` and on the consent/sign-in forms; the pages cannot be framed.
+
+## Building a distribution
+
+`pkg/mcpserver.Register` mounts everything. A distribution with its own sign-in passes an
+`oauth.SignIn` whose `CurrentUser` returns the `account.Principal` of the app session (user
+and active organization) and whose `StartSignIn` redirects to the app's sign-in page with a
+return path. By default `mcpserver` turns each grant back into a Principal with
+`mcpserver.PrincipalContext` (membership checked with `account.Store`); a distribution can
+replace that with `mcpserver.Options.Context`. See [open-core.md](open-core.md).

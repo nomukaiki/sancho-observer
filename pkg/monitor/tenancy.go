@@ -18,7 +18,8 @@ import (
 //   - Requests that name an MCP server with a `server_id` field (analytics, events, the
 //     live stream, token listing/creation) pass through TenantInterceptor, which rejects
 //     servers of other organizations before the handler runs.
-//   - ServerService and SettingsService handlers scope their SQL by org_id themselves.
+//   - ServerService, SettingsService and DashboardService handlers scope their SQL by
+//     org_id themselves.
 //
 // TestEveryRPCIsTenantScoped fails when an RPC is added that is covered by neither.
 

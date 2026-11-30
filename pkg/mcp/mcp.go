@@ -1,0 +1,190 @@
+// Package mcp is a small, dependency-free, stateless MCP server over Streamable HTTP that
+// serves tools. It answers with application/json only (no SSE) and keeps no sessions.
+//
+// Protocol revisions:
+//   - 2026-07-28: no initialize; every request carries
+//     _meta["io.modelcontextprotocol/protocolVersion"] and the MCP-Protocol-Version,
+//     Mcp-Method and (for tools/call) Mcp-Name headers, which must match the body.
+//     server/discover describes the server.
+//   - 2025-11-25, 2025-06-18, 2025-03-26: initialize / notifications/initialized, then
+//     requests with an optional MCP-Protocol-Version header. Served statelessly: no
+//     Mcp-Session-Id is issued.
+//
+// Authentication is done in front of the handler (see package oauth); per-tool scopes are
+// checked with Options.Scopes.
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+// Protocol revisions.
+const (
+	Version20260728 = "2026-07-28"
+	Version20251125 = "2025-11-25"
+	Version20250618 = "2025-06-18"
+	Version20250326 = "2025-03-26"
+)
+
+// LegacyVersions are the initialize-era revisions served, newest first.
+var LegacyVersions = []string{Version20251125, Version20250618, Version20250326}
+
+// SupportedVersions lists every revision served, newest first.
+var SupportedVersions = append([]string{Version20260728}, LegacyVersions...)
+
+// _meta keys (2026-07-28).
+const (
+	MetaProtocolVersion    = "io.modelcontextprotocol/protocolVersion"
+	MetaClientCapabilities = "io.modelcontextprotocol/clientCapabilities"
+	MetaClientInfo         = "io.modelcontextprotocol/clientInfo"
+	MetaServerInfo         = "io.modelcontextprotocol/serverInfo"
+)
+
+// JSON-RPC and MCP error codes.
+const (
+	CodeParseError         = -32700
+	CodeInvalidRequest     = -32600
+	CodeMethodNotFound     = -32601
+	CodeInvalidParams      = -32602
+	CodeInternalError      = -32603
+	CodeHeaderMismatch     = -32020
+	CodeUnsupportedVersion = -32022
+)
+
+// Implementation identifies the server (serverInfo).
+type Implementation struct {
+	Name    string `json:"name"`
+	Title   string `json:"title,omitempty"`
+	Version string `json:"version"`
+}
+
+// ClientInfo identifies the calling client, when it says.
+type ClientInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+}
+
+// Annotations are behaviour hints for clients (untrusted by them).
+type Annotations struct {
+	Title           string `json:"title,omitempty"`
+	ReadOnlyHint    *bool  `json:"readOnlyHint,omitempty"`
+	DestructiveHint *bool  `json:"destructiveHint,omitempty"`
+	IdempotentHint  *bool  `json:"idempotentHint,omitempty"`
+	OpenWorldHint   *bool  `json:"openWorldHint,omitempty"`
+}
+
+// Bool returns a pointer to b, for Annotations.
+func Bool(b bool) *bool { return &b }
+
+// Handler runs a tool. args is the raw "arguments" object ({} when absent). The returned
+// value is sent as structuredContent and as a JSON text block. Return a *ToolError for
+// errors the model should see and may correct; other errors are logged and reported
+// generically.
+type Handler func(ctx context.Context, args json.RawMessage) (any, error)
+
+// Tool is a tool definition plus its handler.
+type Tool struct {
+	Name         string
+	Title        string
+	Description  string
+	InputSchema  map[string]any
+	OutputSchema map[string]any
+	Annotations  *Annotations
+	// Scope the caller must hold (see Options.Scopes). Empty means any authenticated caller.
+	Scope   string
+	Handler Handler
+}
+
+// ToolError is a tool execution error reported to the model with isError: true.
+type ToolError struct{ Message string }
+
+func (e *ToolError) Error() string { return e.Message }
+
+// Errorf returns a *ToolError.
+func Errorf(format string, args ...any) error {
+	return &ToolError{Message: fmt.Sprintf(format, args...)}
+}
+
+// AsToolError reports whether err is (or wraps) a *ToolError.
+func AsToolError(err error) (*ToolError, bool) {
+	var te *ToolError
+	ok := errors.As(err, &te)
+	return te, ok
+}
+
+type requestInfoKey struct{}
+
+// RequestInfo describes the MCP request being served; available to tool handlers through
+// RequestInfoFrom.
+type RequestInfo struct {
+	ProtocolVersion string
+	Client          ClientInfo
+	Method          string
+	Tool            string
+}
+
+// RequestInfoFrom returns the MCP request info of a tool call context.
+func RequestInfoFrom(ctx context.Context) (RequestInfo, bool) {
+	ri, ok := ctx.Value(requestInfoKey{}).(RequestInfo)
+	return ri, ok
+}
+
+// Wire types.
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+func (r *rpcRequest) isNotification() bool { return len(r.ID) == 0 || string(r.ID) == "null" }
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Data    any    `json:"data,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+type requestMeta struct {
+	ProtocolVersion string      `json:"io.modelcontextprotocol/protocolVersion"`
+	ClientInfo      *ClientInfo `json:"io.modelcontextprotocol/clientInfo"`
+}
+
+type baseParams struct {
+	Meta *requestMeta `json:"_meta"`
+}
+
+type initializeParams struct {
+	ProtocolVersion string     `json:"protocolVersion"`
+	ClientInfo      ClientInfo `json:"clientInfo"`
+}
+
+type callParams struct {
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+type toolJSON struct {
+	Name         string         `json:"name"`
+	Title        string         `json:"title,omitempty"`
+	Description  string         `json:"description,omitempty"`
+	InputSchema  map[string]any `json:"inputSchema"`
+	OutputSchema map[string]any `json:"outputSchema,omitempty"`
+	Annotations  *Annotations   `json:"annotations,omitempty"`
+}
+
+type textContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}

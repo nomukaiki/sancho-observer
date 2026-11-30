@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+// Configurable dashboards: named sets of widgets, each a declarative query over the
+// AnalyticsService RPCs. Edited from the web UI and from the Sancho MCP server.
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/monitor/v1/analytics.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+service DashboardService {
+  rpc ListDashboards(ListDashboardsRequest) returns (ListDashboardsResponse) {}
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {}
+  // Creates a dashboard. Widget ids are assigned when empty.
+  rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse) {}
+  // Replaces name, description, server_id, range_seconds and widgets. When
+  // dashboard.version is non-zero it must equal the stored version (optimistic concurrency).
+  rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse) {}
+  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse) {}
+}
+
+enum WidgetType {
+  WIDGET_TYPE_UNSPECIFIED = 0;
+  // A single number (GetOverview).
+  WIDGET_TYPE_STAT = 1;
+  // A line chart (GetTimeSeries), optionally split by dimension.
+  WIDGET_TYPE_TIME_SERIES = 2;
+  // Top values of dimension, ranked by metric (GetBreakdown).
+  WIDGET_TYPE_BREAKDOWN = 3;
+  // Which tool is called after which (GetToolTransitions).
+  WIDGET_TYPE_TRANSITIONS = 4;
+  // Catalog items with usage, including never-called tools (GetCatalogUsage).
+  WIDGET_TYPE_CATALOG = 5;
+  // Latest raw events (ListEvents).
+  WIDGET_TYPE_EVENTS = 6;
+}
+
+enum Metric {
+  METRIC_UNSPECIFIED = 0;
+  METRIC_CALLS = 1;
+  METRIC_ERRORS = 2;
+  METRIC_ERROR_RATE = 3;
+  METRIC_LATENCY_P50 = 4;
+  METRIC_LATENCY_P95 = 5;
+  METRIC_LATENCY_P99 = 6;
+  METRIC_LATENCY_AVG = 7;
+  METRIC_REQUEST_BYTES = 8;
+  METRIC_RESPONSE_BYTES = 9;
+  // Stat widgets only.
+  METRIC_DISTINCT_CLIENTS = 10;
+  METRIC_DISTINCT_TARGETS = 11;
+  METRIC_TOOL_CALLS = 12;
+}
+
+message Widget {
+  // Unique within the dashboard; assigned by the server when empty.
+  string id = 1;
+  WidgetType type = 2;
+  string title = 3;
+  // Stat, time series and breakdown widgets. Default METRIC_CALLS.
+  Metric metric = 4;
+  // Breakdown: the dimension ranked (required). Time series: optional split.
+  Dimension dimension = 5;
+  repeated Filter filters = 6;
+  // Rows or series shown. 0 = the widget type's default.
+  uint32 limit = 7;
+  // Grid columns out of 12. 0 = 6.
+  uint32 width = 8;
+  // Overrides Dashboard.server_id when set.
+  string server_id = 9;
+}
+
+message Dashboard {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  // Default MCP server for widgets that do not set one.
+  string server_id = 4;
+  // Default relative time window ending now, in seconds. 0 = 86400 (24 hours).
+  uint32 range_seconds = 5;
+  // In display order.
+  repeated Widget widgets = 6;
+  // Incremented on every update.
+  uint64 version = 7;
+  google.protobuf.Timestamp create_time = 8;
+  google.protobuf.Timestamp update_time = 9;
+}
+
+message ListDashboardsRequest {}
+
+message ListDashboardsResponse {
+  // Widgets are omitted; use GetDashboard.
+  repeated Dashboard dashboards = 1;
+}
+
+message GetDashboardRequest {
+  string id = 1;
+}
+
+message GetDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message CreateDashboardRequest {
+  // id, version and timestamps are ignored.
+  Dashboard dashboard = 1;
+}
+
+message CreateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardRequest {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message DeleteDashboardRequest {
+  string id = 1;
+}
+
+message DeleteDashboardResponse {}

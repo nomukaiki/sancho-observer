@@ -11,6 +11,8 @@
 //	SANCHO_SECRET_KEY        key for encrypting stored credentials (BigQuery)
 //	SANCHO_LIVE_POLL         live stream poll interval (default 1s)
 //	SANCHO_TRUSTED_PROXY_HOPS reverse proxies in front of the web container (default 0)
+//	SANCHO_PUBLIC_URL        public origin of the web app, e.g. https://sancho.example.com;
+//	                         enables the MCP server at <origin>/mcp (OAuth issuer and audience)
 //
 // The operator works in the default organization, or in the one named by the X-Sancho-Org
 // header. Distributions that sign users in wrap the handler themselves (docs/open-core.md).
@@ -18,19 +20,30 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
+	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
 	"github.com/nomukaiki/sancho-observer/pkg/httpserver"
+	"github.com/nomukaiki/sancho-observer/pkg/mcpserver"
 	"github.com/nomukaiki/sancho-observer/pkg/monitor"
+	"github.com/nomukaiki/sancho-observer/pkg/oauth"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
+
+// version is set at build time (-ldflags "-X main.version=...").
+var version = "dev"
 
 func main() {
 	log := config.Logger("monitor")
@@ -63,19 +76,26 @@ func main() {
 		log.Warn("SANCHO_ADMIN_TOKEN not set: the API is unauthenticated")
 	}
 
-	auth := &account.AdminAuth{
-		Token:            adminToken,
-		Store:            account.NewStore(pg, log),
-		TrustedProxyHops: config.Int("SANCHO_TRUSTED_PROXY_HOPS", 0),
-	}
-	api := monitor.NewHandler(monitor.Options{
+	accounts := account.NewStore(pg, log)
+	hops := config.Int("SANCHO_TRUSTED_PROXY_HOPS", 0)
+	auth := &account.AdminAuth{Token: adminToken, Store: accounts, TrustedProxyHops: hops}
+	apiOpts := monitor.Options{
 		Postgres:   pg,
 		ClickHouse: ch,
 		Secrets:    box,
 		LivePoll:   config.Duration("SANCHO_LIVE_POLL", time.Second),
 		Logger:     log,
-		Middleware: auth.Middleware,
-	})
+	}
+	public := apiOpts
+	public.Middleware = auth.Middleware
+
+	root := http.NewServeMux()
+	mcp := mcpConfig{api: apiOpts, accounts: accounts, adminToken: adminToken, publicURL: config.String("SANCHO_PUBLIC_URL", ""), proxyHops: hops}
+	if err := mcp.mount(ctx, root, log); err != nil {
+		log.Error("mcp", "err", err)
+		os.Exit(1)
+	}
+	root.Handle("/", monitor.NewHandler(public))
 
 	ready := func(ctx context.Context) error {
 		if err := pg.Ping(ctx); err != nil {
@@ -83,8 +103,95 @@ func main() {
 		}
 		return ch.Ping(ctx)
 	}
-	if err := httpserver.Run(ctx, config.String("SANCHO_MONITOR_ADDR", ":8082"), api, ready); err != nil {
+	if err := httpserver.Run(ctx, config.String("SANCHO_MONITOR_ADDR", ":8082"), root, ready); err != nil {
 		log.Error("server", "err", err)
 		os.Exit(1)
 	}
+}
+
+type mcpConfig struct {
+	api        monitor.Options // without Middleware
+	accounts   *account.Store
+	adminToken string
+	publicURL  string
+	proxyHops  int
+}
+
+// mount serves the MCP endpoint and its OAuth authorization server (ADR 0008). The stock
+// build's web app signs in with the admin token, so the authorization endpoint does too
+// (operator, default organization). The admin token is also accepted directly as a bearer
+// token on /mcp, in the organization named by X-Sancho-Org as on the API.
+func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logger) error {
+	if c.publicURL == "" {
+		log.Warn("SANCHO_PUBLIC_URL not set: the MCP server (/mcp) is disabled")
+		return nil
+	}
+	origin := strings.TrimSuffix(c.publicURL, "/")
+	store := oauth.NewStore(c.api.Postgres)
+	o := oauth.Options{
+		Issuer:       origin,
+		ResourcePath: mcpserver.Path,
+		ResourceName: "Sancho",
+		Scopes:       mcpserver.Scopes,
+		Store:        store,
+		SignIn:       &oauth.AdminTokenSignIn{Token: c.adminToken, Origin: origin},
+		Logger:       log.With("component", "oauth"),
+	}
+	// operator returns the operator's grant in the organization named by X-Sancho-Org
+	// (default organization if absent), or nil for a malformed header. mcpserver checks
+	// that the organization exists.
+	operator := func(r *http.Request) *oauth.Grant {
+		org := account.DefaultOrgID
+		if h := r.Header.Get(account.OrgHeader); h != "" {
+			id, err := uuid.Parse(h)
+			if err != nil {
+				return nil
+			}
+			org = id
+		}
+		return &oauth.Grant{
+			Identity: oauth.Identity{Subject: oauth.OperatorSubject, Name: "Operator (admin token)", OrgID: org},
+			ClientID: "admin-token", Scopes: mcpserver.ScopeNames(), Resource: origin + mcpserver.Path,
+		}
+	}
+	if c.adminToken != "" {
+		o.StaticToken = func(r *http.Request, tok string) *oauth.Grant {
+			if subtle.ConstantTimeCompare([]byte(tok), []byte(c.adminToken)) == 1 {
+				return operator(r)
+			}
+			return nil
+		}
+	} else {
+		log.Warn("SANCHO_ADMIN_TOKEN not set: the MCP server is unauthenticated")
+		o.Anonymous = operator(&http.Request{Header: http.Header{}})
+	}
+	as, err := oauth.NewServer(o)
+	if err != nil {
+		return err
+	}
+	go func() { // housekeeping: expired codes and tokens, abandoned registrations
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		for {
+			if err := store.Cleanup(ctx); err != nil && ctx.Err() == nil {
+				log.Warn("oauth cleanup", "err", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	// The tools call the API in-process, after OAuth has authenticated the caller and
+	// mcpserver has rebuilt its Principal; the tenant check runs as for the web app.
+	err = mcpserver.Register(mux, mcpserver.Options{
+		OAuth: as, API: monitor.NewHandler(c.api), Accounts: c.accounts, TrustedProxyHops: c.proxyHops,
+		Version: version, Logger: log,
+	})
+	if err != nil {
+		return err
+	}
+	log.Info("MCP server enabled", "url", as.Resource())
+	return nil
 }

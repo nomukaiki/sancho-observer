@@ -119,6 +119,7 @@ type user struct {
 	live    monitorv1connect.LiveServiceClient
 	sets    monitorv1connect.SettingsServiceClient
 	acct    accountv1connect.AccountServiceClient
+	dash    monitorv1connect.DashboardServiceClient
 }
 
 func headerInterceptor(set func(http.Header)) connect.Interceptor {
@@ -152,6 +153,7 @@ func (e *env) clients(u *user, set func(http.Header)) {
 	u.live = monitorv1connect.NewLiveServiceClient(c, e.srv.URL, opt)
 	u.sets = monitorv1connect.NewSettingsServiceClient(c, e.srv.URL, opt)
 	u.acct = accountv1connect.NewAccountServiceClient(c, e.srv.URL, opt)
+	u.dash = monitorv1connect.NewDashboardServiceClient(c, e.srv.URL, opt)
 }
 
 // newUser creates a user who owns a new organization.
