@@ -16,7 +16,10 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+      # Pull requests opened by GitHub Apps (Dependabot, etc.) are exempt: a bot cannot
+      # certify the DCO, and the PR author's account type cannot be spoofed by a commit.
       - name: Check Signed-off-by on every commit
+        if: github.event.pull_request.user.type != 'Bot'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
