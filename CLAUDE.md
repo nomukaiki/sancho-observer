@@ -29,6 +29,11 @@ extension point in `pkg/` instead (ADR 0005).
   2025-11-25 for backward compatibility.
 - SDK rules: never throw into the host server, never write to stdout (stdio transport),
   no-op without `SANCHO_TOKEN`, args/results capture is opt-in.
+- Tenancy (ADR 0006): every monitor RPC acts in the caller's organization. New request
+  messages either carry `server_id` (checked by `TenantInterceptor`) or the handler filters by
+  `org_id`; update `orgScopedInHandler` in `pkg/monitor/tenancy_test.go` and the
+  integration tests. Other orgs' resources are `not_found`.
+- `make test-integration` runs the database-backed tests (needs local postgres + clickhouse).
 - ClickHouse queries: bind values with `?`; only validated integers/known column names are
   formatted into SQL. Stats aliases are prefixed `s_` to avoid shadowing columns.
 - Dependencies: pin exact versions released at least two weeks earlier.

@@ -11,6 +11,7 @@ import (
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 )
 
 // denyAll rejects every RPC before it reaches a handler, so no database is needed.
@@ -30,7 +31,12 @@ func TestNewHandlerExtensionPoints(t *testing.T) {
 		Middleware: func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("X-Wrapped", "1")
-				next.ServeHTTP(w, r)
+				if r.Header.Get("X-Anonymous") != "" {
+					next.ServeHTTP(w, r)
+					return
+				}
+				p := &account.Principal{OrgID: account.DefaultOrgID, Operator: true}
+				next.ServeHTTP(w, r.WithContext(account.WithPrincipal(r.Context(), p)))
 			})
 		},
 		Register: func(mux *http.ServeMux, opts ...connect.HandlerOption) {
@@ -53,6 +59,20 @@ func TestNewHandlerExtensionPoints(t *testing.T) {
 	}
 	if len(seen) != 1 || seen[0] != monitorv1connect.ServerServiceListServersProcedure {
 		t.Fatalf("interceptor saw %v", seen)
+	}
+
+	// The tenant check runs before Options.Interceptors: callers without a Principal never
+	// reach them.
+	anon := monitorv1connect.NewServerServiceClient(srv.Client(), srv.URL, connect.WithInterceptors(connect.UnaryInterceptorFunc(
+		func(next connect.UnaryFunc) connect.UnaryFunc {
+			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				req.Header().Set("X-Anonymous", "1")
+				return next(ctx, req)
+			}
+		})))
+	_, err = anon.ListServers(context.Background(), connect.NewRequest(&monitorv1.ListServersRequest{}))
+	if connect.CodeOf(err) != connect.CodeUnauthenticated || len(seen) != 1 {
+		t.Fatalf("ListServers without a principal: want unauthenticated before interceptors, got %v (seen %v)", err, seen)
 	}
 
 	// Registered routes are served, behind the middleware.

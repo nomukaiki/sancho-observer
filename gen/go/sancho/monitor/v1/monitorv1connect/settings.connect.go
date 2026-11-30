@@ -50,7 +50,7 @@ const (
 // SettingsServiceClient is a client for the sancho.monitor.v1.SettingsService service.
 type SettingsServiceClient interface {
 	GetStorageSettings(context.Context, *connect.Request[v1.GetStorageSettingsRequest]) (*connect.Response[v1.GetStorageSettingsResponse], error)
-	// Applies retention to the event store immediately.
+	// Applies to new events at once and to stored events in the background (ADR 0007).
 	UpdateStorageSettings(context.Context, *connect.Request[v1.UpdateStorageSettingsRequest]) (*connect.Response[v1.UpdateStorageSettingsResponse], error)
 	GetBigQueryExport(context.Context, *connect.Request[v1.GetBigQueryExportRequest]) (*connect.Response[v1.GetBigQueryExportResponse], error)
 	UpdateBigQueryExport(context.Context, *connect.Request[v1.UpdateBigQueryExportRequest]) (*connect.Response[v1.UpdateBigQueryExportResponse], error)
@@ -125,7 +125,7 @@ func (c *settingsServiceClient) UpdateBigQueryExport(ctx context.Context, req *c
 // SettingsServiceHandler is an implementation of the sancho.monitor.v1.SettingsService service.
 type SettingsServiceHandler interface {
 	GetStorageSettings(context.Context, *connect.Request[v1.GetStorageSettingsRequest]) (*connect.Response[v1.GetStorageSettingsResponse], error)
-	// Applies retention to the event store immediately.
+	// Applies to new events at once and to stored events in the background (ADR 0007).
 	UpdateStorageSettings(context.Context, *connect.Request[v1.UpdateStorageSettingsRequest]) (*connect.Response[v1.UpdateStorageSettingsResponse], error)
 	GetBigQueryExport(context.Context, *connect.Request[v1.GetBigQueryExportRequest]) (*connect.Response[v1.GetBigQueryExportResponse], error)
 	UpdateBigQueryExport(context.Context, *connect.Request[v1.UpdateBigQueryExportRequest]) (*connect.Response[v1.UpdateBigQueryExportResponse], error)

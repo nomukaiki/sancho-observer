@@ -8,6 +8,7 @@ gRPC-Web. Generated code: Go in `gen/go`, TypeScript in `web/src/gen`.
 |---|---|---|
 | `sancho.collector.v1` | SDK → collector | `CollectorService.Export` |
 | `sancho.monitor.v1` | UI → monitor | `ServerService`, `AnalyticsService`, `LiveService`, `SettingsService` |
+| `sancho.account.v1` | UI → monitor | `AccountService`: current user, organization, members, audit log |
 | `sancho.mcp.v1` | shared | `CallStatus`, `Transport`, `ClientInfo` |
 
 ## Collection protocol (for SDK authors)
@@ -66,7 +67,10 @@ the rest of the batch is stored.
 ## Serving protocol (monitor API)
 
 Used by the web UI; usable by any client with the admin token
-(`Authorization: Bearer $SANCHO_ADMIN_TOKEN`). Example:
+(`Authorization: Bearer $SANCHO_ADMIN_TOKEN`, plus `X-Sancho-Org: <organization id>` to act in
+an organization other than the default one). Distributions built on the engine may add other
+authentication (for example browser sessions). Every call is scoped to the caller's active
+organization; servers of other organizations are `not_found`. Example:
 
 ```bash
 curl -X POST http://localhost:8080/api/sancho.monitor.v1.AnalyticsService/GetBreakdown \
@@ -84,7 +88,14 @@ curl -X POST http://localhost:8080/api/sancho.monitor.v1.AnalyticsService/GetBre
 | `AnalyticsService.GetToolTransitions` | Tool → next tool counts within a session/trace |
 | `AnalyticsService.ListEvents` | Raw events, newest first, cursor pagination |
 | `LiveService.StreamEvents` | Server stream: new events + a throughput tick |
-| `SettingsService.*` | Retention; BigQuery export config (key is write-only) and status |
+| `SettingsService.*` | The organization's retention; BigQuery export config (key is write-only) and status. Updates: owners only |
+| `AccountService.GetCurrentUser` | User (unset for the operator), active organization, role, memberships, usage |
+| `AccountService.UpdateOrganization` / `ListMembers` | The organization's name and members |
+| `AccountService.ListAuditEvents` | Audit log of the organization (owners) |
+
+Errors: `unauthenticated` (no credentials), `permission_denied` (a member calling an
+owner-only RPC), `not_found` (also for other organizations' resources), `resource_exhausted`
+(a quota set by the deployment).
 
 Filters use the stored string values (`status: "tool_error"`, `transport: "stdio"`) — the same
 values breakdowns return as keys.

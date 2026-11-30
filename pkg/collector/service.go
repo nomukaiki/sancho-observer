@@ -25,18 +25,19 @@ const insertEvents = `INSERT INTO events (
 	trace_id, span_id, parent_span_id, session_key, jsonrpc_request_id,
 	request_bytes, response_bytes,
 	sdk_name, sdk_version, sdk_language, server_name, server_version, instance_id,
-	attributes, resource_attributes, arguments_json, result_json, payload_truncated)`
+	attributes, resource_attributes, arguments_json, result_json, payload_truncated,
+	retention_days, rollup_retention_days)`
 
-const insertCatalog = `INSERT INTO catalog_snapshots (server_id, hash, time, tools_json, prompts_json, resources_json)`
+const insertCatalog = `INSERT INTO catalog_snapshots (server_id, hash, time, tools_json, prompts_json, resources_json, retention_days)`
 
-// Verifier resolves an ingest token to the MCP server id it belongs to. It returns
+// Verifier resolves an ingest token to the MCP server (and organization) it belongs to. It returns
 // ErrInvalidToken for malformed, unknown or revoked tokens; any other error means the
 // lookup could not be done and the batch is rejected as retryable (Unavailable).
 //
 // TokenVerifier is the engine's implementation. Distributions can wrap it to add checks
 // such as plan quotas or rate limits before a batch is accepted.
 type Verifier interface {
-	Verify(ctx context.Context, token string) (serverID string, err error)
+	Verify(ctx context.Context, token string) (Identity, error)
 }
 
 var _ Verifier = (*TokenVerifier)(nil)
@@ -54,7 +55,7 @@ func NewService(v Verifier, ch driver.Conn, log *slog.Logger) *Service {
 }
 
 func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.ExportRequest]) (*connect.Response[collectorv1.ExportResponse], error) {
-	serverID, err := s.verifier.Verify(ctx, tokens.FromAuthorization(req.Header().Get("Authorization")))
+	ident, err := s.verifier.Verify(ctx, tokens.FromAuthorization(req.Header().Get("Authorization")))
 	if err != nil {
 		if errors.Is(err, ErrInvalidToken) {
 			return nil, connect.NewError(connect.CodeUnauthenticated, err)
@@ -62,6 +63,7 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 		s.log.Error("token lookup failed", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("token verification unavailable"))
 	}
+	serverID := ident.ServerID
 	sid, _ := uuid.Parse(serverID)
 
 	msg := req.Msg
@@ -91,13 +93,13 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 		"wait_for_async_insert": 1,
 	}))
 	if len(rows) > 0 {
-		if err := s.writeEvents(insertCtx, sid, msg.GetResource(), rows); err != nil {
+		if err := s.writeEvents(insertCtx, sid, ident, msg.GetResource(), rows); err != nil {
 			s.log.Error("insert events failed", "err", err, "server_id", serverID, "rows", len(rows))
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("storage unavailable, retry later"))
 		}
 	}
 	if len(msg.GetCatalogs()) > 0 {
-		if err := s.writeCatalogs(insertCtx, sid, msg.GetCatalogs()); err != nil {
+		if err := s.writeCatalogs(insertCtx, sid, ident, msg.GetCatalogs()); err != nil {
 			s.log.Error("insert catalog failed", "err", err, "server_id", serverID)
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("storage unavailable, retry later"))
 		}
@@ -107,7 +109,7 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 	return connect.NewResponse(res), nil
 }
 
-func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, res *collectorv1.Resource, rows []Row) error {
+func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Identity, res *collectorv1.Resource, rows []Row) error {
 	batch, err := s.ch.PrepareBatch(ctx, insertEvents)
 	if err != nil {
 		return err
@@ -122,6 +124,7 @@ func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, res *coll
 			trunc(res.GetSdkName(), maxShortLen), trunc(res.GetSdkVersion(), maxShortLen), trunc(res.GetSdkLanguage(), maxShortLen),
 			trunc(res.GetServerName(), maxShortLen), trunc(res.GetServerVersion(), maxShortLen), trunc(res.GetInstanceId(), maxShortLen),
 			r.Attributes, resAttrs, r.ArgumentsJSON, r.ResultJSON, r.PayloadTruncated,
+			ident.EventRetentionDays, ident.RollupRetentionDays,
 		); err != nil {
 			_ = batch.Abort()
 			return err
@@ -140,7 +143,7 @@ type catalogItem struct {
 	IsTemplate   bool   `json:"is_template,omitempty"`
 }
 
-func (s *Service) writeCatalogs(ctx context.Context, serverID uuid.UUID, cats []*collectorv1.CatalogSnapshot) error {
+func (s *Service) writeCatalogs(ctx context.Context, serverID uuid.UUID, ident Identity, cats []*collectorv1.CatalogSnapshot) error {
 	batch, err := s.ch.PrepareBatch(ctx, insertCatalog)
 	if err != nil {
 		return err
@@ -166,7 +169,7 @@ func (s *Service) writeCatalogs(ctx context.Context, serverID uuid.UUID, cats []
 		if hash == "" {
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("catalog hash is required"))
 		}
-		if err := batch.Append(serverID, trunc(hash, 128), ts, mustJSON(tools), mustJSON(prompts), mustJSON(resources)); err != nil {
+		if err := batch.Append(serverID, trunc(hash, 128), ts, mustJSON(tools), mustJSON(prompts), mustJSON(resources), ident.RollupRetentionDays); err != nil {
 			_ = batch.Abort()
 			return err
 		}

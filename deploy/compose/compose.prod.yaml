@@ -40,6 +40,8 @@ services:
     image: ${SANCHO_IMAGE_PREFIX:-sancho}/monitor:${SANCHO_VERSION:-dev}
     environment:
       SANCHO_LOG_FORMAT: json
+      # Caddy appends to X-Forwarded-For in front of nginx (client IPs in the audit log).
+      SANCHO_TRUSTED_PROXY_HOPS: "1"
     logging: *logging
 
   exporter:

@@ -6,10 +6,11 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
 
-// Deployment-wide storage and export configuration.
+// Storage and export configuration of the caller's active organization. Updates require
+// the owner role.
 service SettingsService {
   rpc GetStorageSettings(GetStorageSettingsRequest) returns (GetStorageSettingsResponse) {}
-  // Applies retention to the event store immediately.
+  // Applies to new events at once and to stored events in the background (ADR 0007).
   rpc UpdateStorageSettings(UpdateStorageSettingsRequest) returns (UpdateStorageSettingsResponse) {}
 
   rpc GetBigQueryExport(GetBigQueryExportRequest) returns (GetBigQueryExportResponse) {}
@@ -17,10 +18,14 @@ service SettingsService {
 }
 
 message StorageSettings {
-  // Raw events older than this are deleted. 1..3650.
+  // Raw events older than this are deleted. 1..max_event_retention_days.
   uint32 event_retention_days = 1;
   // Per-minute rollups (dashboards) older than this are deleted. >= event_retention_days.
   uint32 rollup_retention_days = 2;
+  // Output only: the organization's maximum for each value (3650 unless the deployment
+  // sets a lower limit).
+  uint32 max_event_retention_days = 3;
+  uint32 max_rollup_retention_days = 4;
 }
 
 message GetStorageSettingsRequest {}

@@ -8,18 +8,29 @@
 | Protocols | Protobuf + Connect, own collection protocol; OTLP deferred — [ADR 0002](adr/0002-ingest-protocol.md) |
 | Platform language / split | Go services + React UI, five independent deployables — [ADR 0003](adr/0003-services-and-stack.md) |
 | BigQuery | Periodic load jobs of raw events (no payloads) — [ADR 0003](adr/0003-services-and-stack.md) |
-| Retention granularity | Global: raw events and rollups separately (per-server not yet) |
+| Retention granularity | Per organization, raw events and rollups separately — [ADR 0007](adr/0007-per-org-retention.md) |
 | License | Apache-2.0, DCO sign-off, no CLA — [ADR 0005](adr/0005-open-core.md) |
 | Open source vs hosted | Engine here; hosted service (website, admin, billing, hosted sign-in) in a private repository — [ADR 0005](adr/0005-open-core.md) |
-| Multi-tenancy | Organizations and tenant isolation belong to the engine (in progress) — [ADR 0005](adr/0005-open-core.md) |
+| Multi-tenancy | Organizations own servers, tokens, retention, export; users with owner/member roles; isolation in the engine — [ADR 0006](adr/0006-tenancy.md) |
 
 ## Still open (current behaviour in **bold**)
 
 1. **SDK languages for v1** — **TypeScript and Python** next. Go/Rust/C# later?
-2. **Auth for the web app** — **single admin token from env** today. Which sign-in methods ship in the engine (local users, generic OIDC) vs. only in the hosted service? The engine exposes `monitor.Options.Middleware` either way.
-3. **Capturing arguments/results** — **off by default**; the protocol supports opt-in,
+2. **Auth for the web app** — **single admin token from env** today; the operator can act in
+   any organization (`X-Sancho-Org`). Which user sign-in methods ship in the engine (local
+   users, generic OIDC) vs. only in the hosted service? The engine exposes
+   `monitor.Options.Middleware` either way.
+3. **Member management** — roles exist (**owner/member**), but users and members can only be
+   added through `account.Store` (or the database) today. RPCs for it, invitations?
+4. **Capturing arguments/results** — **off by default**; the protocol supports opt-in,
    already-redacted payloads. Is that needed for v1 SDKs?
-4. **SDK default endpoint** — hosted Sancho, or always self-hosted (**`SANCHO_ENDPOINT` required**)?
-5. **Sessions** — MCP 2026-07-28 removed protocol sessions. Tool sequences group by
+5. **SDK default endpoint** — hosted Sancho, or always self-hosted (**`SANCHO_ENDPOINT` required**)?
+6. **Sessions** — MCP 2026-07-28 removed protocol sessions. Tool sequences group by
    **`session_key`, else `trace_id`**. Add an idle-gap heuristic per client instance?
-6. **OTLP ingest** — build the OTLP/HTTP endpoint now or after the SDKs?
+7. **OTLP ingest** — build the OTLP/HTTP endpoint now or after the SDKs? An ingest token
+   resolves to server **and** organization (`collector.Identity`), so the endpoint can accept
+   `Authorization: Bearer sancho_…` (OTLP exporters set it via `OTEL_EXPORTER_OTLP_HEADERS`)
+   and write into the same tenant-scoped tables. Open: map spans without a Sancho server (one
+   token per OTel `service.name`?).
+8. **Deleting an organization** — not built. It should delete its servers (cascade) and its
+   events (ClickHouse mutation).

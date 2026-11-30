@@ -1,6 +1,6 @@
-// Command migrate applies the Postgres and ClickHouse schemas, then syncs ClickHouse TTLs
-// with the retention stored in Postgres. Run it before starting the services; it is
-// idempotent.
+// Command migrate applies the Postgres and ClickHouse schemas. Run it before starting the
+// services; it is idempotent. When it introduces per-row retention (ClickHouse 0002), it
+// stamps existing rows with their organization's stored retention.
 package main
 
 import (
@@ -9,13 +9,16 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
 	"github.com/nomukaiki/sancho-observer/pkg/migrations"
-	"github.com/nomukaiki/sancho-observer/pkg/monitor"
+	"github.com/nomukaiki/sancho-observer/pkg/retention"
 )
 
 func main() {
@@ -46,18 +49,44 @@ func main() {
 	if err := db.WaitFor(ctx, "clickhouse", ch.Ping); err != nil {
 		fail(log, "clickhouse", err)
 	}
-	if err := migrations.ClickHouse(ctx, ch, logf); err != nil {
+	applied, err := migrations.ClickHouse(ctx, ch, logf)
+	if err != nil {
 		fail(log, "clickhouse migrations", err)
 	}
-
-	var ev, ru int32
-	if err := pg.QueryRow(ctx, `SELECT event_retention_days, rollup_retention_days FROM storage_settings WHERE id = 1`).Scan(&ev, &ru); err != nil {
-		fail(log, "read retention", err)
+	if slices.Contains(applied, "0002_row_retention") {
+		// Rows written before per-row retention got the old defaults (30/400 days). Re-stamp
+		// organizations whose stored retention differs (in practice: the default organization
+		// of a deployment that had changed its global retention).
+		rows, err := pg.Query(ctx, `SELECT id, event_retention_days, rollup_retention_days FROM organizations
+			WHERE event_retention_days != 30 OR rollup_retention_days != 400`)
+		if err != nil {
+			fail(log, "read retention", err)
+		}
+		type orgRet struct {
+			id     uuid.UUID
+			ev, ru int32
+		}
+		var orgs []orgRet
+		for rows.Next() {
+			var o orgRet
+			if err := rows.Scan(&o.id, &o.ev, &o.ru); err != nil {
+				fail(log, "read retention", err)
+			}
+			orgs = append(orgs, o)
+		}
+		rows.Close()
+		for _, o := range orgs {
+			ids, err := retention.OrgServerIDs(ctx, pg, o.id)
+			if err != nil {
+				fail(log, "read servers", err)
+			}
+			if err := retention.Restamp(ctx, ch, ids, uint16(o.ev), uint16(o.ru)); err != nil {
+				fail(log, "restamp retention", err)
+			}
+			log.Info("re-stamped retention", "org_id", o.id, "event_retention_days", o.ev, "rollup_retention_days", o.ru)
+		}
 	}
-	if err := monitor.ApplyRetention(ctx, ch, uint32(ev), uint32(ru)); err != nil {
-		fail(log, "apply retention", err)
-	}
-	log.Info("done", "event_retention_days", ev, "rollup_retention_days", ru)
+	log.Info("done")
 }
 
 func sprintf(f string, a ...any) string { return fmt.Sprintf(f, a...) }

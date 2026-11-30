@@ -23,12 +23,38 @@ jobs:
         run: make tools
       - name: Lint protos
         run: $(go env GOPATH)/bin/buf lint
+      - name: Wire compatibility with the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
+          $(go env GOPATH)/bin/buf breaking --against ".git#ref=FETCH_HEAD"
       - name: Generated code is up to date
         run: make check-generated
       - name: Vet and test (includes examples/)
         run: |
           go vet ./...
           go test ./...
+
+  # Database-backed tests: tenant isolation, per-org settings, collector, exporter.
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: sancho, POSTGRES_PASSWORD: sancho, POSTGRES_DB: sancho }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sancho" --health-interval 5s --health-retries 20
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        env: { CLICKHOUSE_USER: sancho, CLICKHOUSE_PASSWORD: sancho, CLICKHOUSE_DB: sancho, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1" }
+        ports: ["9000:9000"]
+        options: --health-cmd "clickhouse-client --user sancho --password sancho -q 'SELECT 1'" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test-integration
 
   web:
     runs-on: ubuntu-latest

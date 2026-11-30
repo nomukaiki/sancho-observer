@@ -43,7 +43,7 @@ Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs
 |---|---|---|---|
 | `collector` | 8081 | Receives SDK batches (`sancho.collector.v1`), writes ClickHouse | Yes (to MCP servers) |
 | `web` | 8080 | UI; proxies `/api` to monitor | Yes (to people), behind TLS |
-| `monitor` | 8082 | Monitor API (`sancho.monitor.v1`): servers, tokens, analytics, live, settings | No |
+| `monitor` | 8082 | Monitor API (`sancho.monitor.v1`, `sancho.account.v1`): servers, tokens, analytics, live, settings, organizations | No |
 | `exporter` | – | Periodic BigQuery load jobs when enabled in Settings | No |
 | `migrate` | – | One-shot schema migrations | – |
 | `clickhouse`, `postgres` | – | Event store, control plane | No |
@@ -66,7 +66,7 @@ Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs
 ## Repository layout
 
 ```
-proto/sancho/            Protobuf: collector/v1 (SDK→collector), monitor/v1 (UI→monitor), mcp/v1 (shared)
+proto/sancho/            Protobuf: collector/v1 (SDK→collector), monitor/v1 + account/v1 (UI→monitor), mcp/v1 (shared)
 gen/go/                  Generated Go (committed)
 cmd/                     collector, monitor, exporter, migrate, loadgen (stock wiring)
 pkg/                     Service code, migrations (SQL), tokens, secrets — importable by distributions
@@ -82,6 +82,7 @@ docs/                    Architecture, protocols, ADRs, research
 make tools        # buf + protoc plugins
 make generate     # after editing proto/
 make test lint
+make test-integration   # also runs database-backed tests (tenant isolation) against local postgres/clickhouse
 docker compose up -d postgres clickhouse && go run ./cmd/migrate
 go run ./cmd/collector & go run ./cmd/monitor &
 cd web && npm install && npm run dev      # http://localhost:5173, proxies /api to :8082
@@ -102,7 +103,8 @@ cd web && npm install && npm run dev      # http://localhost:5173, proxies /api 
 ## Status
 
 Platform v0: collector, monitor API, UI, exporter and schemas work end to end with synthetic
-data. Not yet built: the TypeScript and Python SDKs, OTLP ingest, users/SSO.
+data; organizations with tenant isolation, per-organization retention and BigQuery export.
+Not yet built: the TypeScript and Python SDKs, OTLP ingest, user sign-in.
 
 ## Contributing
 

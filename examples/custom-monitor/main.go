@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"connectrpc.com/connect"
 
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
 	"github.com/nomukaiki/sancho-observer/pkg/httpserver"
@@ -24,10 +26,9 @@ import (
 	"github.com/nomukaiki/sancho-observer/pkg/tokens"
 )
 
-type userKey struct{}
-
-// authenticate stands in for a real sign-in system (sessions, OIDC, API keys): it puts
-// the caller's identity in the request context, or answers 401.
+// authenticate stands in for a real sign-in system (sessions, OIDC, API keys): it stores
+// the caller as an account.Principal in the request context, or answers 401. The engine
+// scopes every RPC to the Principal's organization.
 func authenticate(apiKey string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -36,18 +37,22 @@ func authenticate(apiKey string) func(http.Handler) http.Handler {
 				http.Error(w, "unauthenticated", http.StatusUnauthorized)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, "example-user")))
+			// A real system would look up the user and the active organization, and the
+			// user's role in it (account.Store.MemberRole).
+			p := &account.Principal{Email: "example-user@example.com", OrgID: account.DefaultOrgID, Role: account.RoleMember}
+			next.ServeHTTP(w, r.WithContext(account.WithPrincipal(r.Context(), p)))
 		})
 	}
 }
 
-// authorize runs on every monitor RPC; a real one would check the caller may access the
-// server_id in the request.
-func authorize() connect.UnaryInterceptorFunc {
+// readOnly runs on every monitor RPC after the engine's tenant check. It shows a
+// distribution-specific policy: this deployment only allows reads.
+func readOnly() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			if _, ok := ctx.Value(userKey{}).(string); !ok {
-				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no user"))
+			name := req.Spec().Procedure[strings.LastIndex(req.Spec().Procedure, "/")+1:]
+			if !strings.HasPrefix(name, "Get") && !strings.HasPrefix(name, "List") {
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("read-only deployment"))
 			}
 			return next(ctx, req)
 		}
@@ -76,13 +81,13 @@ func main() {
 		Postgres:     pg,
 		ClickHouse:   ch,
 		Middleware:   authenticate(os.Getenv("EXAMPLE_API_KEY")),
-		Interceptors: []connect.Interceptor{authorize()},
+		Interceptors: []connect.Interceptor{readOnly()},
 		Register: func(mux *http.ServeMux, _ ...connect.HandlerOption) {
 			// A distribution mounts its own Connect services here, passing the
 			// handler options on so they share compression and interceptors.
 			mux.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
-				user, _ := r.Context().Value(userKey{}).(string)
-				_, _ = w.Write([]byte(user + "\n"))
+				p, _ := account.PrincipalFrom(r.Context())
+				_, _ = w.Write([]byte(p.Email + "\n"))
 			})
 		},
 	})
