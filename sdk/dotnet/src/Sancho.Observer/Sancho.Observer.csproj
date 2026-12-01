@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>Sancho.Observer</RootNamespace>
+    <AssemblyName>Sancho.Observer</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- Package -->
+    <Version>0.1.0</Version>
+    <PackageId>Sancho.Observer</PackageId>
+    <Authors>Sancho contributors</Authors>
+    <Description>Observability for MCP servers built with the official C# MCP SDK: records one event per MCP request and sends batches to a Sancho collector.</Description>
+    <PackageTags>mcp;modelcontextprotocol;observability;monitoring;analytics;sancho</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/nomukaiki/sancho-observer/tree/main/sdk/dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/nomukaiki/sancho-observer</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes>https://github.com/nomukaiki/sancho-observer/blob/main/sdk/dotnet/CHANGELOG.md</PackageReleaseNotes>
+
+    <!-- SourceLink (built into the .NET SDK) and symbols -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Sancho.Observer.Tests" />
+  </ItemGroup>
+
+</Project>

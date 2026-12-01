@@ -1,0 +1,66 @@
+name: release-sdk-dotnet
+
+# Publishes Sancho.Observer to nuget.org when a tag sdk/dotnet/vX.Y.Z is pushed.
+# Uses NuGet trusted publishing: no stored API key. One-time setup on nuget.org:
+# a trusted publishing policy for this repository and this workflow file, and the
+# repository variable NUGET_USER set to the nuget.org account (profile) name.
+
+on:
+  push:
+    tags:
+      - "sdk/dotnet/v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sdk-dotnet
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC token for NuGet trusted publishing
+    defaults:
+      run:
+        working-directory: sdk/dotnet
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Check the tag matches the project version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(dotnet msbuild src/Sancho.Observer/Sancho.Observer.csproj -getProperty:Version)"
+          if [ "$TAG" != "sdk/dotnet/v$version" ]; then
+            echo "::error::tag $TAG does not match project version $version (expected sdk/dotnet/v$version)"
+            exit 1
+          fi
+      - name: Build and test
+        run: |
+          dotnet build Sancho.Observer.sln -c Release -warnaserror
+          dotnet test Sancho.Observer.sln -c Release --no-build
+      - name: Pack
+        run: dotnet pack src/Sancho.Observer/Sancho.Observer.csproj -c Release --no-build -o artifacts
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
