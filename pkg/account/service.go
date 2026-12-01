@@ -20,12 +20,21 @@ import (
 type Service struct {
 	store  *Store
 	limits Limits // nil: no quotas
-	now    func() time.Time
+	// allowCreate enables CreateOrganization (off: a single organization per deployment).
+	allowCreate bool
+	now         func() time.Time
 }
 
 var _ accountv1connect.AccountServiceHandler = (*Service)(nil)
 
 func NewService(store *Store) *Service { return &Service{store: store, now: time.Now} }
+
+// WithOrganizationCreation lets signed-in users create organizations (off by default: a
+// self-hosted deployment keeps its single default organization) and returns s.
+func (s *Service) WithOrganizationCreation(allow bool) *Service {
+	s.allowCreate = allow
+	return s
+}
 
 // WithLimits sets the quotas on organizations and members (nil: none) and returns s.
 func (s *Service) WithLimits(l Limits) *Service {
@@ -59,7 +68,7 @@ func (s *Service) GetCurrentUser(ctx context.Context, _ *connect.Request[account
 	if err != nil {
 		return nil, err
 	}
-	res := &accountv1.GetCurrentUserResponse{Operator: p.Operator}
+	res := &accountv1.GetCurrentUserResponse{Operator: p.Operator, CanCreateOrganization: s.allowCreate && !p.Operator && p.UserID != uuid.Nil}
 	if p.OrgID != uuid.Nil {
 		org, err := s.store.Org(ctx, p.OrgID)
 		if err != nil {

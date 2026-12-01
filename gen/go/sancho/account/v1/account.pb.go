@@ -371,9 +371,11 @@ type GetCurrentUserResponse struct {
 	// True when authenticated with SANCHO_ADMIN_TOKEN.
 	Operator bool `protobuf:"varint,7,opt,name=operator,proto3" json:"operator,omitempty"`
 	// Pending invitations addressed to the caller's e-mail address.
-	Invitations   []*Invitation `protobuf:"bytes,8,rep,name=invitations,proto3" json:"invitations,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Invitations []*Invitation `protobuf:"bytes,8,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	// Whether the caller may call CreateOrganization on this deployment.
+	CanCreateOrganization bool `protobuf:"varint,9,opt,name=can_create_organization,json=canCreateOrganization,proto3" json:"can_create_organization,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetCurrentUserResponse) Reset() {
@@ -453,6 +455,13 @@ func (x *GetCurrentUserResponse) GetInvitations() []*Invitation {
 		return x.Invitations
 	}
 	return nil
+}
+
+func (x *GetCurrentUserResponse) GetCanCreateOrganization() bool {
+	if x != nil {
+		return x.CanCreateOrganization
+	}
+	return false
 }
 
 type UpdateOrganizationRequest struct {
@@ -1530,7 +1539,7 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\x05Usage\x12\x18\n" +
 	"\aservers\x18\x01 \x01(\rR\aservers\x12#\n" +
 	"\ractive_tokens\x18\x02 \x01(\rR\factiveTokens\"\x17\n" +
-	"\x15GetCurrentUserRequest\"\x93\x03\n" +
+	"\x15GetCurrentUserRequest\"\xcb\x03\n" +
 	"\x16GetCurrentUserResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.sancho.account.v1.UserR\x04user\x12C\n" +
 	"\forganization\x18\x02 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\x12+\n" +
@@ -1538,7 +1547,8 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\vmemberships\x18\x04 \x03(\v2\x1d.sancho.account.v1.MembershipR\vmemberships\x12.\n" +
 	"\x05usage\x18\x06 \x01(\v2\x18.sancho.account.v1.UsageR\x05usage\x12\x1a\n" +
 	"\boperator\x18\a \x01(\bR\boperator\x12?\n" +
-	"\vinvitations\x18\b \x03(\v2\x1d.sancho.account.v1.InvitationR\vinvitationsJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
+	"\vinvitations\x18\b \x03(\v2\x1d.sancho.account.v1.InvitationR\vinvitations\x126\n" +
+	"\x17can_create_organization\x18\t \x01(\bR\x15canCreateOrganizationJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
 	"\x19UpdateOrganizationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"a\n" +
 	"\x1aUpdateOrganizationResponse\x12C\n" +

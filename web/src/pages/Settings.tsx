@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { settingsApi, toDate } from "../api";
+import { accountApi, settingsApi, toDate } from "../api";
+import { Role } from "../gen/sancho/account/v1/account_pb";
 import { useAsync } from "../useAsync";
 import { Card, ErrorNotice } from "../components/ui";
 import { ago, dateTime } from "../format";
@@ -11,10 +12,69 @@ export function Settings() {
         <h1>Settings</h1>
       </div>
       <div className="stack">
+        <OrganizationName />
         <Storage />
         <BigQuery />
       </div>
     </main>
+  );
+}
+
+/** Fired on window when the active organization changes; the app shell reloads the caller. */
+export const ORG_CHANGED = "sancho:organization-changed";
+
+/** Renames the active organization (owners and the operator). */
+function OrganizationName() {
+  const me = useAsync(() => accountApi.getCurrentUser({}), []);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<unknown>();
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (me.data?.organization) setName(me.data.organization.name);
+  }, [me.data]);
+
+  const org = me.data?.organization;
+  if (!org) return null; // account API unavailable: nothing to rename
+  const canEdit = me.data!.operator || me.data!.role === Role.OWNER;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    setSaved(false);
+    try {
+      await accountApi.updateOrganization({ name });
+      setSaved(true);
+      me.reload();
+      window.dispatchEvent(new Event(ORG_CHANGED)); // the top bar shows the name too
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Organization">
+      <form className="form" onSubmit={save}>
+        <label className="field">
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} disabled={!canEdit} />
+        </label>
+        {!canEdit && <p className="muted small" style={{ margin: 0 }}>Only admins can rename the organization.</p>}
+        <ErrorNotice error={error} />
+        {saved && <div className="notice success">Organization renamed</div>}
+        {canEdit && (
+          <div>
+            <button className="primary" disabled={busy || !name.trim() || name.trim() === org.name}>
+              {busy ? "Saving…" : "Save name"}
+            </button>
+          </div>
+        )}
+      </form>
+    </Card>
   );
 }
 

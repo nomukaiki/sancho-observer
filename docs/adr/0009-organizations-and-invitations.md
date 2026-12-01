@@ -18,6 +18,14 @@ organization and member management belongs in the engine; how users sign in does
    `AcceptInvitation` (`account.RequireUser`); every other RPC answers `unauthenticated`.
 2. **`CreateOrganization`** creates an organization with the caller as owner, inside a
    transaction that locks the user's row. The operator cannot call it (it has no user).
+   **It is off by default:** a self-hosted deployment has exactly one organization, the
+   default one created by the migrations, which owners rename (`UpdateOrganization`, the
+   Settings page). Only a distribution that sets `monitor.Options.AllowCreateOrganization`
+   accepts the call (for example a hosted service where each team gets its own
+   organization); otherwise it fails with `permission_denied`.
+   `GetCurrentUserResponse.can_create_organization` tells the UI which case applies, and the
+   UI offers creation only then. Keeping the mechanism in the engine behind a switch, rather
+   than in each distribution, lets distributions use the engine's web UI unchanged.
 3. **Invitations** (`org_invitations`, Postgres 0005) are addressed to an e-mail address and
    created by owners (`CreateInvitation`, `ListInvitations`, `RevokeInvitation`). They expire
    after 14 days; a new invitation to the same address replaces the open one. The engine sends

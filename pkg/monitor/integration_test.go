@@ -132,9 +132,11 @@ func newEnv(t *testing.T) *env {
 	admin := &account.AdminAuth{Token: adminToken, Store: store}
 	srv := httptest.NewServer(NewHandler(Options{
 		Postgres: pg, ClickHouse: ch, Secrets: box, LivePoll: 100 * time.Millisecond,
-		Middleware: func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
+		Middleware:    func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
 		Limits:        testLimits{},
 		AccountLimits: testLimits{},
+		// Like a hosted distribution; the stock monitor keeps a single organization.
+		AllowCreateOrganization: true,
 	}))
 	t.Cleanup(srv.Close)
 	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store}
@@ -585,7 +587,7 @@ func TestOnboardingAndInvitations(t *testing.T) {
 	// A new user has no organization: only the onboarding RPCs answer.
 	ann := e.signedIn("ann@example.com")
 	me, err := ann.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
-	if err != nil || me.Msg.GetOrganization() != nil || me.Msg.GetUser().GetEmail() != "ann@example.com" {
+	if err != nil || me.Msg.GetOrganization() != nil || me.Msg.GetUser().GetEmail() != "ann@example.com" || !me.Msg.GetCanCreateOrganization() {
 		t.Fatalf("org-less GetCurrentUser: %v %v", me, err)
 	}
 	if _, err := ann.servers.ListServers(ctx, connect.NewRequest(&monitorv1.ListServersRequest{})); codeOf(err) != connect.CodeUnauthenticated {

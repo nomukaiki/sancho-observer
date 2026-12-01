@@ -14,7 +14,7 @@ import { useRoute } from "./router";
 import { Login } from "./pages/Login";
 import { Servers } from "./pages/Servers";
 import { ServerDetail } from "./pages/ServerDetail";
-import { Settings } from "./pages/Settings";
+import { ORG_CHANGED, Settings } from "./pages/Settings";
 import { DashboardView, Dashboards } from "./pages/Dashboards";
 import { Onboarding } from "./pages/Onboarding";
 import { Team } from "./pages/Team";
@@ -52,6 +52,8 @@ export function App() {
   }, []);
   useEffect(() => {
     load();
+    window.addEventListener(ORG_CHANGED, load);
+    return () => window.removeEventListener(ORG_CHANGED, load);
   }, [load]);
 
   if (boot.state === "checking" || boot.state === "redirecting") return null;

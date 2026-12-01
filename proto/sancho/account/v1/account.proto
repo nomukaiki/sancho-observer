@@ -22,9 +22,12 @@ service AccountService {
   // Security-relevant actions in the active organization, newest first. Owners only.
   rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {}
 
-  // Creates an organization with the caller as its owner. Signed-in users only (not the
-  // operator); callers without any organization yet may call it. The active organization
-  // does not change: clients pick it with the X-Sancho-Org header.
+  // Creates an organization with the caller as its owner. Off by default: a self-hosted
+  // deployment has a single organization (rename it with UpdateOrganization), and only a
+  // distribution that enables it (monitor.Options.AllowCreateOrganization) accepts this call;
+  // otherwise it fails with PERMISSION_DENIED. Signed-in users only (not the operator);
+  // callers without any organization yet may call it. The active organization does not
+  // change: clients pick it with the X-Sancho-Org header.
   rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {}
   // Removes a member from the active organization. Owners only; the last owner stays.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
@@ -94,6 +97,8 @@ message GetCurrentUserResponse {
   bool operator = 7;
   // Pending invitations addressed to the caller's e-mail address.
   repeated Invitation invitations = 8;
+  // Whether the caller may call CreateOrganization on this deployment.
+  bool can_create_organization = 9;
 }
 
 message UpdateOrganizationRequest {

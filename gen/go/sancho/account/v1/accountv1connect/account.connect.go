@@ -81,9 +81,12 @@ type AccountServiceClient interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// Security-relevant actions in the active organization, newest first. Owners only.
 	ListAuditEvents(context.Context, *connect.Request[v1.ListAuditEventsRequest]) (*connect.Response[v1.ListAuditEventsResponse], error)
-	// Creates an organization with the caller as its owner. Signed-in users only (not the
-	// operator); callers without any organization yet may call it. The active organization
-	// does not change: clients pick it with the X-Sancho-Org header.
+	// Creates an organization with the caller as its owner. Off by default: a self-hosted
+	// deployment has a single organization (rename it with UpdateOrganization), and only a
+	// distribution that enables it (monitor.Options.AllowCreateOrganization) accepts this call;
+	// otherwise it fails with PERMISSION_DENIED. Signed-in users only (not the operator);
+	// callers without any organization yet may call it. The active organization does not
+	// change: clients pick it with the X-Sancho-Org header.
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	// Removes a member from the active organization. Owners only; the last owner stays.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
@@ -246,9 +249,12 @@ type AccountServiceHandler interface {
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// Security-relevant actions in the active organization, newest first. Owners only.
 	ListAuditEvents(context.Context, *connect.Request[v1.ListAuditEventsRequest]) (*connect.Response[v1.ListAuditEventsResponse], error)
-	// Creates an organization with the caller as its owner. Signed-in users only (not the
-	// operator); callers without any organization yet may call it. The active organization
-	// does not change: clients pick it with the X-Sancho-Org header.
+	// Creates an organization with the caller as its owner. Off by default: a self-hosted
+	// deployment has a single organization (rename it with UpdateOrganization), and only a
+	// distribution that enables it (monitor.Options.AllowCreateOrganization) accepts this call;
+	// otherwise it fails with PERMISSION_DENIED. Signed-in users only (not the operator);
+	// callers without any organization yet may call it. The active organization does not
+	// change: clients pick it with the X-Sancho-Org header.
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	// Removes a member from the active organization. Owners only; the last owner stays.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)

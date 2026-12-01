@@ -35,6 +35,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Authentication for the monitor API (sessions, OIDC, API keys): store an `account.Principal` with `account.WithPrincipal` | `monitor.Options.Middleware` (put it before `account.AdminAuth` to keep the operator token) | `pkg/monitor`, `pkg/account` |
 | Authorization, audit logging, rate limits on every RPC (they run after the engine's own tenant check, which is always on) | `monitor.Options.Interceptors` (Connect interceptors) | `pkg/monitor` |
 | Quotas on servers, tokens and retention (plan limits), enforced inside the engine's transactions | `monitor.Options.Limits` | `pkg/monitor` |
+| Letting users create more organizations (off by default: one organization per deployment) | `monitor.Options.AllowCreateOrganization` | `pkg/monitor` |
 | Quotas on the organizations users create and on members (invitations) | `monitor.Options.AccountLimits` (`account.Limits`) | `pkg/monitor`, `pkg/account` |
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |

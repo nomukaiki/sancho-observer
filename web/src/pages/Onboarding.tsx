@@ -10,13 +10,35 @@ type Step = "organization" | "server" | "team";
 
 /**
  * First run for a signed-in user who belongs to no organization: join one they were invited
- * to, or create one, add a first MCP server and invite teammates.
+ * to, or (where the deployment allows it) create one, add a first MCP server and invite
+ * teammates.
  */
 export function Onboarding({ me, onDone }: { me: GetCurrentUserResponse; onDone: (path?: string) => void }) {
   const [step, setStep] = useState<Step>("organization");
   const [orgName, setOrgName] = useState("");
   const [created, setCreated] = useState<CreateServerResponse | null>(null);
   const [invited, setInvited] = useState<string[]>([]);
+
+  // Deployments with a single organization: people join it by invitation only.
+  if (!me.canCreateOrganization) {
+    return (
+      <main style={{ maxWidth: 640, paddingTop: 48 }}>
+        <div className="stack">
+          <h1>Welcome to Sancho{me.user?.name ? `, ${me.user.name.split(" ")[0]}` : ""}</h1>
+          {me.invitations.length > 0 ? (
+            <Invitations invitations={me.invitations} onJoined={() => onDone()} />
+          ) : (
+            <Card>
+              <p style={{ margin: 0 }}>
+                You are not a member of this Sancho yet. Ask an admin to invite <strong>{me.user?.email}</strong>, then
+                reload this page.
+              </p>
+            </Card>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main style={{ maxWidth: 640, paddingTop: 48 }}>

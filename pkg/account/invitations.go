@@ -17,6 +17,11 @@ import (
 
 // Organizations created by users, members and invitations (ADR 0009).
 
+// ErrCreateOrganizationDisabled is returned by CreateOrganization unless the deployment
+// enables it (monitor.Options.AllowCreateOrganization).
+var ErrCreateOrganizationDisabled = connect.NewError(connect.CodePermissionDenied,
+	errors.New("this deployment has a single organization; rename it in Settings"))
+
 // InvitationTTL is how long an invitation can be accepted.
 const InvitationTTL = 14 * 24 * time.Hour
 
@@ -76,6 +81,9 @@ func (s *Service) CreateOrganization(ctx context.Context, req *connect.Request[a
 	p, err := RequireUser(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if !s.allowCreate {
+		return nil, ErrCreateOrganizationDisabled
 	}
 	if p.UserID == uuid.Nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the operator has no user to own an organization"))

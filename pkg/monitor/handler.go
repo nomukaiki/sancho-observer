@@ -69,6 +69,11 @@ type Options struct {
 	// AccountLimits enforces quotas on the organizations users create and on invitations
 	// (members). Nil: no quotas.
 	AccountLimits account.Limits
+
+	// AllowCreateOrganization lets signed-in users create organizations
+	// (AccountService.CreateOrganization). False, the default, keeps a deployment to its single
+	// default organization, which owners can rename.
+	AllowCreateOrganization bool
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService,
@@ -94,7 +99,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits), opts...))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization), opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)
 	}
