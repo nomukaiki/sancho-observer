@@ -4,8 +4,9 @@ Sancho tells MCP server authors **what agents actually do with their server**: w
 get called, by which clients/agents, how often, how fast, how often they fail, which tools
 are never used, and what agents call next.
 
-- **Sancho SDKs** (next step) live inside MCP servers, read `SANCHO_TOKEN` and
-  `SANCHO_ENDPOINT` from the environment, and send batches of events to the collector.
+- **Sancho SDKs** live inside MCP servers, read `SANCHO_TOKEN` and `SANCHO_ENDPOINT` from
+  the environment, and send batches of events to the collector. Each server's **Setup** page
+  in the UI has a copy & paste prompt that has a coding agent add the SDK for its language.
 - **Sancho platform** is self-hosted with Docker: a collector, a monitor API, a web UI, a
   BigQuery exporter, on ClickHouse (events) and Postgres (configuration).
 
@@ -77,9 +78,24 @@ cmd/                     collector, monitor, exporter, migrate, loadgen (stock w
 pkg/                     Service code, migrations (SQL), tokens, secrets — importable by distributions
 examples/                How to extend the engine (custom auth on the monitor API)
 web/                     React UI (Vite); web/src/gen = generated TypeScript
+sdk/<language>/          SDKs for MCP servers (TypeScript, Python, Go, Rust, .NET), each released on its own
 deploy/                  Dockerfiles, nginx, ClickHouse config, compose/ (production overlay), vm/ (any host), gcp/ (Terraform, Cloud Build)
 docs/                    Architecture, protocols, ADRs, research
 ```
+
+## SDKs
+
+One line in the MCP server, no-op without `SANCHO_TOKEN`; the same packages work with any
+collector, hosted or self-hosted (set `SANCHO_ENDPOINT`). Each SDK is versioned and released on
+its own from a tag `sdk/<language>/vX.Y.Z`.
+
+| Language | Package | Install | Built on |
+|---|---|---|---|
+| TypeScript | [`sdk/typescript`](sdk/typescript) | `npm install sancho-observer` | `@modelcontextprotocol/sdk` |
+| Python | [`sdk/python`](sdk/python) | `pip install sancho-observer` | `mcp` |
+| Go | [`sdk/go`](sdk/go) | `go get github.com/nomukaiki/sancho-observer/sdk/go@latest` | `github.com/modelcontextprotocol/go-sdk` |
+| Rust | [`sdk/rust`](sdk/rust) | `cargo add sancho-observer` | `rmcp` |
+| .NET | `sdk/dotnet` | `dotnet add package Sancho.Observer` | `ModelContextProtocol` |
 
 ## Development
 
@@ -110,7 +126,7 @@ cd web && npm install && npm run dev      # http://localhost:5173, proxies /api 
 
 Platform v0: collector, monitor API, UI, exporter and schemas work end to end with synthetic
 data; organizations with tenant isolation, per-organization retention and BigQuery export.
-Not yet built: the TypeScript and Python SDKs, OTLP ingest, user sign-in.
+SDKs for TypeScript, Python, Go, Rust and .NET. Not yet built: OTLP ingest, user sign-in.
 
 ## Contributing
 

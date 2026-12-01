@@ -19,7 +19,13 @@ var writeServers = &mcp.Annotations{ReadOnlyHint: mcp.Bool(false), DestructiveHi
 const connectGuide = `Store SANCHO_TOKEN as a secret in the MCP server's runtime environment (a git-ignored .env, the deployment's secret store or the MCP client config that launches the server). ` +
 	`Never commit it and do not repeat it in full in chat; it is shown only once (create_ingest_token issues a new one). ` +
 	`Set SANCHO_ENDPOINT next to it. List both names without values in the project's example env file, if it has one. ` +
-	`The Sancho SDK in the MCP server reads these two variables and does nothing when SANCHO_TOKEN is unset.`
+	`The Sancho SDK in the MCP server reads these two variables and does nothing when SANCHO_TOKEN is unset. ` +
+	`If the server does not use the SDK yet, add it for its language with one line where the server is created: ` +
+	`TypeScript "npm install sancho-observer" then instrument(server); Python "pip install sancho-observer" then sancho_observer.instrument(server); ` +
+	`Go "go get github.com/nomukaiki/sancho-observer/sdk/go@latest" then sancho.Instrument(server, nil); ` +
+	`Rust "cargo add sancho-observer" then sancho_observer::instrument(handler, Default::default()); ` +
+	`.NET "dotnet add package Sancho.Observer" then .WithSanchoObserver() on AddMcpServer(). ` +
+	`Docs: https://github.com/nomukaiki/sancho-observer/tree/main/sdk`
 
 func (t *tools) serverTools() []mcp.Tool {
 	return []mcp.Tool{
