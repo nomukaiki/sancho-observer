@@ -279,14 +279,22 @@ func TestInstrumentWithoutTokenIsNoop(t *testing.T) {
 
 	server := newTestServer()
 	addFeatures(server)
+	// Goroutines from earlier tests may still be exiting, so wait for the count to settle
+	// back: anything Instrument started would stay alive and keep it above before.
 	before := runtime.NumGoroutine()
-	var c *Client
-	stdout := captureStdout(t, func() { c = Instrument(server, nil) })
-	if c.Enabled() || stdout != "" {
-		t.Fatalf("enabled=%v stdout=%q", c.Enabled(), stdout)
+	c := Instrument(server, nil)
+	if c.Enabled() {
+		t.Fatal("enabled without a token")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if after := runtime.NumGoroutine(); after > before {
 		t.Errorf("goroutines: %d before, %d after", before, after)
+	}
+	if stdout := captureStdout(t, func() { Instrument(newTestServer(), nil) }); stdout != "" {
+		t.Errorf("wrote to stdout: %q", stdout)
 	}
 
 	st, ct := mcp.NewInMemoryTransports()
