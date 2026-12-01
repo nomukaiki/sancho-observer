@@ -1,0 +1,45 @@
+name: release-sdk-rust
+
+# Publishes the Rust SDK to crates.io when a tag `sdk/rust/vX.Y.Z` is pushed.
+# Uses crates.io trusted publishing (OIDC): no API token is stored in the repository.
+on:
+  push:
+    tags: ["sdk/rust/v*"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: sdk/rust
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write # exchanged for a short-lived crates.io token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Tag matches Cargo.toml version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          if [ "sdk/rust/v${version}" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match Cargo.toml version $version"
+            exit 1
+          fi
+      - name: Test
+        run: cargo test --locked
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - name: Publish
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
