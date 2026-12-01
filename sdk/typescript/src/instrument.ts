@@ -1,0 +1,491 @@
+import { randomUUID } from 'node:crypto';
+import { buildCatalog } from './catalog.js';
+import { SanchoClient } from './client.js';
+import { resolveConfig, type ClientOptions } from './config.js';
+import { createLogger, type Logger } from './log.js';
+import { buildPayload, MAX_ERROR_MESSAGE_BYTES, truncateUtf8 } from './payload.js';
+import type { CallStatus, ClientInfo, McpEvent, Transport } from './types.js';
+import { nowUnixNano, parseTraceparent, randomHex } from './util.js';
+
+export interface InstrumentOptions extends ClientOptions {
+  /** Use this client instead of the process-wide default one. */
+  client?: SanchoClient;
+  /** Override the detected transport. */
+  transport?: Transport;
+  /** Labels added to every event of this server. Keep them low-cardinality. */
+  eventAttributes?: Record<string, string>;
+  /** Inspect or change an event before it is queued; return `null` to drop it. */
+  beforeSend?: (event: McpEvent) => McpEvent | null | undefined;
+}
+
+const INSTRUMENTED = Symbol.for('sancho-observer.instrumented');
+const ATTACHED = Symbol.for('sancho-observer.attached');
+const CLIENT_INFO_META = 'io.modelcontextprotocol/clientInfo';
+const PROTOCOL_VERSION_META = 'io.modelcontextprotocol/protocolVersion';
+/** Requests without a response after this long are recorded as TIMEOUT. */
+const PENDING_TTL_MS = 10 * 60_000;
+const SWEEP_EVERY_MS = 30_000;
+const MAX_PENDING = 10_000;
+/** Minimum delay between catalog snapshots of the same server name (new server per request setups). */
+const CATALOG_THROTTLE_MS = 60_000;
+
+type JsonRpcId = string | number;
+interface JsonRpcMessage {
+  jsonrpc?: string;
+  id?: JsonRpcId;
+  method?: string;
+  params?: Record<string, unknown>;
+  result?: Record<string, unknown>;
+  error?: { code?: number; message?: string; data?: unknown };
+}
+interface MessageExtra {
+  requestInfo?: { headers?: Record<string, string | string[] | undefined> };
+}
+interface TransportLike {
+  onmessage?: (message: unknown, extra?: unknown) => void;
+  onclose?: () => void;
+  send: (message: unknown, options?: unknown) => Promise<void>;
+  sessionId?: string;
+  [ATTACHED]?: boolean;
+}
+interface LowLevelServer {
+  connect: (transport: TransportLike) => Promise<void>;
+  transport?: TransportLike;
+  getClientVersion?: () => ClientInfo | undefined;
+  _serverInfo?: { name?: string; version?: string };
+  [INSTRUMENTED]?: boolean;
+}
+interface Pending {
+  method: string;
+  target: string | undefined;
+  id: JsonRpcId;
+  params: Record<string, unknown> | undefined;
+  startNs: string;
+  startHr: bigint;
+  startMs: number;
+  client: ClientInfo | undefined;
+  protocolVersion: string | undefined;
+  transport: Transport;
+  traceId: string;
+  spanId: string;
+  parentSpanId: string | undefined;
+  sessionKey: string | undefined;
+  requestBytes: number;
+}
+interface Session {
+  transport: TransportLike;
+  kind: Transport;
+  connectionKey: string | undefined;
+  clientInfo: ClientInfo | undefined;
+  protocolVersion: string | undefined;
+  pending: Map<string, Pending>;
+  lastSweep: number;
+}
+
+const defaultClients = new Map<string, SanchoClient>();
+const lastCatalogAt = new Map<string, number>();
+
+/**
+ * Instruments an MCP server from `@modelcontextprotocol/sdk` (`McpServer` or the low-level `Server`).
+ * Call it before or after `server.connect(transport)`; works with stdio and streamable HTTP.
+ *
+ * Without `SANCHO_TOKEN` (or `options.token`) it does nothing. It never throws.
+ * Returns the same server.
+ */
+export function instrument<T extends object>(server: T, options: InstrumentOptions = {}): T {
+  let log: Logger | undefined;
+  try {
+    const client = options.client ?? defaultClient(options);
+    log = createLogger(client.config.debug);
+    if (!client.enabled) return server;
+    const low = lowLevelServer(server);
+    if (!low) {
+      log.warn('instrument(): not an MCP server from @modelcontextprotocol/sdk; ignoring');
+      return server;
+    }
+    if (low[INSTRUMENTED]) return server;
+    low[INSTRUMENTED] = true;
+    const inst = new Instrumentation(client, low, low === (server as unknown) ? undefined : server, options, log);
+    const connect = low.connect;
+    low.connect = function (this: LowLevelServer, transport: TransportLike) {
+      inst.attach(transport);
+      return connect.call(this, transport);
+    };
+    if (low.transport) inst.attach(low.transport);
+  } catch (err) {
+    log?.debug(`instrument() failed: ${String(err)}`);
+  }
+  return server;
+}
+
+/** The process-wide client used by `instrument()` for these options (created on first use). */
+export function defaultClient(options: ClientOptions = {}): SanchoClient {
+  const c = resolveConfig(options);
+  const key = JSON.stringify([c.token, c.endpoint, c.serverName, c.serverVersion, c.capturePayloads, c.debug, c.attributes]);
+  let client = defaultClients.get(key);
+  if (!client) {
+    client = new SanchoClient(options);
+    defaultClients.set(key, client);
+  }
+  return client;
+}
+
+/** Flushes the default clients. Never rejects. */
+export async function flush(): Promise<void> {
+  await Promise.all([...defaultClients.values()].map((c) => c.flush()));
+}
+
+/** Flushes and stops the default clients (best effort, bounded by `timeoutMs`). Never rejects. */
+export async function shutdown(timeoutMs?: number): Promise<void> {
+  await Promise.all([...defaultClients.values()].map((c) => c.shutdown(timeoutMs)));
+}
+
+function lowLevelServer(server: object): LowLevelServer | undefined {
+  const inner = (server as { server?: unknown }).server;
+  if (isLowLevel(inner)) return inner;
+  if (isLowLevel(server)) return server;
+  return undefined;
+}
+
+function isLowLevel(v: unknown): v is LowLevelServer {
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    typeof (v as { connect?: unknown }).connect === 'function' &&
+    typeof (v as { setRequestHandler?: unknown }).setRequestHandler === 'function'
+  );
+}
+
+class Instrumentation {
+  private catalogTimer: NodeJS.Timeout | undefined;
+  private catalogRunning = false;
+
+  constructor(
+    private readonly client: SanchoClient,
+    private readonly low: LowLevelServer,
+    private readonly mcpServer: object | undefined,
+    private readonly options: InstrumentOptions,
+    private readonly log: Logger,
+  ) {
+    const info = low._serverInfo;
+    client.setServerInfo(info?.name, info?.version);
+  }
+
+  attach(transport: TransportLike): void {
+    try {
+      if (!transport || transport[ATTACHED]) return;
+      transport[ATTACHED] = true;
+      const kind = this.options.transport ?? detectTransport(transport);
+      const session: Session = {
+        transport,
+        kind,
+        connectionKey: kind === 'TRANSPORT_STREAMABLE_HTTP' || kind === 'TRANSPORT_SSE' ? undefined : randomUUID(),
+        clientInfo: undefined,
+        protocolVersion: undefined,
+        pending: new Map(),
+        lastSweep: Date.now(),
+      };
+
+      const prevMessage = transport.onmessage;
+      transport.onmessage = (message: unknown, extra?: unknown) => {
+        this.safe(() => this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined));
+        prevMessage?.call(transport, message, extra);
+      };
+
+      const inst = this;
+      const send = transport.send;
+      transport.send = function (this: TransportLike, message: unknown, opts?: unknown) {
+        inst.safe(() => inst.onOutgoing(session, message as JsonRpcMessage));
+        return send.call(this, message, opts);
+      };
+
+      const prevClose = transport.onclose;
+      transport.onclose = () => {
+        this.safe(() => this.onClose(session));
+        prevClose?.call(transport);
+      };
+
+      this.scheduleCatalog(false);
+    } catch (err) {
+      this.log.debug(`attach failed: ${String(err)}`);
+    }
+  }
+
+  private onIncoming(session: Session, msg: JsonRpcMessage, extra: MessageExtra | undefined): void {
+    if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string') return;
+    if (msg.id === undefined || msg.id === null) {
+      if (msg.method === 'notifications/cancelled') {
+        const requestId = msg.params?.requestId;
+        if (typeof requestId === 'string' || typeof requestId === 'number') {
+          const p = session.pending.get(idKey(requestId));
+          if (p) this.finish(session, p, undefined, 'CALL_STATUS_CANCELLED');
+        }
+      }
+      return;
+    }
+
+    const startHr = process.hrtime.bigint();
+    const startNs = nowUnixNano();
+    const now = Date.now();
+    this.sweep(session, now);
+
+    const params = isObject(msg.params) ? msg.params : undefined;
+    const meta = isObject(params?._meta) ? (params._meta as Record<string, unknown>) : undefined;
+    const headers = extra?.requestInfo?.headers;
+
+    if (msg.method === 'initialize' && params) {
+      if (isObject(params.clientInfo)) session.clientInfo = pickClientInfo(params.clientInfo);
+      if (typeof params.protocolVersion === 'string') session.protocolVersion ??= params.protocolVersion;
+    }
+
+    const metaClient = isObject(meta?.[CLIENT_INFO_META]) ? pickClientInfo(meta[CLIENT_INFO_META]) : undefined;
+    const client = metaClient ?? session.clientInfo ?? safeClientVersion(this.low);
+    const protocolVersion =
+      header(headers, 'mcp-protocol-version') ??
+      (typeof meta?.[PROTOCOL_VERSION_META] === 'string' ? (meta[PROTOCOL_VERSION_META] as string) : undefined) ??
+      session.protocolVersion;
+
+    const trace = parseTraceparent(meta?.traceparent);
+    const kind = session.kind === 'TRANSPORT_OTHER' && headers ? 'TRANSPORT_STREAMABLE_HTTP' : session.kind;
+    const sessionKey = session.transport.sessionId ?? header(headers, 'mcp-session-id') ?? session.connectionKey;
+
+    const pending: Pending = {
+      method: msg.method,
+      target: this.target(msg.method, params),
+      id: msg.id,
+      params,
+      startNs,
+      startHr,
+      startMs: now,
+      client,
+      protocolVersion,
+      transport: kind,
+      traceId: trace?.traceId ?? randomHex(16),
+      spanId: randomHex(8),
+      parentSpanId: trace?.parentSpanId,
+      sessionKey,
+      requestBytes: jsonBytes(msg),
+    };
+    const key = idKey(msg.id);
+    session.pending.set(key, pending);
+    if (session.pending.size > MAX_PENDING) {
+      const oldest = session.pending.values().next().value;
+      if (oldest) this.finish(session, oldest, undefined, 'CALL_STATUS_TIMEOUT');
+    }
+  }
+
+  private onOutgoing(session: Session, msg: JsonRpcMessage): void {
+    if (!msg || typeof msg !== 'object') return;
+    if (typeof msg.method === 'string') {
+      if (/^notifications\/(tools|prompts|resources)\/list_changed$/.test(msg.method)) this.scheduleCatalog(true);
+      return;
+    }
+    if (msg.id === undefined || msg.id === null || !('result' in msg || 'error' in msg)) return;
+    const p = session.pending.get(idKey(msg.id));
+    if (!p) return;
+    if (p.method === 'initialize' && isObject(msg.result) && typeof msg.result.protocolVersion === 'string') {
+      session.protocolVersion = msg.result.protocolVersion;
+      p.protocolVersion = msg.result.protocolVersion;
+    }
+    this.finish(session, p, msg);
+  }
+
+  private onClose(session: Session): void {
+    for (const p of [...session.pending.values()]) this.finish(session, p, undefined, 'CALL_STATUS_CANCELLED');
+  }
+
+  private sweep(session: Session, now: number): void {
+    if (now - session.lastSweep < SWEEP_EVERY_MS) return;
+    session.lastSweep = now;
+    for (const p of [...session.pending.values()]) {
+      if (now - p.startMs > PENDING_TTL_MS) this.finish(session, p, undefined, 'CALL_STATUS_TIMEOUT');
+    }
+  }
+
+  private finish(session: Session, p: Pending, response: JsonRpcMessage | undefined, forced?: CallStatus): void {
+    session.pending.delete(idKey(p.id));
+    const durationUs = (process.hrtime.bigint() - p.startHr) / 1000n;
+    let status: CallStatus = forced ?? 'CALL_STATUS_OK';
+    let errorCode: number | undefined;
+    let errorMessage: string | undefined;
+    const result = response && isObject(response.result) ? response.result : undefined;
+    if (!forced && response) {
+      if (isObject(response.error)) {
+        status = 'CALL_STATUS_PROTOCOL_ERROR';
+        if (typeof response.error.code === 'number' && Number.isInteger(response.error.code)) errorCode = response.error.code;
+        if (typeof response.error.message === 'string') errorMessage = response.error.message;
+      } else if (result?.resultType === 'input_required') {
+        status = 'CALL_STATUS_INPUT_REQUIRED';
+      } else if (result?.isError === true) {
+        status = 'CALL_STATUS_TOOL_ERROR';
+        errorMessage = firstText(result.content);
+      }
+    }
+
+    let event: McpEvent | null | undefined = {
+      eventId: randomUUID(),
+      startTimeUnixNano: p.startNs,
+      durationUs: durationUs.toString(),
+      method: p.method,
+      target: p.target,
+      status,
+      errorCode,
+      errorMessage: errorMessage ? truncateUtf8(errorMessage, MAX_ERROR_MESSAGE_BYTES).text : undefined,
+      client: p.client,
+      protocolVersion: p.protocolVersion,
+      transport: p.transport,
+      traceId: p.traceId,
+      spanId: p.spanId,
+      parentSpanId: p.parentSpanId,
+      sessionKey: p.sessionKey,
+      jsonrpcRequestId: String(p.id),
+      requestBytes: p.requestBytes,
+      responseBytes: response ? jsonBytes(response) : undefined,
+      attributes: this.options.eventAttributes && { ...this.options.eventAttributes },
+    };
+    if (this.client.config.capturePayloads) {
+      const args = p.method === 'tools/call' ? p.params?.arguments : withoutMeta(p.params);
+      const out = response ? (response.error ? response.error.data : response.result) : undefined;
+      event.payload = buildPayload(args, out);
+    }
+    if (this.options.beforeSend) {
+      try {
+        event = this.options.beforeSend(event);
+      } catch (err) {
+        this.log.debug(`beforeSend threw: ${String(err)}`);
+      }
+      if (!event) return;
+    }
+    this.client.record(event);
+  }
+
+  /** Low-cardinality target: tool / prompt name, or resource URI (mapped to its template when known). */
+  private target(method: string, params: Record<string, unknown> | undefined): string | undefined {
+    if (!params) return undefined;
+    if (method === 'tools/call' || method === 'prompts/get') return typeof params.name === 'string' ? params.name : undefined;
+    if (method === 'resources/read' || method === 'resources/subscribe' || method === 'resources/unsubscribe') {
+      return typeof params.uri === 'string' ? this.resourceTarget(params.uri) : undefined;
+    }
+    return undefined;
+  }
+
+  private resourceTarget(uri: string): string {
+    const s = this.mcpServer as
+      | {
+          _registeredResources?: Record<string, unknown>;
+          _registeredResourceTemplates?: Record<
+            string,
+            { resourceTemplate?: { uriTemplate?: { match(uri: string): unknown; toString(): string } } }
+          >;
+        }
+      | undefined;
+    if (!s) return uri;
+    try {
+      if (s._registeredResources && Object.hasOwn(s._registeredResources, uri)) return uri;
+      for (const t of Object.values(s._registeredResourceTemplates ?? {})) {
+        const tpl = t.resourceTemplate?.uriTemplate;
+        if (tpl && tpl.match(uri)) return tpl.toString();
+      }
+    } catch {
+      // fall through
+    }
+    return uri;
+  }
+
+  private scheduleCatalog(changed: boolean): void {
+    if (this.catalogTimer) return;
+    const name = this.low._serverInfo?.name ?? '';
+    if (!changed && Date.now() - (lastCatalogAt.get(name) ?? 0) < CATALOG_THROTTLE_MS) return;
+    // Debounce: registrations usually come in bursts; let the server finish connecting first.
+    this.catalogTimer = setTimeout(() => {
+      this.catalogTimer = undefined;
+      void this.snapshotCatalog(name);
+    }, 50);
+    this.catalogTimer.unref();
+  }
+
+  private async snapshotCatalog(name: string): Promise<void> {
+    if (this.catalogRunning) return;
+    this.catalogRunning = true;
+    try {
+      lastCatalogAt.set(name, Date.now());
+      const snapshot = await buildCatalog(this.low);
+      if (snapshot) this.client.recordCatalog(snapshot);
+    } catch (err) {
+      this.log.debug(`catalog snapshot failed: ${String(err)}`);
+    } finally {
+      this.catalogRunning = false;
+    }
+  }
+
+  safe(fn: () => void): void {
+    try {
+      fn();
+    } catch (err) {
+      this.log.debug(`instrumentation error: ${String(err)}`);
+    }
+  }
+}
+
+function detectTransport(t: object): Transport {
+  const name = (t as { constructor?: { name?: string } }).constructor?.name ?? '';
+  if (name === 'StdioServerTransport' || ('_stdin' in t && '_stdout' in t)) return 'TRANSPORT_STDIO';
+  if (name.includes('StreamableHTTP')) return 'TRANSPORT_STREAMABLE_HTTP';
+  if (name === 'SSEServerTransport') return 'TRANSPORT_SSE';
+  if (typeof (t as { handleRequest?: unknown }).handleRequest === 'function') return 'TRANSPORT_STREAMABLE_HTTP';
+  return 'TRANSPORT_OTHER';
+}
+
+function idKey(id: JsonRpcId): string {
+  return `${typeof id}:${id}`;
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function pickClientInfo(v: Record<string, unknown>): ClientInfo | undefined {
+  const info: ClientInfo = {};
+  if (typeof v.name === 'string') info.name = v.name;
+  if (typeof v.version === 'string') info.version = v.version;
+  if (typeof v.title === 'string') info.title = v.title;
+  return info.name || info.version || info.title ? info : undefined;
+}
+
+function safeClientVersion(low: LowLevelServer): ClientInfo | undefined {
+  try {
+    const v = low.getClientVersion?.();
+    return isObject(v) ? pickClientInfo(v) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function header(headers: Record<string, string | string[] | undefined> | undefined, name: string): string | undefined {
+  const v = headers?.[name];
+  const s = Array.isArray(v) ? v[0] : v;
+  return s ? s : undefined;
+}
+
+function jsonBytes(v: unknown): number {
+  try {
+    return Buffer.byteLength(JSON.stringify(v) ?? '', 'utf8');
+  } catch {
+    return 0;
+  }
+}
+
+function firstText(content: unknown): string | undefined {
+  if (!Array.isArray(content)) return undefined;
+  for (const c of content) {
+    if (isObject(c) && c.type === 'text' && typeof c.text === 'string') return c.text;
+  }
+  return undefined;
+}
+
+function withoutMeta(params: Record<string, unknown> | undefined): unknown {
+  if (!params) return undefined;
+  const rest = { ...params };
+  delete rest._meta;
+  return Object.keys(rest).length ? rest : undefined;
+}

@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to the `sancho-observer` npm package. Versions follow
+[Semantic Versioning](https://semver.org/); releases are tagged `sdk/typescript/vX.Y.Z`.
+
+## 0.1.0 — unreleased
+
+- `instrument(server)` for `McpServer` and the low-level `Server` from `@modelcontextprotocol/sdk`
+  (1.24 or later), on stdio and streamable HTTP, before or after `connect()`.
+- One event per request: method, target, status (OK, tool error, protocol error + code,
+  input required, cancelled, timeout), duration, client info (`_meta` or `initialize`),
+  protocol version, transport, W3C trace ids (`_meta.traceparent` or generated), session key,
+  request/response sizes.
+- Catalog snapshots (tools, prompts, resources, templates) at start-up and on list changes.
+- Opt-in payload capture, redacted and truncated to 64 KiB.
+- Batching (2 s / 100 events, max 1000 per request), bounded queue, retries with the same
+  event ids and exponential backoff, stop on `unauthenticated`, flush on exit.
+- `SanchoClient` for recording events by hand; `flush()` and `shutdown()`.
