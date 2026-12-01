@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sancho-observer"
+version = "0.1.0"
+description = "Sancho SDK for Python: analytics and observability for MCP servers"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Sancho contributors" }]
+keywords = ["mcp", "model-context-protocol", "observability", "analytics", "agents"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed",
+]
+# No runtime dependencies: the SDK uses only the standard library. It instruments servers
+# built with the official `mcp` package, which the host application already depends on.
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.10"]
+
+[project.urls]
+Homepage = "https://github.com/nomukaiki/sancho-observer"
+Source = "https://github.com/nomukaiki/sancho-observer/tree/main/sdk/python"
+Changelog = "https://github.com/nomukaiki/sancho-observer/blob/main/sdk/python/CHANGELOG.md"
+Issues = "https://github.com/nomukaiki/sancho-observer/issues"
+
+[dependency-groups]
+dev = [
+  "mcp==2.3.0",
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.5",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sancho_observer"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["T20", "E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["mcp", "mcp.*", "mcp_types", "mcp_types.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.uv]
+# Only resolve releases that are at least two weeks old (repository dependency policy).
+exclude-newer = "2026-11-17T00:00:00Z"

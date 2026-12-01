@@ -1,0 +1,339 @@
+"""End-to-end tests against servers built with the official ``mcp`` 2.x package."""
+
+from __future__ import annotations
+
+import json
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+pytest.importorskip("mcp.server.mcpserver")
+
+import anyio
+import uvicorn
+from mcp import Client as McpClient
+from mcp.server import Server
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, Implementation, ListToolsResult, TextContent, Tool
+
+import sancho_observer
+from sancho_observer import _events
+
+from .conftest import FakeCollector
+
+TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+CLIENT = Implementation(name="test-agent", version="1.2.3")
+
+
+def build_server() -> MCPServer:
+    mcp = MCPServer("issue-tracker", version="1.4.0")
+
+    @mcp.tool()
+    def search_issues(query: str, api_key: str = "") -> str:
+        """Search issues."""
+        return f"found {query}"
+
+    @mcp.tool()
+    def broken() -> str:
+        """Always fails."""
+        raise ToolError("tracker offline")
+
+    @mcp.resource("issues://open")
+    def open_issues() -> str:
+        """Open issues."""
+        return "[]"
+
+    @mcp.prompt()
+    def triage(issue: str) -> str:
+        """Triage an issue."""
+        return f"Triage {issue}"
+
+    return mcp
+
+
+def by_method(events: list[dict[str, Any]], method: str) -> list[dict[str, Any]]:
+    return [e for e in events if e["method"] == method]
+
+
+async def exercise(client: McpClient) -> None:
+    await client.list_tools()
+    await client.call_tool(
+        "search_issues", {"query": "bug", "api_key": "sk-secret"}, meta={"traceparent": TRACEPARENT}
+    )
+    await client.call_tool("broken", {})
+    with pytest.raises(Exception):  # noqa: B017 - JSON-RPC error surfaces as MCPError
+        await client.read_resource("issues://missing")
+    await client.read_resource("issues://open")
+    await client.get_prompt("triage", {"issue": "42"})
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_mcpserver_in_memory(collector: FakeCollector, mode: str, capsys: pytest.CaptureFixture[str]) -> None:
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+    assert client.enabled
+
+    async def main() -> None:
+        async with McpClient(mcp, mode=mode, client_info=CLIENT) as c:
+            await exercise(c)
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    events = collector.events()
+
+    resource = collector.requests[0].body["resource"]
+    assert resource["serverName"] == "issue-tracker"
+    assert resource["serverVersion"] == "1.4.0"
+
+    expected_version = "2025-11-25" if mode == "legacy" else "2026-07-28"
+    for e in events:
+        assert e["client"] == {"name": "test-agent", "version": "1.2.3"}, e
+        assert e["protocolVersion"] == expected_version
+        assert len(e["traceId"]) == 32 and len(e["spanId"]) == 16
+        assert int(e["durationUs"]) >= 0
+        assert e["requestBytes"] > 0 and e["responseBytes"] > 0
+        assert "payload" not in e  # opt-in only
+    if mode == "legacy":
+        assert by_method(events, "initialize")
+        keys = {e.get("sessionKey") for e in events}
+        assert len(keys) == 1 and keys != {None}  # one connection, one session key
+    else:
+        assert not by_method(events, "initialize")
+
+    (ok,) = [e for e in by_method(events, "tools/call") if e["target"] == "search_issues"]
+    assert ok["status"] == "CALL_STATUS_OK"
+    assert ok["traceId"] == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert ok["parentSpanId"] == "00f067aa0ba902b7"
+    assert ok["spanId"] != "00f067aa0ba902b7"
+    assert ok["jsonrpcRequestId"]
+
+    (failed,) = [e for e in by_method(events, "tools/call") if e["target"] == "broken"]
+    assert failed["status"] == "CALL_STATUS_TOOL_ERROR"
+    assert "tracker offline" in failed["errorMessage"]
+    assert "errorCode" not in failed
+
+    reads = {e["target"]: e for e in by_method(events, "resources/read")}
+    assert reads["issues://open"]["status"] == "CALL_STATUS_OK"
+    missing = reads["issues://missing"]
+    assert missing["status"] == "CALL_STATUS_PROTOCOL_ERROR"
+    assert isinstance(missing["errorCode"], int) and missing["errorCode"] < 0
+
+    (prompt,) = by_method(events, "prompts/get")
+    assert prompt["target"] == "triage"
+
+    catalogs = collector.catalogs()
+    assert catalogs, "expected a catalog snapshot"
+    latest = catalogs[-1]
+    assert {t["name"] for t in latest["tools"]} == {"search_issues", "broken"}
+    assert {p["name"] for p in latest["prompts"]} == {"triage"}
+    assert {r["uri"] for r in latest["resources"]} == {"issues://open"}
+    assert len({c["hash"] for c in catalogs}) == len(catalogs)  # only sent on change
+
+    assert capsys.readouterr().out == ""
+
+
+def test_capture_payloads_redacts(collector: FakeCollector) -> None:
+    mcp = build_server()
+    client = sancho_observer.instrument(
+        mcp, token="t", endpoint=collector.url, capture_payloads=True, flush_interval=60
+    )
+
+    async def main() -> None:
+        async with McpClient(mcp, mode="legacy") as c:
+            await c.call_tool("search_issues", {"query": "bug", "api_key": "sk-secret"})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    (call,) = by_method(collector.events(), "tools/call")
+    args = json.loads(call["payload"]["argumentsJson"])
+    assert args == {"query": "bug", "api_key": _events.REDACTED}
+    assert "found bug" in call["payload"]["resultJson"]
+    assert "sk-secret" not in json.dumps(collector.requests[-1].body)
+
+
+def test_lowlevel_server(collector: FakeCollector) -> None:
+    async def list_tools(ctx: Any, params: Any) -> ListToolsResult:
+        return ListToolsResult(tools=[Tool(name="echo", input_schema={"type": "object"})])
+
+    async def call_tool(ctx: Any, params: Any) -> CallToolResult:
+        return CallToolResult(content=[TextContent(type="text", text="hi")])
+
+    server = Server("low", version="0.0.1", on_list_tools=list_tools, on_call_tool=call_tool)
+    client = sancho_observer.instrument(server, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> None:
+        async with McpClient(server, mode="legacy", client_info=CLIENT) as c:
+            await c.list_tools()
+            await c.call_tool("echo", {})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    methods = [e["method"] for e in collector.events()]
+    assert methods == ["initialize", "tools/list", "tools/call"]
+    assert all(e["transport"] == "TRANSPORT_STDIO" for e in collector.events())
+    (catalog,) = collector.catalogs()  # observed from the tools/list response
+    assert catalog["tools"] == [{"name": "echo", "inputSchemaJson": '{"type":"object"}'}]
+
+
+def test_no_token_leaves_server_untouched(collector: FakeCollector) -> None:
+    mcp = build_server()
+    before = list(mcp.middleware)
+    client = sancho_observer.instrument(mcp, endpoint=collector.url)
+    assert not client.enabled
+    assert mcp.middleware == before
+
+
+def test_instrument_is_idempotent(collector: FakeCollector) -> None:
+    mcp = build_server()
+    sancho_observer.instrument(mcp, token="t", endpoint=collector.url)
+    sancho_observer.instrument(mcp, token="t", endpoint=collector.url)
+    assert sum(isinstance(m, sancho_observer.SanchoMiddleware) for m in mcp.middleware) == 1
+
+
+def test_sdk_failure_never_reaches_the_host(
+    collector: FakeCollector, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    def explode(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("sdk bug")
+
+    monkeypatch.setattr(_events, "target_for", explode)
+    monkeypatch.setattr(_events, "status_from_result", explode)
+
+    async def main() -> str:
+        async with McpClient(mcp, mode="legacy") as c:
+            result = await c.call_tool("search_issues", {"query": "x"})
+            return str(result.content[0].text)  # type: ignore[union-attr]
+
+    assert anyio.run(main) == "found x"
+    client.shutdown()
+
+
+# --------------------------------------------------------------- streamable HTTP
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture
+def http_server(collector: FakeCollector) -> Iterator[tuple[str, sancho_observer.Client]]:
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+    port = _free_port()
+    config = uvicorn.Config(mcp.streamable_http_app(), host="127.0.0.1", port=port, log_level="error")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}/mcp", client
+    finally:
+        server.should_exit = True
+        thread.join(5)
+        client.shutdown()
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_streamable_http(collector: FakeCollector, http_server: tuple[str, Any], mode: str) -> None:
+    url, client = http_server
+
+    async def main() -> None:
+        async with McpClient(url, mode=mode, client_info=CLIENT) as c:
+            await c.list_tools()
+            await c.call_tool("search_issues", {"query": "bug"}, meta={"traceparent": TRACEPARENT})
+
+    anyio.run(main)
+    assert client.flush(5)
+    events = [e for e in collector.events() if e["method"] != "server/discover"]
+    assert events
+    assert {e["transport"] for e in events} == {"TRANSPORT_STREAMABLE_HTTP"}
+    assert {e["client"]["name"] for e in events} == {"test-agent"}
+    (call,) = by_method(events, "tools/call")
+    assert call["target"] == "search_issues"
+    assert call["status"] == "CALL_STATUS_OK"
+    assert call["traceId"] == "4bf92f3577b34da6a3ce929d0e0e4736"
+    if mode == "legacy":
+        # Mcp-Session-Id is assigned on initialize and carried by every later request.
+        assert call["sessionKey"]
+        assert by_method(events, "tools/list")[0]["sessionKey"] == call["sessionKey"]
+
+
+STDIO_SERVER = """
+import sys
+
+# Record any text written to stdout by anything other than the MCP transport (which writes
+# to sys.stdout.buffer directly).
+class Guard:
+    def __init__(self, real, path):
+        self._real, self._path, self.buffer = real, path, real.buffer
+    def write(self, s):
+        with open(self._path, "a") as f:
+            f.write(s)
+        return self._real.write(s)
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+sys.stdout = Guard(sys.stdout, sys.argv[1])
+
+from mcp.server.mcpserver import MCPServer
+import sancho_observer
+
+mcp = MCPServer("stdio-demo", version="0.0.1")
+
+@mcp.tool()
+def echo(text: str) -> str:
+    return text
+
+sancho_observer.instrument(mcp, flush_interval=0.1)
+mcp.run("stdio")
+"""
+
+
+def test_real_stdio_subprocess(collector: FakeCollector, tmp_path: Any) -> None:
+    """Debug logging on, real stdio transport: any byte the SDK wrote to stdout would corrupt
+    the JSON-RPC stream and fail the session."""
+    import os
+    import sys
+
+    from mcp.client.stdio import StdioServerParameters
+
+    script = tmp_path / "server.py"
+    script.write_text(STDIO_SERVER)
+    env = {
+        **os.environ,
+        "SANCHO_TOKEN": "t",
+        "SANCHO_ENDPOINT": collector.url,
+        "SANCHO_DEBUG": "1",
+        "PYTHONPATH": str(__import__("pathlib").Path(__file__).parent.parent / "src"),
+    }
+    guard = tmp_path / "stdout.txt"
+    params = StdioServerParameters(command=sys.executable, args=[str(script), str(guard)], env=env)
+
+    async def main() -> None:
+        async with McpClient(params, mode="legacy", client_info=CLIENT) as c:
+            for i in range(3):
+                result = await c.call_tool("echo", {"text": f"hi {i}"})
+                assert result.content[0].text == f"hi {i}"  # type: ignore[union-attr]
+
+    anyio.run(main)
+    assert collector.wait_for(lambda c: len(by_method(c.events(), "tools/call")) == 3, timeout=10)
+    events = collector.events()
+    assert {e["transport"] for e in events} == {"TRANSPORT_STDIO"}
+    assert collector.requests[0].body["resource"]["serverName"] == "stdio-demo"
+    assert collector.catalogs()[0]["tools"][0]["name"] == "echo"
+    assert not guard.exists() or guard.read_text() == ""

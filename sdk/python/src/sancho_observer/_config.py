@@ -1,0 +1,154 @@
+"""Configuration: explicit options win over environment variables."""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+_TRUE = {"1", "true", "yes", "on"}
+
+Redactor = Callable[[str, Any], Any]
+"""Payload redaction hook: called with ``(kind, value)`` where kind is ``"arguments"`` or
+``"result"``; returns the value to keep (already JSON-compatible)."""
+
+
+def _env(name: str) -> str | None:
+    value = os.environ.get(name)
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _env_bool(name: str) -> bool | None:
+    value = _env(name)
+    if value is None:
+        return None
+    return value.lower() in _TRUE
+
+
+@dataclass
+class Options:
+    """SDK options. Anything left as ``None`` falls back to the environment.
+
+    =====================  ==========================  ===========================================
+    Option                 Environment variable        Meaning
+    =====================  ==========================  ===========================================
+    ``token``              ``SANCHO_TOKEN``            Ingest token. Missing: the SDK is a no-op.
+    ``endpoint``           ``SANCHO_ENDPOINT``         Collector base URL (required).
+    ``server_name``        ``SANCHO_SERVER_NAME``      Overrides the MCP server's own name.
+    ``server_version``     ``SANCHO_SERVER_VERSION``   Overrides the MCP server's own version.
+    ``capture_payloads``   ``SANCHO_CAPTURE_PAYLOADS`` Record redacted arguments/results (off).
+    ``debug``              ``SANCHO_DEBUG``            Diagnostic logs on stderr.
+    =====================  ==========================  ===========================================
+    """
+
+    token: str | None = None
+    endpoint: str | None = None
+    server_name: str | None = None
+    server_version: str | None = None
+    capture_payloads: bool | None = None
+    debug: bool | None = None
+    #: Low-cardinality labels sent with every batch (deployment environment, region, ...).
+    attributes: Mapping[str, str] = field(default_factory=dict)
+    #: Extra redaction applied to captured payloads after the built-in key-based redaction.
+    redact: Redactor | None = None
+    #: Seconds between flushes.
+    flush_interval: float = 2.0
+    #: Flush as soon as this many events are queued.
+    batch_size: int = 100
+    #: Hard cap per Export request (the collector rejects more than 1000).
+    max_batch_size: int = 1000
+    #: Bounded in-memory queue; the oldest events are dropped when it is full.
+    max_queue_size: int = 10_000
+    #: Timeout for one Export HTTP request, seconds.
+    request_timeout: float = 10.0
+    #: Give up on a batch after this many failed attempts.
+    max_attempts: int = 8
+
+
+@dataclass(frozen=True)
+class Resolved:
+    token: str | None
+    endpoint: str | None
+    server_name: str | None
+    server_version: str | None
+    capture_payloads: bool
+    debug: bool
+    attributes: Mapping[str, str]
+    redact: Redactor | None
+    flush_interval: float
+    batch_size: int
+    max_batch_size: int
+    max_queue_size: int
+    request_timeout: float
+    max_attempts: int
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.token and self.endpoint)
+
+
+def resolve(options: Options | None) -> Resolved:
+    o = options or Options()
+
+    def pick(value: Any, env: Any) -> Any:
+        return value if value is not None else env
+
+    capture = pick(o.capture_payloads, _env_bool("SANCHO_CAPTURE_PAYLOADS"))
+    debug = pick(o.debug, _env_bool("SANCHO_DEBUG"))
+    endpoint = pick(o.endpoint, _env("SANCHO_ENDPOINT"))
+    if isinstance(endpoint, str):
+        endpoint = endpoint.rstrip("/") or None
+    return Resolved(
+        token=pick(o.token, _env("SANCHO_TOKEN")) or None,
+        endpoint=endpoint,
+        server_name=pick(o.server_name, _env("SANCHO_SERVER_NAME")),
+        server_version=pick(o.server_version, _env("SANCHO_SERVER_VERSION")),
+        capture_payloads=bool(capture),
+        debug=bool(debug),
+        attributes=dict(o.attributes),
+        redact=o.redact,
+        flush_interval=max(0.05, float(o.flush_interval)),
+        batch_size=max(1, int(o.batch_size)),
+        max_batch_size=max(1, min(1000, int(o.max_batch_size))),
+        max_queue_size=max(1, int(o.max_queue_size)),
+        request_timeout=max(0.1, float(o.request_timeout)),
+        max_attempts=max(1, int(o.max_attempts)),
+    )
+
+
+class Logger:
+    """Writes to stderr only (stdout belongs to the stdio transport). Never raises."""
+
+    def __init__(self, debug: bool) -> None:
+        self.debug_enabled = debug
+        self._once: set[str] = set()
+        self._lock = threading.Lock()
+
+    def _write(self, message: str) -> None:
+        try:
+            stream = sys.stderr
+            if stream is not None:
+                stream.write(f"[sancho] {message}\n")
+                stream.flush()
+        except Exception:
+            pass
+
+    def debug(self, message: str) -> None:
+        if self.debug_enabled:
+            self._write(message)
+
+    def warn(self, message: str) -> None:
+        self._write(message)
+
+    def warn_once(self, key: str, message: str) -> None:
+        with self._lock:
+            if key in self._once:
+                return
+            self._once.add(key)
+        self._write(message)
