@@ -13,7 +13,8 @@ you see in the web app. Decision record: [ADR 0008](adr/0008-mcp-server.md).
   Static alternative for clients that support headers: `Authorization: Bearer
   $SANCHO_ADMIN_TOKEN` (operator; default organization, or the one named by `X-Sancho-Org`).
 - **Enable it**: set `SANCHO_PUBLIC_URL` on the monitor to the origin people open (Compose sets
-  `http://localhost:8080`; the production overlay sets `https://$SANCHO_DOMAIN`).
+  `http://localhost:8080`; the production overlay sets `https://$SANCHO_DOMAIN`), and
+  `SANCHO_COLLECTOR_URL` if MCP servers reach the collector elsewhere.
 
 ## Connect a client
 
@@ -38,6 +39,8 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `list_dashboards`, `get_dashboard` | `analytics:read` | Dashboards and their widgets |
 | `create_dashboard`, `update_dashboard`, `delete_dashboard` | `dashboards:write` | Manage dashboards |
 | `add_widget`, `update_widget`, `remove_widget` | `dashboards:write` | Edit widgets |
+| `register_server` | `servers:write` | Register an MCP server; returns its id and `SANCHO_TOKEN` / `SANCHO_ENDPOINT` |
+| `create_ingest_token` | `servers:write` | New ingest token for a registered server |
 
 Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RFC 3339
 `start`/`end`; `filters` such as `{"tool": ["search"], "status": ["tool_error"]}`. Dimensions:
@@ -47,6 +50,22 @@ Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RF
 Widgets: `stat`, `time_series`, `breakdown`, `transitions`, `catalog`, `events`, each with
 optional `metric`, `dimension`, `filters`, `limit`, `width` (1–12 grid columns) and
 `server_id`. Dashboard tools return the dashboard's web URL (`/#/dashboards/<id>`).
+
+## Let an agent connect an MCP server
+
+*MCP servers → Add MCP server* in the web app shows a prompt to paste into the coding agent
+that works on the MCP server's code (Claude Code, Cursor, …). With Sancho connected as above,
+the agent finds the server's name and repository, calls `list_servers`, then
+`register_server` (or `create_ingest_token` if it is already registered), and stores
+`SANCHO_TOKEN` and `SANCHO_ENDPOINT` in the server's environment without committing the
+token. The tool result carries the storage instructions (`next_steps`), so the prompt stays
+short and the steps can change with the SDKs.
+
+Tokens created this way are ordinary ingest tokens (write-only, listed and revocable on the
+server's Setup tab). `SANCHO_ENDPOINT` is the monitor's `SANCHO_COLLECTOR_URL` (default
+`SANCHO_PUBLIC_URL`, right when the collector shares the web origin as in production;
+Compose sets `http://localhost:8081`). Connections approved before `servers:write` existed
+lack the scope: the tools answer `insufficient_scope` and the client asks to approve again.
 
 ## Endpoints on the public origin
 

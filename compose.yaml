@@ -79,6 +79,8 @@ services:
       SANCHO_SECRET_KEY: ${SANCHO_SECRET_KEY:-}
       # Public origin of the web UI; enables the MCP server at <origin>/mcp.
       SANCHO_PUBLIC_URL: ${SANCHO_PUBLIC_URL:-http://localhost:8080}
+      # Collector address MCP servers send to (SANCHO_ENDPOINT), handed out by the MCP tools.
+      SANCHO_COLLECTOR_URL: ${SANCHO_COLLECTOR_URL:-http://localhost:${SANCHO_COLLECTOR_PORT:-8081}}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped

@@ -29,7 +29,8 @@ as the app.
 4. **Tools** (`pkg/mcptools`): analytics (`list_servers`, `get_overview`, `get_timeseries`,
    `get_breakdown`, `get_catalog_usage`, `get_tool_transitions`, `list_events`) and
    dashboards (`list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`,
-   `delete_dashboard`, `add_widget`, `update_widget`, `remove_widget`). Read-only tools carry
+   `delete_dashboard`, `add_widget`, `update_widget`, `remove_widget`), and server setup
+   (`register_server`, `create_ingest_token`). Read-only tools carry
    `readOnlyHint`; deletes carry `destructiveHint`. Arguments/results capture rules of the
    SDK do not apply here: tool results contain analytics, never raw payloads
    (`arguments_json`/`result_json` are dropped from `list_events`).
@@ -53,7 +54,9 @@ as the app.
    - Opaque tokens (`sat_…` access 1 h, `srt_…` refresh 30 d with rotation and reuse
      detection that revokes the family); Postgres stores only SHA-256 hashes. Revocation
      endpoint (RFC 7009).
-   - Scopes: `analytics:read`, `dashboards:write`. An explicit **consent page** shows the
+   - Scopes: `analytics:read`, `dashboards:write`, `servers:write` (registering MCP servers
+     and creating ingest tokens, so a coding agent can connect the server it works on; the
+     web app offers a prompt for that). An explicit **consent page** shows the
      client, its redirect host, the account and the scopes (CSRF token + Origin check,
      `frame-ancestors 'none'`).
 7. **"The same OAuth as the app"**: the authorization endpoint never authenticates users

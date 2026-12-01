@@ -84,6 +84,9 @@ over the analytics RPCs, edited from the UI and from MCP tools.
 - Multiple active tokens per server allow rotation; revocation takes effect when the
   collector's cache entry expires (≤ 60 s by default, `SANCHO_TOKEN_CACHE_TTL`).
 - Tokens are write-only: they can send events but not read anything.
+- Agents can do the same through the Sancho MCP server (`register_server`,
+  `create_ingest_token`, scope `servers:write`); the web app's *Add MCP server* card has a
+  prompt to paste into the agent working on the server's code.
 
 ## Storage
 

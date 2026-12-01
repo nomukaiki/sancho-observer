@@ -13,6 +13,9 @@
 //	SANCHO_TRUSTED_PROXY_HOPS reverse proxies in front of the web container (default 0)
 //	SANCHO_PUBLIC_URL        public origin of the web app, e.g. https://sancho.example.com;
 //	                         enables the MCP server at <origin>/mcp (OAuth issuer and audience)
+//	SANCHO_COLLECTOR_URL     collector address as MCP servers reach it (SANCHO_ENDPOINT),
+//	                         returned by the MCP tools that create ingest tokens
+//	                         (default SANCHO_PUBLIC_URL)
 //
 // The operator works in the default organization, or in the one named by the X-Sancho-Org
 // header. Distributions that sign users in wrap the handler themselves (docs/open-core.md).
@@ -90,7 +93,8 @@ func main() {
 	public.Middleware = auth.Middleware
 
 	root := http.NewServeMux()
-	mcp := mcpConfig{api: apiOpts, accounts: accounts, adminToken: adminToken, publicURL: config.String("SANCHO_PUBLIC_URL", ""), proxyHops: hops}
+	mcp := mcpConfig{api: apiOpts, accounts: accounts, adminToken: adminToken, publicURL: config.String("SANCHO_PUBLIC_URL", ""),
+		collectorURL: config.String("SANCHO_COLLECTOR_URL", ""), proxyHops: hops}
 	if err := mcp.mount(ctx, root, log); err != nil {
 		log.Error("mcp", "err", err)
 		os.Exit(1)
@@ -114,7 +118,9 @@ type mcpConfig struct {
 	accounts   *account.Store
 	adminToken string
 	publicURL  string
-	proxyHops  int
+	// collectorURL is SANCHO_ENDPOINT for MCP servers; empty means publicURL.
+	collectorURL string
+	proxyHops    int
 }
 
 // mount serves the MCP endpoint and its OAuth authorization server (ADR 0008). The stock
@@ -187,7 +193,7 @@ func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logg
 	// mcpserver has rebuilt its Principal; the tenant check runs as for the web app.
 	err = mcpserver.Register(mux, mcpserver.Options{
 		OAuth: as, API: monitor.NewHandler(c.api), Accounts: c.accounts, TrustedProxyHops: c.proxyHops,
-		Version: version, Logger: log,
+		CollectorURL: c.collectorURL, Version: version, Logger: log,
 	})
 	if err != nil {
 		return err

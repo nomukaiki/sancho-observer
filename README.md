@@ -60,6 +60,7 @@ Each is its own image and can be deployed and scaled on its own ([ADR 0003](docs
 | `SANCHO_ADMIN_TOKEN` | monitor | empty = API unauthenticated (dev only) |
 | `SANCHO_SECRET_KEY` | monitor, exporter | empty = BigQuery credentials can't be stored |
 | `SANCHO_PUBLIC_URL` | monitor | empty = MCP server disabled; origin of the web app (OAuth issuer) |
+| `SANCHO_COLLECTOR_URL` | monitor | `SANCHO_PUBLIC_URL`; collector address handed to MCP servers by the MCP tools (Compose: `http://localhost:8081`) |
 | `SANCHO_COLLECTOR_ADDR` / `SANCHO_MONITOR_ADDR` | collector / monitor | `:8081` / `:8082` |
 | `SANCHO_TOKEN_CACHE_TTL` | collector | `60s` (revocation delay) |
 | `SANCHO_MAX_BODY_BYTES` | collector | 8 MiB |
