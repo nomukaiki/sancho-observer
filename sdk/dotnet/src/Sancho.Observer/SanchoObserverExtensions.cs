@@ -49,7 +49,7 @@ public static class SanchoObserverBuilderExtensions
         });
 
         // Filters are added through IConfigureOptions so they can reach the singletons above.
-        services.AddSingleton<IConfigureOptions<McpServerOptions>>(sp => new ConfigureNamedOptions<McpServerOptions>(Options.DefaultName, options =>
+        services.AddSingleton<IConfigureOptions<McpServerOptions>>(sp => new ConfigureOptions<McpServerOptions>(options =>
         {
             var observer = sp.GetRequiredService<McpObserver>();
             options.Filters.Message.IncomingFilters.Add(observer.IncomingFilter);
