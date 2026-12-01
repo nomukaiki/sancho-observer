@@ -54,6 +54,11 @@ func testAuth(store *account.Store, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if r.Header.Get(testOrgHeader) == "" { // signed in, no organization yet
+			p := &account.Principal{UserID: uid, Email: r.Header.Get("X-Test-Email")}
+			next.ServeHTTP(w, r.WithContext(account.WithPrincipal(r.Context(), p)))
+			return
+		}
 		org := uuid.MustParse(r.Header.Get(testOrgHeader))
 		role, err := store.MemberRole(r.Context(), org, uid)
 		if err != nil || role == "" {
@@ -93,6 +98,31 @@ func (testLimits) MaxRetention(_ context.Context, orgID uuid.UUID) (int, int, er
 	return 90, 400, nil
 }
 
+// Account quotas of the test plan: a user owns at most 2 organizations, and an
+// organization has at most 3 members and open invitations together.
+func (testLimits) CheckCreateOrganization(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
+	var owned int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM memberships WHERE user_id = $1 AND role = 'owner'`, userID).Scan(&owned); err != nil {
+		return err
+	}
+	if owned >= 2 {
+		return connect.NewError(connect.CodeResourceExhausted, errors.New("plan limit"))
+	}
+	return nil
+}
+
+func (testLimits) CheckInvite(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
+	var seats int
+	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM memberships WHERE org_id = $1) +
+		(SELECT count(*) FROM org_invitations WHERE org_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL)`, orgID).Scan(&seats); err != nil {
+		return err
+	}
+	if seats >= 3 {
+		return connect.NewError(connect.CodeResourceExhausted, errors.New("plan limit"))
+	}
+	return nil
+}
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	pg := testdb.Postgres(t)
@@ -102,8 +132,11 @@ func newEnv(t *testing.T) *env {
 	admin := &account.AdminAuth{Token: adminToken, Store: store}
 	srv := httptest.NewServer(NewHandler(Options{
 		Postgres: pg, ClickHouse: ch, Secrets: box, LivePoll: 100 * time.Millisecond,
-		Middleware: func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
-		Limits:     testLimits{},
+		Middleware:    func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
+		Limits:        testLimits{},
+		AccountLimits: testLimits{},
+		// Like a hosted distribution; the stock monitor keeps a single organization.
+		AllowCreateOrganization: true,
 	}))
 	t.Cleanup(srv.Close)
 	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store}
@@ -183,6 +216,21 @@ func (e *env) as(u *user, org uuid.UUID) *user {
 		h.Set("X-Test-Email", v.email)
 	})
 	return v
+}
+
+// signedIn returns a user without any organization yet (just signed up).
+func (e *env) signedIn(email string) *user {
+	e.t.Helper()
+	uid, err := e.store.CreateUser(context.Background(), email, email)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	u := &user{email: email, userID: uid}
+	e.clients(u, func(h http.Header) {
+		h.Set(testUserHeader, uid.String())
+		h.Set("X-Test-Email", email)
+	})
+	return u
 }
 
 func (e *env) operator(org string) *user {
@@ -529,5 +577,126 @@ func TestAdminAuth(t *testing.T) {
 	me, err := e.operator(alice.orgID.String()).acct.GetCurrentUser(context.Background(), connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
 	if err != nil || !me.Msg.GetOperator() || me.Msg.GetUser() != nil || me.Msg.GetOrganization().GetId() != alice.orgID.String() {
 		t.Fatalf("operator GetCurrentUser: %v %v", err, me)
+	}
+}
+
+func TestOnboardingAndInvitations(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+
+	// A new user has no organization: only the onboarding RPCs answer.
+	ann := e.signedIn("ann@example.com")
+	me, err := ann.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
+	if err != nil || me.Msg.GetOrganization() != nil || me.Msg.GetUser().GetEmail() != "ann@example.com" || !me.Msg.GetCanCreateOrganization() {
+		t.Fatalf("org-less GetCurrentUser: %v %v", me, err)
+	}
+	if _, err := ann.servers.ListServers(ctx, connect.NewRequest(&monitorv1.ListServersRequest{})); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("org-less ListServers: %v", err)
+	}
+	if _, err := ann.acct.CreateOrganization(ctx, connect.NewRequest(&accountv1.CreateOrganizationRequest{Name: " "})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("empty name: %v", err)
+	}
+	created, err := ann.acct.CreateOrganization(ctx, connect.NewRequest(&accountv1.CreateOrganizationRequest{Name: "Acme"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	acme := uuid.MustParse(created.Msg.GetOrganization().GetId())
+	ann = e.as(ann, acme)
+	me, err = ann.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
+	if err != nil || me.Msg.GetRole() != accountv1.Role_ROLE_OWNER || me.Msg.GetOrganization().GetName() != "Acme" {
+		t.Fatalf("owner of new org: %v %v", me, err)
+	}
+	// The operator has no user to own an organization.
+	if _, err := e.operator("").acct.CreateOrganization(ctx, connect.NewRequest(&accountv1.CreateOrganizationRequest{Name: "Op"})); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("operator CreateOrganization: %v", err)
+	}
+
+	// Invitations: owners only, valid addresses, one open invitation per address.
+	if _, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "not-an-email"})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad email: %v", err)
+	}
+	if _, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "ann@example.com"})); codeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("inviting a member: %v", err)
+	}
+	if _, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "Bob@Example.com", Role: accountv1.Role_ROLE_OWNER})); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "bob@example.com", Role: accountv1.Role_ROLE_OWNER}))
+	if err != nil || inv.Msg.GetInvitation().GetEmail() != "bob@example.com" {
+		t.Fatalf("re-invite: %v %v", inv, err)
+	}
+	list, err := ann.acct.ListInvitations(ctx, connect.NewRequest(&accountv1.ListInvitationsRequest{}))
+	if err != nil || len(list.Msg.GetInvitations()) != 1 {
+		t.Fatalf("a re-invite replaces the open invitation: %v %v", list, err)
+	}
+	// Seats: 1 member + bob's invitation + carl's = 3; a fourth is refused.
+	carlInv, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "carl@example.com"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "dee@example.com"})); codeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("seat limit: %v", err)
+	}
+	if _, err := ann.acct.RevokeInvitation(ctx, connect.NewRequest(&accountv1.RevokeInvitationRequest{Id: carlInv.Msg.GetInvitation().GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	// Another organization's owner cannot see or revoke it.
+	eve := e.newUser("eve@example.com")
+	if _, err := eve.acct.RevokeInvitation(ctx, connect.NewRequest(&accountv1.RevokeInvitationRequest{Id: inv.Msg.GetInvitation().GetId()})); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("other org revoke: %v", err)
+	}
+
+	// Bob signs up: he sees the invitation; nobody else can accept it.
+	bob := e.signedIn("bob@example.com")
+	me, err = bob.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
+	if err != nil || len(me.Msg.GetInvitations()) != 1 || me.Msg.GetInvitations()[0].GetOrganization().GetName() != "Acme" {
+		t.Fatalf("bob's invitations: %v %v", me, err)
+	}
+	accept := &accountv1.AcceptInvitationRequest{Id: inv.Msg.GetInvitation().GetId()}
+	if _, err := e.signedIn("mallory@example.com").acct.AcceptInvitation(ctx, connect.NewRequest(accept)); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("someone else accepts: %v", err)
+	}
+	joined, err := bob.acct.AcceptInvitation(ctx, connect.NewRequest(accept))
+	if err != nil || joined.Msg.GetRole() != accountv1.Role_ROLE_OWNER || joined.Msg.GetOrganization().GetId() != acme.String() {
+		t.Fatalf("accept: %v %v", joined, err)
+	}
+	if _, err := bob.acct.AcceptInvitation(ctx, connect.NewRequest(accept)); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("an invitation works once: %v", err)
+	}
+	bob = e.as(bob, acme)
+	members, err := bob.acct.ListMembers(ctx, connect.NewRequest(&accountv1.ListMembersRequest{}))
+	if err != nil || len(members.Msg.GetMembers()) != 2 {
+		t.Fatalf("members: %v %v", members, err)
+	}
+
+	// Members (not owners) cannot invite; the last owner cannot be removed.
+	if _, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "carl@example.com"})); err != nil {
+		t.Fatal(err)
+	}
+	carl := e.signedIn("carl@example.com")
+	me, _ = carl.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
+	if _, err := carl.acct.AcceptInvitation(ctx, connect.NewRequest(&accountv1.AcceptInvitationRequest{Id: me.Msg.GetInvitations()[0].GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	carl = e.as(carl, acme)
+	if _, err := carl.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "x@example.com"})); codeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("member invites: %v", err)
+	}
+	if _, err := bob.acct.RemoveMember(ctx, connect.NewRequest(&accountv1.RemoveMemberRequest{UserId: ann.userID.String()})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bob.acct.RemoveMember(ctx, connect.NewRequest(&accountv1.RemoveMemberRequest{UserId: bob.userID.String()})); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("last owner: %v", err)
+	}
+	if _, err := eve.acct.RemoveMember(ctx, connect.NewRequest(&accountv1.RemoveMemberRequest{UserId: carl.userID.String()})); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("other org's member: %v", err)
+	}
+
+	// Organizations per user (test plan: 2 owned).
+	if _, err := bob.acct.CreateOrganization(ctx, connect.NewRequest(&accountv1.CreateOrganizationRequest{Name: "Bob 2"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bob.acct.CreateOrganization(ctx, connect.NewRequest(&accountv1.CreateOrganizationRequest{Name: "Bob 3"})); codeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("org limit: %v", err)
 	}
 }

@@ -80,7 +80,7 @@ export function Servers() {
   );
 }
 
-function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
+export function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState<unknown>();
@@ -122,7 +122,15 @@ function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServerRespons
   );
 }
 
-export function TokenReveal({ created, onClose }: { created: { tokenSecret: string; server?: { id: string; name: string } }; onClose: () => void }) {
+export function TokenReveal({
+  created,
+  onClose,
+  onOpen = (id) => navigate(`/servers/${id}/overview`),
+}: {
+  created: { tokenSecret: string; server?: { id: string; name: string } };
+  onClose: () => void;
+  onOpen?: (serverId: string) => void;
+}) {
   // Production (Caddy) serves the collector on the same origin; the plain compose setup
   // publishes it on port 8081 next to the UI on 8080 (or Vite on 5173).
   const { protocol, hostname, port, origin } = window.location;
@@ -145,7 +153,7 @@ export function TokenReveal({ created, onClose }: { created: { tokenSecret: stri
         </div>
         <div className="row">
           {created.server && (
-            <button className="primary" onClick={() => navigate(`/servers/${created.server!.id}/overview`)}>
+            <button className="primary" onClick={() => onOpen(created.server!.id)}>
               Open dashboard
             </button>
           )}

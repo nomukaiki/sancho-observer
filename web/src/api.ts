@@ -7,6 +7,7 @@ import { AnalyticsService } from "./gen/sancho/monitor/v1/analytics_pb";
 import { LiveService } from "./gen/sancho/monitor/v1/live_pb";
 import { SettingsService } from "./gen/sancho/monitor/v1/settings_pb";
 import { DashboardService } from "./gen/sancho/monitor/v1/dashboards_pb";
+import { AccountService } from "./gen/sancho/account/v1/account_pb";
 
 const TOKEN_KEY = "sancho.adminToken";
 
@@ -30,11 +31,69 @@ export function setAdminToken(token: string) {
 
 let memoryToken = getAdminToken();
 
+// The organization the UI works in, sent as X-Sancho-Org. Users who belong to several
+// organizations pick it in the top bar; the server falls back to its default otherwise.
+const ORG_KEY = "sancho.org";
+let memoryOrg = "";
+
+export function getActiveOrg(): string {
+  try {
+    return localStorage.getItem(ORG_KEY) ?? memoryOrg;
+  } catch {
+    return memoryOrg;
+  }
+}
+
+export function setActiveOrg(id: string) {
+  memoryOrg = id;
+  try {
+    if (id) localStorage.setItem(ORG_KEY, id);
+    else localStorage.removeItem(ORG_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+// Distributions that sign users in with cookie sessions (see docs/open-core.md) expose a
+// readable CSRF cookie that every API request must echo in X-Sancho-CSRF.
+function csrfToken(): string {
+  for (const part of document.cookie.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === "__Host-sancho_csrf" || k === "sancho_csrf") return decodeURIComponent(v.join("="));
+  }
+  return "";
+}
+
 const auth: Interceptor = (next) => async (req) => {
   const t = memoryToken || getAdminToken();
   if (t) req.header.set("Authorization", `Bearer ${t}`);
+  const csrf = csrfToken();
+  if (csrf && !t) req.header.set("X-Sancho-CSRF", csrf);
+  const org = getActiveOrg();
+  if (org && !t) req.header.set("X-Sancho-Org", org);
   return next(req);
 };
+
+// A same-origin path, or "" (never follow absolute or protocol-relative URLs).
+function localPath(v: string | null | undefined): string {
+  return v && v.startsWith("/") && !v.startsWith("//") ? v : "";
+}
+
+/** Where to sign in, when the server's 401 names a sign-in page (X-Sancho-Sign-In). */
+export function signInUrl(err: unknown): string {
+  return err instanceof ConnectError ? localPath(err.metadata.get("x-sancho-sign-in")) : "";
+}
+
+/** Reads the sign-out endpoint a server names on authenticated responses (X-Sancho-Sign-Out). */
+export function signOutUrlFrom(headers: Headers): string {
+  return localPath(headers.get("x-sancho-sign-out"));
+}
+
+/** Ends a cookie session: POST to the server's sign-out endpoint with the CSRF header. */
+export async function signOut(url: string) {
+  await fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-Sancho-CSRF": csrfToken() } });
+  setActiveOrg("");
+}
 
 // The web server proxies /api/* to the monitor service.
 const transport = createConnectTransport({ baseUrl: "/api", interceptors: [auth] });
@@ -44,6 +103,7 @@ export const analyticsApi = createClient(AnalyticsService, transport);
 export const liveApi = createClient(LiveService, transport);
 export const settingsApi = createClient(SettingsService, transport);
 export const dashboardsApi = createClient(DashboardService, transport);
+export const accountApi = createClient(AccountService, transport);
 
 export function isUnauthenticated(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.Unauthenticated;

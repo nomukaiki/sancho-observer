@@ -252,3 +252,13 @@ tr.fresh td { animation: fresh 1.2s ease-out; }
 .dash-widget { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 .dash-widget .flush-body { margin: 0 -16px -16px; }
 @media (max-width: 760px) { .dash-cell { grid-column: 1 / -1 !important; } }
+
+/* Onboarding and team */
+.steps { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.steps li { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); font-size: 13px; }
+.steps li .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-1); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+.steps li.on { color: var(--text-primary); font-weight: 600; }
+.steps li.on .n { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li.done .n { background: var(--status-bg-good); border-color: transparent; color: var(--good-ink); }
+.banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--status-bg-neutral); border-bottom: 1px solid var(--border); }
+.topbar select { max-width: 220px; }

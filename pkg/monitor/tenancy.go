@@ -42,8 +42,21 @@ func PostgresServerChecker(pg *pgxpool.Pool) ServerChecker {
 	}
 }
 
+// withoutOrganization lists the RPCs a signed-in user who belongs to no organization yet
+// may call: they find out who they are and get into an organization. Their handlers use
+// account.RequireUser and never touch tenant data of the (absent) active organization.
+var withoutOrganization = map[string]bool{
+	"/sancho.account.v1.AccountService/GetCurrentUser":     true,
+	"/sancho.account.v1.AccountService/CreateOrganization": true,
+	"/sancho.account.v1.AccountService/AcceptInvitation":   true,
+}
+
 // authorize checks a request message against the caller's organization.
-func authorize(ctx context.Context, check ServerChecker, msg any) error {
+func authorize(ctx context.Context, check ServerChecker, procedure string, msg any) error {
+	if withoutOrganization[procedure] {
+		_, err := account.RequireUser(ctx)
+		return err
+	}
 	p, err := account.Require(ctx)
 	if err != nil {
 		return err
@@ -76,7 +89,7 @@ type tenantInterceptor struct{ check ServerChecker }
 
 func (t *tenantInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if err := authorize(ctx, t.check, req.Any()); err != nil {
+		if err := authorize(ctx, t.check, req.Spec().Procedure, req.Any()); err != nil {
 			return nil, err
 		}
 		return next(ctx, req)
@@ -107,5 +120,5 @@ func (c *checkedConn) Receive(msg any) error {
 	if err := c.StreamingHandlerConn.Receive(msg); err != nil {
 		return err
 	}
-	return authorize(c.ctx, c.check, msg)
+	return authorize(c.ctx, c.check, c.Spec().Procedure, msg)
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	accountv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1"
@@ -17,12 +18,29 @@ import (
 
 // Service implements sancho.account.v1.AccountService.
 type Service struct {
-	store *Store
+	store  *Store
+	limits Limits // nil: no quotas
+	// allowCreate enables CreateOrganization (off: a single organization per deployment).
+	allowCreate bool
+	now         func() time.Time
 }
 
 var _ accountv1connect.AccountServiceHandler = (*Service)(nil)
 
-func NewService(store *Store) *Service { return &Service{store: store} }
+func NewService(store *Store) *Service { return &Service{store: store, now: time.Now} }
+
+// WithOrganizationCreation lets signed-in users create organizations (off by default: a
+// self-hosted deployment keeps its single default organization) and returns s.
+func (s *Service) WithOrganizationCreation(allow bool) *Service {
+	s.allowCreate = allow
+	return s
+}
+
+// WithLimits sets the quotas on organizations and members (nil: none) and returns s.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
+}
 
 func orgProto(o *Org) *accountv1.Organization {
 	return &accountv1.Organization{Id: o.ID.String(), Name: o.Name, CreateTime: timestamppb.New(o.Created)}
@@ -46,23 +64,23 @@ func u32(v int) uint32 {
 }
 
 func (s *Service) GetCurrentUser(ctx context.Context, _ *connect.Request[accountv1.GetCurrentUserRequest]) (*connect.Response[accountv1.GetCurrentUserResponse], error) {
-	p, err := Require(ctx)
+	p, err := RequireUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	org, err := s.store.Org(ctx, p.OrgID)
-	if err != nil {
-		return nil, err
-	}
-	servers, tokens, err := s.store.Usage(ctx, p.OrgID)
-	if err != nil {
-		return nil, err
-	}
-	res := &accountv1.GetCurrentUserResponse{
-		Organization: orgProto(org),
-		Role:         roleProto(p.Role),
-		Operator:     p.Operator,
-		Usage:        &accountv1.Usage{Servers: u32(servers), ActiveTokens: u32(tokens)},
+	res := &accountv1.GetCurrentUserResponse{Operator: p.Operator, CanCreateOrganization: s.allowCreate && !p.Operator && p.UserID != uuid.Nil}
+	if p.OrgID != uuid.Nil {
+		org, err := s.store.Org(ctx, p.OrgID)
+		if err != nil {
+			return nil, err
+		}
+		servers, tokens, err := s.store.Usage(ctx, p.OrgID)
+		if err != nil {
+			return nil, err
+		}
+		res.Organization = orgProto(org)
+		res.Role = roleProto(p.Role)
+		res.Usage = &accountv1.Usage{Servers: u32(servers), ActiveTokens: u32(tokens)}
 	}
 	if p.Operator {
 		res.Memberships = []*accountv1.Membership{{Organization: res.Organization, Role: accountv1.Role_ROLE_OWNER}}
@@ -76,6 +94,9 @@ func (s *Service) GetCurrentUser(ctx context.Context, _ *connect.Request[account
 	}
 	u.CreateTime = timestamppb.New(created)
 	res.User = u
+	if res.Invitations, err = s.invitationsFor(ctx, p.Email); err != nil {
+		return nil, err
+	}
 	rows, err := s.store.pg.Query(ctx, `SELECT o.id, o.name, o.created_at, m.role FROM memberships m
 		JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 AND o.disabled_at IS NULL ORDER BY o.name, o.created_at`, p.UserID)
 	if err != nil {
