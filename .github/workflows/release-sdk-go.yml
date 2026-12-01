@@ -1,0 +1,62 @@
+name: release-sdk-go
+
+# Push a tag sdk/go/vX.Y.Z to release the Go SDK. Go modules need no registry: the tag is
+# the release. This workflow tests the tagged code, asks the Go module proxy to fetch the
+# version (so it shows up on pkg.go.dev) and creates a GitHub Release from CHANGELOG.md.
+on:
+  push:
+    tags: ["sdk/go/v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    defaults:
+      run:
+        working-directory: sdk/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sdk/go/go.mod
+          cache-dependency-path: sdk/go/go.sum
+      - name: Tag matches the SDK version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#sdk/go/v}"
+          if ! grep -qx "const Version = \"$version\"" client.go; then
+            echo "::error::$TAG does not match 'const Version' in sdk/go/client.go"
+            exit 1
+          fi
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Publish to the Go module proxy and pkg.go.dev
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="v${TAG#sdk/go/v}"
+          url="https://proxy.golang.org/github.com/nomukaiki/sancho-observer/sdk/go/@v/${version}.info"
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$url"; then echo; exit 0; fi
+            sleep $((i * 10))
+          done
+          echo "::error::the module proxy did not return $version"
+          exit 1
+      - name: Create the GitHub Release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#sdk/go/v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "Go SDK v$version" --notes-file "$RUNNER_TEMP/notes.md"

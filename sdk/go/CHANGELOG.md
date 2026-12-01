@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.1.0]
+
+### Added
+
+- `Instrument(server, opts)` for servers built with `github.com/modelcontextprotocol/go-sdk`:
+  a receiving middleware that records one event per MCP request over stdio and streamable
+  HTTP, for MCP 2026-07-28 and 2025-11-25 clients.
+- Catalog snapshots (tools, prompts, resources and templates, with a stable hash) at
+  start-up and on every list change.
+- `Client` with `Record`, `RecordCatalog`, `Middleware`, `Flush` and `Shutdown` for custom
+  integrations.
+- Batching, bounded queue, retries with the same event ids, stop on a rejected token.
+- Opt-in payload capture with redaction and 64 KiB truncation.
+- Configuration through `SANCHO_*` environment variables or `Options`.

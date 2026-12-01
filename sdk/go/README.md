@@ -1,0 +1,118 @@
+# Sancho SDK for Go
+
+Records how your MCP server is used — which tools, prompts and resources are called, by
+which clients, how fast and how often they fail — and sends it to a
+[Sancho](https://github.com/nomukaiki/sancho-observer) collector. Works with servers built
+on the official [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk), over stdio
+and streamable HTTP, for MCP 2026-07-28 and 2025-11-25 clients.
+
+## Install
+
+```bash
+go get github.com/nomukaiki/sancho-observer/sdk/go@latest
+```
+
+Requires Go 1.25+ and `github.com/modelcontextprotocol/go-sdk` v1.8.0 or later. The SDK
+uses only the standard library besides the MCP SDK.
+
+## Use
+
+One line after creating the server:
+
+```go
+import sancho "github.com/nomukaiki/sancho-observer/sdk/go"
+
+server := mcp.NewServer(&mcp.Implementation{Name: "issues", Version: "1.4.0"}, nil)
+defer sancho.Instrument(server, nil).Shutdown(context.Background())
+```
+
+Then run the server with a token and the collector URL:
+
+```bash
+SANCHO_TOKEN=sancho_... SANCHO_ENDPOINT=https://collector.example.com ./my-mcp-server
+```
+
+Without `SANCHO_TOKEN` nothing happens: no middleware, no goroutines, no network.
+
+`Instrument` adds a receiving middleware (`server.AddReceivingMiddleware`) and watches the
+server's catalog. Servers created per HTTP request should share one client and add only its
+middleware:
+
+```go
+client := sancho.NewClient(nil)
+defer client.Shutdown(context.Background())
+handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+	server := mcp.NewServer(impl, nil)
+	server.AddReceivingMiddleware(client.Middleware())
+	// add tools...
+	return server
+}, nil)
+```
+
+Servers not built with the Go MCP SDK can call `client.Record(sancho.Event{...})` and
+`client.RecordCatalog(...)` directly. See the [examples](example_test.go) and the
+[package documentation](https://pkg.go.dev/github.com/nomukaiki/sancho-observer/sdk/go).
+
+## Configuration
+
+Every variable has a matching `sancho.Options` field; values set in code win.
+
+| Variable | Default | |
+|---|---|---|
+| `SANCHO_TOKEN` | — | Server token. Without it the SDK is a no-op. |
+| `SANCHO_ENDPOINT` | — | Collector base URL. Required; there is no default. |
+| `SANCHO_SERVER_NAME` | `Implementation.Name` | Server name shown in Sancho. |
+| `SANCHO_SERVER_VERSION` | `Implementation.Version` | Server version. |
+| `SANCHO_CAPTURE_PAYLOADS` | `false` | Also send arguments and results (redacted, 64 KiB max each). |
+| `SANCHO_DEBUG` | `false` | Log diagnostics to stderr. |
+
+Options only available in code: `Attributes` (labels such as environment or region),
+`RedactKey`, `Transport`, `DisableCatalog`, `HTTPClient`, `FlushInterval`, `FlushAt`,
+`MaxQueue`.
+
+### Self-hosting
+
+The SDK talks to any Sancho collector. For a self-hosted Sancho, point `SANCHO_ENDPOINT` at
+your collector (for the bundled `compose.yaml`, `http://localhost:8081`) and use a token
+created in your Sancho UI. Nothing else changes.
+
+## What is captured
+
+One event per MCP request, sent when the response is ready:
+
+- method (`tools/call`, `resources/read`, …) and target: tool name, prompt name, or resource
+  URI (mapped to its URI template when it matches one)
+- status: OK, tool error (`isError`), protocol error with JSON-RPC code, input required,
+  cancelled; error messages are truncated to 1 KiB
+- start time and duration
+- client name and version (from `_meta` on 2026-07-28, from `initialize` on 2025-11-25) and
+  protocol version
+- transport (stdio or streamable HTTP) and session key (`Mcp-Session-Id`; the process for
+  stdio)
+- W3C trace context from `_meta.traceparent`, or generated ids
+- approximate request and response sizes (re-encoded JSON)
+- arguments and results **only** with `SANCHO_CAPTURE_PAYLOADS=true`: values of keys that
+  look like secrets (containing password, secret, credential, API key, private key or cookie,
+  or ending in token, auth, authorization, session id, access key or signature — so
+  `access_token` is redacted but `max_tokens` is not) are replaced with `[REDACTED]`, and
+  each field is cut to 64 KiB. Use `Options.RedactKey` to change the rule
+
+Notifications are not recorded. The catalog (tool, prompt and resource names, descriptions
+and schemas) is sent at start-up and whenever it changes, with a stable hash. To read it,
+the SDK opens one in-process client session to your server, named `sancho-catalog`; its
+requests are not recorded, but it is visible in `server.Sessions()`.
+
+## Guarantees
+
+- Never panics into your server and never writes to stdout (safe for stdio servers).
+- Never makes a request wait on the network: events go to a bounded in-memory queue (10 000
+  events, oldest dropped first) and are sent in the background every 2 s or every 100
+  events, up to 1000 per request.
+- Failed batches are retried with exponential backoff and the same event ids (the collector
+  deduplicates), honouring the collector's backoff hint. An invalid batch is dropped. A
+  rejected token stops all sending and is reported once on stderr.
+- `Shutdown` makes a final best-effort flush within its context.
+
+## License
+
+Apache-2.0
