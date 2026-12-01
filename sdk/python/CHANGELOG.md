@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to the `sancho-observer` Python package are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
+uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python/vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-01
+
+### Added
+
+- `instrument(server)` for servers built with the official `mcp` package: the low-level
+  `Server` and `MCPServer` (mcp 2.x), and the low-level `Server` and `FastMCP` (mcp 1.x),
+  over stdio and streamable HTTP.
+- One event per request with method, target, status (`OK`, `TOOL_ERROR`,
+  `PROTOCOL_ERROR` + error code, `INPUT_REQUIRED`, `CANCELLED`), duration, client identity
+  (2026-07-28 `_meta` or the 2025-11-25 `initialize` handshake), protocol version,
+  transport, W3C trace context, session key, JSON-RPC id and message sizes.
+- Catalog snapshots (tools, prompts, resources, resource templates) with a stable hash,
+  sent at start-up and whenever the catalog changes.
+- Opt-in payload capture (`SANCHO_CAPTURE_PAYLOADS`), redacted and truncated to 64 KiB.
+- Low-level `Client` with `record()`, `record_catalog()`, `flush()` and `shutdown()`:
+  batching (every 2 s or 100 events, at most 1000 per request), bounded queue that drops
+  the oldest events, retries with exponential backoff that reuse the same event ids and
+  honour `backoffMs` / `Retry-After`, stop on `unauthenticated`, drop on
+  `invalid_argument`, best-effort flush at exit.
+- No-op without `SANCHO_TOKEN`; no runtime dependencies beyond the standard library.
