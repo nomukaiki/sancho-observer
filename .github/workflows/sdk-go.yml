@@ -1,0 +1,36 @@
+name: sdk-go
+
+# The Go SDK is its own module (sdk/go/go.mod); the root module's CI does not build it.
+on:
+  push:
+    branches: [main]
+    paths: ["sdk/go/**", ".github/workflows/sdk-go.yml"]
+  pull_request:
+    paths: ["sdk/go/**", ".github/workflows/sdk-go.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum supported version (go.mod) and the latest release.
+        go: ["1.25", "stable"]
+    defaults:
+      run:
+        working-directory: sdk/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: sdk/go/go.sum
+      - name: Module is tidy and formatted
+        run: |
+          go mod tidy -diff
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
