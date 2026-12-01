@@ -44,7 +44,7 @@ export interface ResolvedConfig {
 export function resolveConfig(options: ClientOptions = {}, env: NodeJS.ProcessEnv = process.env): ResolvedConfig {
   return {
     token: nonEmpty(options.token) ?? nonEmpty(env.SANCHO_TOKEN),
-    endpoint: (nonEmpty(options.endpoint) ?? nonEmpty(env.SANCHO_ENDPOINT))?.replace(/\/+$/, ''),
+    endpoint: trimTrailingSlashes(nonEmpty(options.endpoint) ?? nonEmpty(env.SANCHO_ENDPOINT)),
     serverName: nonEmpty(options.serverName) ?? nonEmpty(env.SANCHO_SERVER_NAME),
     serverVersion: nonEmpty(options.serverVersion) ?? nonEmpty(env.SANCHO_SERVER_VERSION),
     capturePayloads: options.capturePayloads ?? truthy(env.SANCHO_CAPTURE_PAYLOADS),
@@ -66,6 +66,13 @@ export const MAX_CATALOGS_PER_REQUEST = 5;
 function nonEmpty(v: string | undefined): string | undefined {
   const t = v?.trim();
   return t ? t : undefined;
+}
+
+function trimTrailingSlashes(v: string | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  let end = v.length;
+  while (end > 0 && v[end - 1] === '/') end--;
+  return v.slice(0, end);
 }
 
 function truthy(v: string | undefined): boolean {
