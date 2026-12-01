@@ -48,7 +48,7 @@ jobs:
       - name: Build and test
         run: |
           dotnet build Sancho.Observer.sln -c Release -warnaserror
-          dotnet test Sancho.Observer.sln -c Release --no-build
+          dotnet test --solution Sancho.Observer.sln -c Release --no-build
       - name: Pack
         run: dotnet pack src/Sancho.Observer/Sancho.Observer.csproj -c Release --no-build -o artifacts
       - name: NuGet login (trusted publishing)
