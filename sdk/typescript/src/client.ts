@@ -1,0 +1,337 @@
+import { randomUUID } from 'node:crypto';
+import {
+  MAX_CATALOGS_PER_REQUEST,
+  MAX_EVENTS_PER_REQUEST,
+  resolveConfig,
+  type ClientOptions,
+  type ResolvedConfig,
+} from './config.js';
+import { createLogger, type Logger } from './log.js';
+import type { CatalogSnapshot, ExportRequest, ExportResponse, McpEvent, Resource } from './types.js';
+import { SDK_LANGUAGE, SDK_NAME, SDK_VERSION } from './version.js';
+
+const EXPORT_PATH = '/sancho.collector.v1.CollectorService/Export';
+const MAX_ATTEMPTS = 10;
+const BASE_BACKOFF_MS = 1000;
+const MAX_BACKOFF_MS = 30_000;
+const EXIT_TIMEOUT_MS = 5000;
+
+interface Batch {
+  events: McpEvent[];
+  catalogs: CatalogSnapshot[];
+  attempt: number;
+}
+
+type Outcome =
+  | { kind: 'ok'; backoffMs: number }
+  | { kind: 'retry'; backoffMs: number; reason: string }
+  | { kind: 'drop'; reason: string }
+  | { kind: 'unauthenticated'; reason: string };
+
+/**
+ * Batches events and catalog snapshots and exports them to the collector.
+ *
+ * Never throws, never writes to stdout and never keeps the process alive on its own.
+ * Without a token (or endpoint) every method is a no-op.
+ */
+export class SanchoClient {
+  /** False when the client was created without a token or endpoint, or after the collector rejected the token. */
+  get enabled(): boolean {
+    return this.active && !this.stopped;
+  }
+
+  readonly config: ResolvedConfig;
+  private readonly log: Logger;
+  private readonly active: boolean;
+  private readonly resource: Resource;
+  private readonly serverNameFromConfig: boolean;
+  private readonly serverVersionFromConfig: boolean;
+  private queue: McpEvent[] = [];
+  private catalogs: CatalogSnapshot[] = [];
+  private lastCatalogHash: string | undefined;
+  private retry: Batch | undefined;
+  private inflight: Promise<void> | undefined;
+  private timer: NodeJS.Timeout | undefined;
+  private timerAt = 0;
+  private notBefore = 0;
+  private stopped = false;
+  private exitFlushed = false;
+  private dropped = 0;
+
+  constructor(options: ClientOptions = {}) {
+    this.config = resolveConfig(options);
+    this.log = createLogger(this.config.debug);
+    this.serverNameFromConfig = this.config.serverName !== undefined;
+    this.serverVersionFromConfig = this.config.serverVersion !== undefined;
+    this.resource = {
+      sdkName: SDK_NAME,
+      sdkVersion: SDK_VERSION,
+      sdkLanguage: SDK_LANGUAGE,
+      serverName: this.config.serverName,
+      serverVersion: this.config.serverVersion,
+      instanceId: randomUUID(),
+      attributes: this.config.attributes,
+    };
+    if (!this.config.token) {
+      this.active = false;
+      this.log.debug('SANCHO_TOKEN is not set; telemetry is disabled');
+      return;
+    }
+    if (!this.config.endpoint) {
+      this.active = false;
+      this.log.warn('SANCHO_TOKEN is set but SANCHO_ENDPOINT is not; telemetry is disabled');
+      return;
+    }
+    this.active = true;
+    exitHook.add(this);
+    this.log.debug(`exporting to ${this.config.endpoint} (instance ${this.resource.instanceId})`);
+  }
+
+  /** Fills the server name/version from the MCP server's own info unless set explicitly. */
+  setServerInfo(name: string | undefined, version: string | undefined): void {
+    if (!this.serverNameFromConfig && name && !this.resource.serverName) this.resource.serverName = name;
+    if (!this.serverVersionFromConfig && version && !this.resource.serverVersion) this.resource.serverVersion = version;
+  }
+
+  /** Queues one event. Oldest events are dropped when the queue is full. */
+  record(event: McpEvent): void {
+    if (!this.enabled) return;
+    try {
+      this.queue.push(event);
+      const overflow = this.queue.length - this.config.maxQueueSize;
+      if (overflow > 0) {
+        this.queue.splice(0, overflow);
+        this.dropped += overflow;
+        this.log.debug(`queue full; dropped ${overflow} oldest event(s) (${this.dropped} in total)`);
+      }
+      if (this.queue.length >= this.config.maxBatchSize) this.kick();
+      else this.schedule(Date.now() + this.config.flushIntervalMs);
+    } catch (err) {
+      this.log.debug(`record failed: ${String(err)}`);
+    }
+  }
+
+  /** Queues a catalog snapshot unless it has the same hash as the last one. */
+  recordCatalog(snapshot: CatalogSnapshot): void {
+    if (!this.enabled) return;
+    try {
+      if (snapshot.hash === this.lastCatalogHash) return;
+      this.lastCatalogHash = snapshot.hash;
+      this.catalogs.push(snapshot);
+      if (this.catalogs.length > MAX_CATALOGS_PER_REQUEST) this.catalogs.shift();
+      this.kick();
+    } catch (err) {
+      this.log.debug(`recordCatalog failed: ${String(err)}`);
+    }
+  }
+
+  /** Sends everything queued now. Resolves when done or when the collector is unreachable; never rejects. */
+  async flush(): Promise<void> {
+    if (!this.enabled) return;
+    try {
+      await this.pump(true);
+    } catch (err) {
+      this.log.debug(`flush failed: ${String(err)}`);
+    }
+  }
+
+  /** Best-effort final flush (bounded by `timeoutMs`), then stops the client. Never rejects. */
+  async shutdown(timeoutMs = EXIT_TIMEOUT_MS): Promise<void> {
+    if (!this.active || this.stopped) return;
+    exitHook.delete(this);
+    this.clearTimer();
+    let t: NodeJS.Timeout | undefined;
+    await Promise.race([
+      this.flush(),
+      new Promise<void>((resolve) => {
+        t = setTimeout(resolve, timeoutMs);
+        t.unref();
+      }),
+    ]);
+    if (t) clearTimeout(t);
+    this.stopped = true;
+    this.queue = [];
+    this.catalogs = [];
+    this.retry = undefined;
+  }
+
+  /** @internal */
+  flushOnExit(): void {
+    // beforeExit fires again after async work completes; flush only once to avoid a loop.
+    if (this.exitFlushed || !this.enabled) return;
+    if (this.queue.length === 0 && this.catalogs.length === 0 && !this.retry) return;
+    this.exitFlushed = true;
+    this.clearTimer();
+    void this.pump(true, EXIT_TIMEOUT_MS);
+  }
+
+  private kick(): void {
+    this.schedule(0);
+  }
+
+  private schedule(at: number): void {
+    if (this.stopped) return;
+    at = Math.max(at, this.notBefore);
+    if (this.timer && this.timerAt <= at) return;
+    this.clearTimer();
+    this.timerAt = at;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.pump(false);
+    }, Math.max(0, at - Date.now()));
+    this.timer.unref();
+  }
+
+  private clearTimer(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  private pump(force: boolean, timeoutMs?: number): Promise<void> {
+    if (this.inflight) {
+      // A send is running; after it, run again so a forced flush sees the newest events.
+      return this.inflight.then(() => (force ? this.pump(force, timeoutMs) : undefined));
+    }
+    this.inflight = this.drain(force, timeoutMs).finally(() => {
+      this.inflight = undefined;
+    });
+    return this.inflight;
+  }
+
+  private async drain(force: boolean, timeoutMs?: number): Promise<void> {
+    while (this.enabled) {
+      if (!force && Date.now() < this.notBefore) {
+        this.schedule(this.notBefore);
+        return;
+      }
+      const batch = this.retry ?? this.take();
+      if (!batch) return;
+      this.retry = undefined;
+      const outcome = await this.send(batch, timeoutMs ?? this.config.requestTimeoutMs);
+      switch (outcome.kind) {
+        case 'ok':
+          if (outcome.backoffMs > 0) this.notBefore = Date.now() + outcome.backoffMs;
+          break;
+        case 'drop':
+          this.log.debug(`dropping batch of ${batch.events.length} event(s): ${outcome.reason}`);
+          break;
+        case 'unauthenticated':
+          this.stopped = true;
+          this.queue = [];
+          this.catalogs = [];
+          this.clearTimer();
+          exitHook.delete(this);
+          this.log.warn(`the collector rejected SANCHO_TOKEN (${outcome.reason}); telemetry is stopped`);
+          return;
+        case 'retry': {
+          const attempt = batch.attempt + 1;
+          if (attempt >= MAX_ATTEMPTS) {
+            this.log.debug(`giving up on batch of ${batch.events.length} event(s) after ${attempt} attempts: ${outcome.reason}`);
+            break;
+          }
+          this.retry = { ...batch, attempt };
+          const backoff = Math.max(outcome.backoffMs, backoffDelay(attempt));
+          this.notBefore = Date.now() + backoff;
+          this.log.debug(`export failed (${outcome.reason}); retrying in ${backoff} ms`);
+          this.schedule(this.notBefore);
+          return;
+        }
+      }
+      // Keep going only while there is a full batch, or when flushing on request.
+      if (!force && this.queue.length < this.config.maxBatchSize && this.catalogs.length === 0) {
+        if (this.queue.length > 0) this.schedule(Date.now() + this.config.flushIntervalMs);
+        return;
+      }
+    }
+  }
+
+  private take(): Batch | undefined {
+    if (this.queue.length === 0 && this.catalogs.length === 0) return undefined;
+    const events = this.queue.splice(0, MAX_EVENTS_PER_REQUEST);
+    const catalogs = this.catalogs.splice(0, MAX_CATALOGS_PER_REQUEST);
+    return { events, catalogs, attempt: 0 };
+  }
+
+  private async send(batch: Batch, timeoutMs: number): Promise<Outcome> {
+    const body: ExportRequest = { resource: this.resource, events: batch.events, catalogs: batch.catalogs };
+    const doFetch = this.config.fetch ?? globalThis.fetch;
+    let res: Response;
+    try {
+      res = await doFetch(this.config.endpoint + EXPORT_PATH, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${this.config.token}`,
+          'user-agent': `${SDK_NAME}/${SDK_VERSION}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      return { kind: 'retry', backoffMs: 0, reason: `network error: ${errorMessage(err)}` };
+    }
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      json = undefined;
+    }
+    if (res.ok) {
+      const r = (json ?? {}) as ExportResponse;
+      this.log.debug(`exported ${r.acceptedEvents ?? 0} event(s), ${batch.catalogs.length} catalog(s)`);
+      for (const rej of r.rejectedEvents ?? []) this.log.debug(`event ${rej.eventId} rejected: ${rej.reason}`);
+      return { kind: 'ok', backoffMs: toNumber(r.backoffMs) };
+    }
+    const code = typeof (json as { code?: unknown })?.code === 'string' ? (json as { code: string }).code : '';
+    const message = typeof (json as { message?: unknown })?.message === 'string' ? (json as { message: string }).message : '';
+    const reason = `HTTP ${res.status}${code ? ` ${code}` : ''}${message ? `: ${message}` : ''}`;
+    const retryAfter = retryAfterMs(res.headers.get('retry-after'));
+    if (code === 'unauthenticated' || (!code && res.status === 401)) return { kind: 'unauthenticated', reason };
+    if (code === 'unavailable' || code === 'resource_exhausted' || [429, 502, 503, 504].includes(res.status)) {
+      return { kind: 'retry', backoffMs: retryAfter, reason };
+    }
+    if (code === 'invalid_argument' || res.status < 500) return { kind: 'drop', reason };
+    return { kind: 'retry', backoffMs: retryAfter, reason };
+  }
+}
+
+/** One process-wide beforeExit listener for all clients: flush what is left once the event loop is empty. */
+const exitHook = {
+  clients: new Set<SanchoClient>(),
+  listening: false,
+  add(c: SanchoClient) {
+    this.clients.add(c);
+    if (!this.listening) {
+      this.listening = true;
+      process.on('beforeExit', () => {
+        for (const client of this.clients) client.flushOnExit();
+      });
+    }
+  },
+  delete(c: SanchoClient) {
+    this.clients.delete(c);
+  },
+};
+
+function backoffDelay(attempt: number): number {
+  const base = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** (attempt - 1));
+  return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+function retryAfterMs(header: string | null): number {
+  if (!header) return 0;
+  const secs = Number(header);
+  if (Number.isFinite(secs)) return Math.max(0, secs * 1000);
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : 0;
+}
+
+function toNumber(v: unknown): number {
+  const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : 0;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.cause instanceof Error ? `${err.message} (${err.cause.message})` : err.message;
+  return String(err);
+}

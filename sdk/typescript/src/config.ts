@@ -1,0 +1,84 @@
+/** Options shared by {@link SanchoClient} and `instrument()`. Explicit values override env vars. */
+export interface ClientOptions {
+  /** Ingest token of the MCP server. Env: `SANCHO_TOKEN`. Without a token the SDK does nothing. */
+  token?: string;
+  /** Collector base URL, e.g. `https://collector.example.com`. Env: `SANCHO_ENDPOINT`. Required. */
+  endpoint?: string;
+  /** Overrides the server name reported by the MCP server. Env: `SANCHO_SERVER_NAME`. */
+  serverName?: string;
+  /** Overrides the server version reported by the MCP server. Env: `SANCHO_SERVER_VERSION`. */
+  serverVersion?: string;
+  /** Record redacted, truncated arguments and results. Off by default. Env: `SANCHO_CAPTURE_PAYLOADS`. */
+  capturePayloads?: boolean;
+  /** Log what the SDK does to stderr. Env: `SANCHO_DEBUG`. */
+  debug?: boolean;
+  /** Low-cardinality labels sent with every batch (e.g. `{ env: 'prod' }`). */
+  attributes?: Record<string, string>;
+  /** Flush interval in milliseconds. Default 2000. */
+  flushIntervalMs?: number;
+  /** Events that trigger an immediate flush. Default 100. */
+  maxBatchSize?: number;
+  /** Maximum events held in memory; the oldest are dropped beyond it. Default 10000. */
+  maxQueueSize?: number;
+  /** Timeout of one export request in milliseconds. Default 10000. */
+  requestTimeoutMs?: number;
+  /** Replaces the global `fetch` (tests, proxies). */
+  fetch?: typeof fetch;
+}
+
+export interface ResolvedConfig {
+  token: string | undefined;
+  endpoint: string | undefined;
+  serverName: string | undefined;
+  serverVersion: string | undefined;
+  capturePayloads: boolean;
+  debug: boolean;
+  attributes: Record<string, string>;
+  flushIntervalMs: number;
+  maxBatchSize: number;
+  maxQueueSize: number;
+  requestTimeoutMs: number;
+  fetch: typeof fetch | undefined;
+}
+
+export function resolveConfig(options: ClientOptions = {}, env: NodeJS.ProcessEnv = process.env): ResolvedConfig {
+  return {
+    token: nonEmpty(options.token) ?? nonEmpty(env.SANCHO_TOKEN),
+    endpoint: trimTrailingSlashes(nonEmpty(options.endpoint) ?? nonEmpty(env.SANCHO_ENDPOINT)),
+    serverName: nonEmpty(options.serverName) ?? nonEmpty(env.SANCHO_SERVER_NAME),
+    serverVersion: nonEmpty(options.serverVersion) ?? nonEmpty(env.SANCHO_SERVER_VERSION),
+    capturePayloads: options.capturePayloads ?? truthy(env.SANCHO_CAPTURE_PAYLOADS),
+    debug: options.debug ?? truthy(env.SANCHO_DEBUG),
+    attributes: { ...(options.attributes ?? {}) },
+    flushIntervalMs: positive(options.flushIntervalMs, 2000),
+    maxBatchSize: Math.min(positive(options.maxBatchSize, 100), MAX_EVENTS_PER_REQUEST),
+    maxQueueSize: positive(options.maxQueueSize, 10_000),
+    requestTimeoutMs: positive(options.requestTimeoutMs, 10_000),
+    fetch: options.fetch,
+  };
+}
+
+/** Collector limit: events per export request. */
+export const MAX_EVENTS_PER_REQUEST = 1000;
+/** Collector limit: catalogs per export request. */
+export const MAX_CATALOGS_PER_REQUEST = 5;
+
+function nonEmpty(v: string | undefined): string | undefined {
+  const t = v?.trim();
+  return t ? t : undefined;
+}
+
+function trimTrailingSlashes(v: string | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  let end = v.length;
+  while (end > 0 && v[end - 1] === '/') end--;
+  return v.slice(0, end);
+}
+
+function truthy(v: string | undefined): boolean {
+  return ['1', 'true', 'yes', 'on'].includes((v ?? '').trim().toLowerCase());
+}
+
+function positive(v: number | undefined, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
+}
