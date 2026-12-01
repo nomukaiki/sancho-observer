@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to the `sancho-observer` crate. Releases are tagged `sdk/rust/vX.Y.Z`.
+
+## 0.1.0 (unreleased)
+
+First release.
+
+- `instrument(server, options)` / `Client::instrument` wrap any rmcp `ServerHandler`
+  (stdio and streamable HTTP) and record one event per MCP request.
+- Client info and protocol version from `_meta` (MCP 2026-07-28) or `initialize`
+  (2025-11-25); `_meta.traceparent` propagation; `Mcp-Session-Id` session keys.
+- Status mapping: OK, tool error, protocol error with code, input required, cancelled.
+- Catalog snapshots (tools, prompts, resources) at start-up and on change.
+- Batching (2 s / 100 events, max 1000 per request), bounded queue, retries with the same
+  event ids, `backoffMs`, stop on unauthenticated.
+- Opt-in payload capture, redacted and truncated to 64 KiB.
+- `rmcp` feature (default) can be turned off to use `Client::record` alone.
