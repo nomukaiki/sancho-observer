@@ -34,6 +34,7 @@ const Path = "/mcp"
 var Scopes = []oauth.Scope{
 	{Name: mcptools.ScopeAnalyticsRead, Description: "Read analytics of your MCP servers and your dashboards"},
 	{Name: mcptools.ScopeDashboardsWrite, Description: "Create, change and delete dashboards"},
+	{Name: mcptools.ScopeServersWrite, Description: "Register MCP servers and create their ingest tokens"},
 }
 
 // ScopeNames lists the names of Scopes.
@@ -61,6 +62,11 @@ type Options struct {
 	// OAuth grant. Nil means PrincipalContext(Accounts, TrustedProxyHops). ErrNoAccess
 	// rejects the request with 403, other errors with 503.
 	Context func(r *http.Request, g *oauth.Grant) (context.Context, error)
+	// CollectorURL is the collector address MCP servers send events to, returned as
+	// SANCHO_ENDPOINT by the tools that create ingest tokens. Empty means the OAuth issuer
+	// (the public origin), which is right when the collector shares the web origin as in the
+	// production Compose overlay.
+	CollectorURL string
 	// Version is reported as serverInfo.version.
 	Version string
 	Logger  *slog.Logger
@@ -84,10 +90,14 @@ func Register(mux *http.ServeMux, o Options) error {
 	if log == nil {
 		log = slog.Default()
 	}
+	collectorURL := o.CollectorURL
+	if collectorURL == "" {
+		collectorURL = o.OAuth.Issuer()
+	}
 	srv, err := mcp.NewServer(mcp.Options{
 		Info:           mcp.Implementation{Name: "sancho", Title: "Sancho", Version: o.Version},
 		Instructions:   mcptools.Instructions,
-		Tools:          mcptools.Tools(mcptools.Options{API: o.API, PublicURL: o.OAuth.Issuer()}),
+		Tools:          mcptools.Tools(mcptools.Options{API: o.API, PublicURL: o.OAuth.Issuer(), CollectorURL: collectorURL}),
 		AllowedOrigins: []string{o.OAuth.Issuer()},
 		Scopes: func(ctx context.Context) []string {
 			if g, ok := oauth.GrantFrom(ctx); ok {

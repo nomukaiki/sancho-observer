@@ -82,18 +82,63 @@ func (f *fakeDashboards) UpdateDashboard(_ context.Context, req *connect.Request
 	return connect.NewResponse(&monitorv1.UpdateDashboardResponse{Dashboard: d}), nil
 }
 
+// fakeServers records server and token creation.
+type fakeServers struct {
+	monitorv1connect.UnimplementedServerServiceHandler
+	created *monitorv1.CreateServerRequest
+	token   *monitorv1.CreateTokenRequest
+}
+
+func (f *fakeServers) CreateServer(ctx context.Context, req *connect.Request[monitorv1.CreateServerRequest]) (*connect.Response[monitorv1.CreateServerResponse], error) {
+	if ctx.Value(callerKey{}) != "alice" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("caller identity did not reach the API"))
+	}
+	if len(req.Msg.GetName()) > 200 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name is too long"))
+	}
+	f.created = req.Msg
+	return connect.NewResponse(&monitorv1.CreateServerResponse{
+		Server:      &monitorv1.McpServer{Id: serverID, Name: req.Msg.GetName(), Url: req.Msg.GetUrl()},
+		Token:       &monitorv1.IngestToken{Id: "t1", ServerId: serverID, Name: "default", DisplayPrefix: "sancho_abc"},
+		TokenSecret: "sancho_abc_secret",
+	}), nil
+}
+
+func (f *fakeServers) CreateToken(ctx context.Context, req *connect.Request[monitorv1.CreateTokenRequest]) (*connect.Response[monitorv1.CreateTokenResponse], error) {
+	if ctx.Value(callerKey{}) != "alice" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("caller identity did not reach the API"))
+	}
+	if req.Msg.GetServerId() != serverID {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("server not found"))
+	}
+	f.token = req.Msg
+	return connect.NewResponse(&monitorv1.CreateTokenResponse{
+		Token:       &monitorv1.IngestToken{Id: "t2", ServerId: serverID, Name: req.Msg.GetName(), DisplayPrefix: "sancho_def"},
+		TokenSecret: "sancho_def_secret",
+	}), nil
+}
+
 func setup(t *testing.T) (map[string]mcp.Tool, *fakeAnalytics, *fakeDashboards) {
+	t.Helper()
+	tools, fa, fd, _ := setupWith(t, Options{PublicURL: "https://app.example.com", CollectorURL: "https://ingest.example.com/"})
+	return tools, fa, fd
+}
+
+func setupWith(t *testing.T, o Options) (map[string]mcp.Tool, *fakeAnalytics, *fakeDashboards, *fakeServers) {
 	t.Helper()
 	fa := &fakeAnalytics{}
 	fd := &fakeDashboards{d: map[string]*monitorv1.Dashboard{}}
+	fs := &fakeServers{}
 	mux := http.NewServeMux()
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(fa))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(fd))
+	mux.Handle(monitorv1connect.NewServerServiceHandler(fs))
+	o.API = mux
 	byName := map[string]mcp.Tool{}
-	for _, tool := range Tools(Options{API: mux, PublicURL: "https://app.example.com"}) {
+	for _, tool := range Tools(o) {
 		byName[tool.Name] = tool
 	}
-	return byName, fa, fd
+	return byName, fa, fd, fs
 }
 
 func run(t *testing.T, tools map[string]mcp.Tool, name, args string) (map[string]any, error) {
@@ -111,14 +156,14 @@ func run(t *testing.T, tools map[string]mcp.Tool, name, args string) (map[string
 
 func TestToolDefinitions(t *testing.T) {
 	tools, _, _ := setup(t)
-	if len(tools) != 15 {
+	if len(tools) != 17 {
 		t.Fatalf("got %d tools", len(tools))
 	}
 	if _, err := mcp.NewServer(mcp.Options{Info: mcp.Implementation{Name: "s", Version: "1"}, Tools: Tools(Options{API: http.NewServeMux()})}); err != nil {
 		t.Fatal(err)
 	}
 	for name, tool := range tools {
-		if tool.Scope != ScopeAnalyticsRead && tool.Scope != ScopeDashboardsWrite {
+		if tool.Scope != ScopeAnalyticsRead && tool.Scope != ScopeDashboardsWrite && tool.Scope != ScopeServersWrite {
 			t.Errorf("%s: scope %q", name, tool.Scope)
 		}
 		ro := tool.Annotations != nil && tool.Annotations.ReadOnlyHint != nil && *tool.Annotations.ReadOnlyHint
@@ -239,5 +284,61 @@ func TestSpans(t *testing.T) {
 	}
 	if formatSpan(86400) != "1d" || formatSpan(5400) != "90m" || formatSpan(604800) != "7d" || formatSpan(7200) != "2h" {
 		t.Error("formatSpan")
+	}
+}
+
+func TestServerTools(t *testing.T) {
+	tools, _, _, fs := setupWith(t, Options{PublicURL: "https://app.example.com", CollectorURL: "https://ingest.example.com/"})
+	for _, name := range []string{"register_server", "create_ingest_token"} {
+		if tools[name].Scope != ScopeServersWrite {
+			t.Errorf("%s: scope %q", name, tools[name].Scope)
+		}
+	}
+
+	out, err := run(t, tools, "register_server", `{"name":"Issue tracker","url":" https://github.com/acme/issues-mcp "}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs.created.GetName() != "Issue tracker" || fs.created.GetUrl() != "https://github.com/acme/issues-mcp" {
+		t.Errorf("request %v", fs.created)
+	}
+	env := out["env"].(map[string]any)
+	if env["SANCHO_TOKEN"] != "sancho_abc_secret" || env["SANCHO_ENDPOINT"] != "https://ingest.example.com" {
+		t.Errorf("env %v", env)
+	}
+	if out["server"].(map[string]any)["id"] != serverID ||
+		out["dashboard_url"] != "https://app.example.com/#/servers/"+serverID+"/overview" ||
+		!strings.Contains(out["next_steps"].(string), "Never commit") {
+		t.Errorf("result %v", out)
+	}
+
+	out, err = run(t, tools, "create_ingest_token", `{"server_id":"`+serverID+`"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs.token.GetName() != "agent" || out["env"].(map[string]any)["SANCHO_TOKEN"] != "sancho_def_secret" || out["server_id"] != serverID {
+		t.Errorf("token request %v, result %v", fs.token, out)
+	}
+
+	// Errors the agent can act on come back as tool errors.
+	var te *mcp.ToolError
+	for _, args := range []string{`{}`, `{"name":"  "}`, `{"name":"x","bogus":1}`, `{"name":"` + strings.Repeat("x", 201) + `"}`} {
+		if _, err := run(t, tools, "register_server", args); !errors.As(err, &te) {
+			t.Errorf("register_server %s: %v", args, err)
+		}
+	}
+	if _, err := run(t, tools, "create_ingest_token", `{"server_id":"`+strings.Repeat("9", 8)+`"}`); !errors.As(err, &te) || !strings.Contains(err.Error(), "not_found") {
+		t.Errorf("unknown server: %v", err)
+	}
+
+	// Without a collector address the agent is told to ask for it.
+	tools, _, _, _ = setupWith(t, Options{})
+	out, err = run(t, tools, "register_server", `{"name":"x"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := out["env"].(map[string]any)["SANCHO_ENDPOINT"]; ok || out["dashboard_url"] != nil ||
+		!strings.Contains(out["next_steps"].(string), "ask the person for SANCHO_ENDPOINT") {
+		t.Errorf("result %v", out)
 	}
 }

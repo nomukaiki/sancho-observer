@@ -1,15 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { serversApi, toDate } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { navigate } from "../router";
 import { Card, CopyButton, ErrorNotice } from "../components/ui";
 import type { CreateServerResponse } from "../gen/sancho/monitor/v1/servers_pb";
+import { agentSetupPrompt, connectCommand, mcpUrl } from "../agentPrompt";
 
 export function Servers() {
   const list = useAsync(() => serversApi.listServers({}), []);
   const [showForm, setShowForm] = useState(false);
   const [created, setCreated] = useState<CreateServerResponse | null>(null);
+
+  // While the add card is open, an agent may register the server through the Sancho MCP
+  // server: refresh the list so it shows up here.
+  const reload = list.reload;
+  useEffect(() => {
+    if (!showForm) return;
+    const id = setInterval(reload, 5000);
+    return () => clearInterval(id);
+  }, [showForm, reload]);
 
   return (
     <main>
@@ -81,6 +91,68 @@ export function Servers() {
 }
 
 export function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
+  const [mode, setMode] = useState<"agent" | "manual">("agent");
+  return (
+    <Card
+      title="Add MCP server"
+      hint={
+        <span className="segmented">
+          <button type="button" className={mode === "agent" ? "on" : ""} onClick={() => setMode("agent")}>
+            With your agent
+          </button>
+          <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>
+            Manually
+          </button>
+        </span>
+      }
+    >
+      {mode === "agent" ? <AgentSetup onCancel={onCancel} /> : <ManualSetup onCreated={onCreated} onCancel={onCancel} />}
+    </Card>
+  );
+}
+
+function AgentSetup({ onCancel }: { onCancel: () => void }) {
+  const url = mcpUrl();
+  const prompt = agentSetupPrompt(url);
+  return (
+    <div className="stack">
+      <p className="muted" style={{ margin: 0 }}>
+        Paste this prompt into the coding agent that works on your MCP server's code (Claude Code, Cursor, …). It registers
+        the server here through the Sancho MCP server and stores the ingest token in the server's environment.
+      </p>
+      <div>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>Prompt</h3>
+          <CopyButton text={prompt} />
+        </div>
+        <pre className="block" style={{ whiteSpace: "pre-wrap" }}>
+          {prompt}
+        </pre>
+      </div>
+      <div>
+        <h3>Connect Sancho to your agent first</h3>
+        <div className="secret">
+          <code>{connectCommand(url)}</code>
+          <CopyButton text={connectCommand(url)} />
+        </div>
+        <p className="muted small">
+          Claude Code shown; in other clients add <code>{url}</code> as a remote MCP server. Sign in when the browser opens
+          and approve all permissions, including registering MCP servers.
+        </p>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>
+        The server appears in the list below as soon as the agent has registered it.
+      </p>
+      <div className="row">
+        <button type="button" onClick={onCancel}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ManualSetup({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState<unknown>();
@@ -98,27 +170,25 @@ export function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServer
     }
   };
   return (
-    <Card title="Add MCP server">
-      <form className="form" onSubmit={submit}>
-        <label className="field">
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Issue tracker MCP" required maxLength={200} autoFocus />
-        </label>
-        <label className="field">
-          Reference URL (optional)
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/acme/issue-mcp" type="url" />
-        </label>
-        <ErrorNotice error={error} />
-        <div className="row">
-          <button className="primary" disabled={busy || !name.trim()}>
-            {busy ? "Creating…" : "Create and get token"}
-          </button>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </Card>
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Issue tracker MCP" required maxLength={200} autoFocus />
+      </label>
+      <label className="field">
+        Reference URL (optional)
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/acme/issue-mcp" type="url" />
+      </label>
+      <ErrorNotice error={error} />
+      <div className="row">
+        <button className="primary" disabled={busy || !name.trim()}>
+          {busy ? "Creating…" : "Create and get token"}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

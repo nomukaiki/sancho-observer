@@ -30,6 +30,7 @@ import (
 const (
 	ScopeAnalyticsRead   = "analytics:read"
 	ScopeDashboardsWrite = "dashboards:write"
+	ScopeServersWrite    = "servers:write"
 )
 
 // Options configures the tools.
@@ -39,19 +40,25 @@ type Options struct {
 	API http.Handler
 	// PublicURL is the web app's origin, used for links to dashboards. Optional.
 	PublicURL string
+	// CollectorURL is the collector address MCP servers send events to (SANCHO_ENDPOINT),
+	// returned with new ingest tokens. Optional.
+	CollectorURL string
 }
 
 // Instructions is the server-level guidance sent to clients.
 const Instructions = `Sancho shows how AI agents use MCP servers: tool calls, clients, errors, latency, unused tools and call sequences.
 Start with list_servers to get server ids. Times are UTC. Ranges are given as "last" (for example "1h", "24h", "7d") or as RFC 3339 start/end.
 Dimensions: tool (tool, prompt or resource name), method, status, client, client_version, protocol_version, transport, server_version.
-Dashboards are what people see in the Sancho web app: use the dashboard tools to build or change them and share the returned url.`
+Dashboards are what people see in the Sancho web app: use the dashboard tools to build or change them and share the returned url.
+To connect an MCP server to Sancho, check list_servers, then call register_server (or create_ingest_token for a server already registered) and put the returned env variables in the MCP server's environment.`
 
 type tools struct {
 	servers    monitorv1connect.ServerServiceClient
 	analytics  monitorv1connect.AnalyticsServiceClient
 	dashboards monitorv1connect.DashboardServiceClient
 	publicURL  string
+	// collectorURL is SANCHO_ENDPOINT for new tokens.
+	collectorURL string
 }
 
 // Tools returns the tool definitions.
@@ -63,8 +70,10 @@ func Tools(o Options) []mcp.Tool {
 		analytics:  monitorv1connect.NewAnalyticsServiceClient(hc, base),
 		dashboards: monitorv1connect.NewDashboardServiceClient(hc, base),
 		publicURL:  strings.TrimSuffix(o.PublicURL, "/"),
+
+		collectorURL: strings.TrimSuffix(o.CollectorURL, "/"),
 	}
-	return append(t.analyticsTools(), t.dashboardTools()...)
+	return append(append(t.analyticsTools(), t.dashboardTools()...), t.serverTools()...)
 }
 
 // handlerTransport serves requests with an in-process handler, keeping the request
