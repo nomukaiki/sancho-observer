@@ -24,14 +24,22 @@ type callerKey struct{}
 
 type fakeAnalytics struct {
 	monitorv1connect.UnimplementedAnalyticsServiceHandler
+	mu   sync.Mutex
 	last *monitorv1.GetBreakdownRequest
+	// rows, when set, answers GetBreakdown (see insights_test.go).
+	rows func(*monitorv1.GetBreakdownRequest) []*monitorv1.BreakdownRow
 }
 
 func (f *fakeAnalytics) GetBreakdown(ctx context.Context, req *connect.Request[monitorv1.GetBreakdownRequest]) (*connect.Response[monitorv1.GetBreakdownResponse], error) {
 	if ctx.Value(callerKey{}) != "alice" {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("caller identity did not reach the API"))
 	}
+	f.mu.Lock()
 	f.last = req.Msg
+	f.mu.Unlock()
+	if f.rows != nil {
+		return connect.NewResponse(&monitorv1.GetBreakdownResponse{Rows: f.rows(req.Msg)}), nil
+	}
 	return connect.NewResponse(&monitorv1.GetBreakdownResponse{Rows: []*monitorv1.BreakdownRow{
 		{Key: "search", Stats: &monitorv1.Stats{Calls: 10, Errors: 1, ErrorRate: 0.1, P95Ms: 12.3456}},
 	}}), nil
@@ -156,7 +164,7 @@ func run(t *testing.T, tools map[string]mcp.Tool, name, args string) (map[string
 
 func TestToolDefinitions(t *testing.T) {
 	tools, _, _ := setup(t)
-	if len(tools) != 17 {
+	if len(tools) != 22 {
 		t.Fatalf("got %d tools", len(tools))
 	}
 	if _, err := mcp.NewServer(mcp.Options{Info: mcp.Implementation{Name: "s", Version: "1"}, Tools: Tools(Options{API: http.NewServeMux()})}); err != nil {

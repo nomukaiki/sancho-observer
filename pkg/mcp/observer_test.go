@@ -49,6 +49,7 @@ func observedServer(t *testing.T, rec *recorder) *Server {
 	t.Helper()
 	s, err := NewServer(Options{
 		Info:        Implementation{Name: "test", Version: "1.0.0"},
+		Resources:   []Resource{{URI: "ui://test/view.html", Name: "view", MimeType: "text/html", Text: "<p>hi</p>"}},
 		Observer:    rec,
 		ToolTimeout: 50 * time.Millisecond,
 		Scopes: func(ctx context.Context) []string {
@@ -126,9 +127,14 @@ func TestObserverRequests(t *testing.T) {
 		t.Fatalf("initialize: %+v", o)
 	}
 
-	do(t, s, "POST", map[string]string{"MCP-Protocol-Version": Version20250618}, `{"jsonrpc":"2.0","id":2,"method":"resources/list"}`)
+	do(t, s, "POST", map[string]string{"MCP-Protocol-Version": Version20250618}, `{"jsonrpc":"2.0","id":2,"method":"prompts/list"}`)
 	if o := rec.last(t); o.ErrorCode != CodeMethodNotFound || o.ProtocolVersion != Version20250618 {
 		t.Fatalf("unknown method: %+v", o)
+	}
+
+	do(t, s, "POST", map[string]string{"MCP-Protocol-Version": Version20250618}, `{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"ui://test/view.html"}}`)
+	if o := rec.last(t); o.Method != "resources/read" || o.Resource != "ui://test/view.html" || o.Tool != "" || o.ErrorCode != 0 {
+		t.Fatalf("resources/read: %+v", o)
 	}
 
 	// Not observed: notifications and bodies that are not JSON-RPC requests.

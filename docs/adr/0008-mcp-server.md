@@ -88,4 +88,5 @@ as the app.
   static bearer, `X-Sancho-Org` picks another one, as on the API.
 - DCR is deprecated in 2026-07-28 but kept for older clients; it can be disabled later.
 - Follow-ups: UI to list/revoke connected MCP clients, rate limits on `/oauth/register` and
-  `/oauth/token`, MCP Apps (inline dashboard widgets) once clients support it widely.
+  `/oauth/token`. MCP Apps (inline dashboard widgets) and agent-oriented insight tools:
+  [ADR 0010](0010-mcp-apps-and-agent-insights.md).

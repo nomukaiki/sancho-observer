@@ -36,6 +36,11 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `get_catalog_usage` | `analytics:read` | Catalog items with usage, including never-called tools |
 | `get_tool_transitions` | `analytics:read` | Which tool agents call after which |
 | `list_events` | `analytics:read` | Raw requests, newest first (never arguments/results) |
+| `get_health_report` | `analytics:read` | For agents: status, headline numbers vs the previous period, ranked findings, next calls |
+| `compare_periods` | `analytics:read` | For agents: per-tool (or any dimension) before/after with flags; judges a release |
+| `investigate_errors` | `analytics:read` | For agents: failed requests grouped into problems (tool, status, code, message pattern) |
+| `show_live_dashboard` | `analytics:read` | Inline live dashboard of a server (MCP Apps), text summary for the model |
+| `show_tool_details` | `analytics:read` | Inline live view of one tool: latency, errors, clients, before/after tools |
 | `list_dashboards`, `get_dashboard` | `analytics:read` | Dashboards and their widgets |
 | `create_dashboard`, `update_dashboard`, `delete_dashboard` | `dashboards:write` | Manage dashboards |
 | `add_widget`, `update_widget`, `remove_widget` | `dashboards:write` | Edit widgets |
@@ -47,9 +52,50 @@ Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RF
 `tool`, `method`, `status`, `client`, `client_version`, `protocol_version`, `transport`,
 `server_version`.
 
+`server_id` is optional on the agent and inline-view tools: they default to the server that
+sent data most recently.
+
 Widgets: `stat`, `time_series`, `breakdown`, `transitions`, `catalog`, `events`, each with
 optional `metric`, `dimension`, `filters`, `limit`, `width` (1–12 grid columns) and
 `server_id`. Dashboard tools return the dashboard's web URL (`/#/dashboards/<id>`).
+
+## Tools written for agents
+
+`get_health_report`, `compare_periods` and `investigate_errors` answer the questions agents get
+asked ("is my server OK?", "did the release break anything?", "why does `search` fail?") in one
+call. Their text result is a short summary the model can quote (status, numbers with the
+previous period, findings ranked critical → warning → info, and suggested next calls); the full
+data is in `structuredContent`. Findings need at least 20 calls per tool, so quiet tools do not
+raise alarms: a tool fails when ≥ 10 % of its calls fail (critical from 25 %), gets slower when
+its p95 is ≥ 1.5× and ≥ 100 ms above the baseline. `investigate_errors` reads up to 1,000 failed
+requests (newest first) and groups messages after replacing ids, numbers and quoted values.
+
+## Inline live dashboards (MCP Apps)
+
+`show_live_dashboard` and `show_tool_details` carry `_meta.ui.resourceUri =
+ui://sancho/dashboard.html`. Hosts that support the MCP Apps extension
+(`io.modelcontextprotocol/ui`; Claude, ChatGPT and others) render that page in a sandboxed
+iframe inside the chat; the model only gets a one-paragraph summary. Other hosts show the
+summary as text.
+
+The page is built for a chat column (one column on a phone, four KPIs in a row from 520 px):
+status, calls, error rate, p95 and clients compared with the previous period, a calls/errors
+bar chart with tap-to-read values, up to three findings and the busiest tools. Tapping a tool
+opens its details (latency percentiles, top error patterns, which tools come before and after
+it, clients). People can switch the range (1h, 6h, 24h, 7d) and the server, ask Claude about
+what they see (`ui/message`), and open the page in Sancho (`ui/open-link`).
+
+- **Live**: the view calls its own tool again through the host every 30 s (`tools/call`), so it
+  never reaches Sancho directly and needs no CSP exceptions. It pauses while hidden, after
+  20 minutes without interaction, and when a newer view in the same chat goes live.
+- **Theme**: follows the host (`hostContext.theme` and its style variables), Sancho's palette
+  otherwise.
+- **Self-contained**: one HTML file (`pkg/mcptools/ui/dashboard.html`, embedded in the binary)
+  with no external scripts, fonts or images. It implements the MCP Apps postMessage protocol
+  (`ui/initialize`, tool input/result notifications, size changes) itself, so the engine keeps
+  no JavaScript dependencies. Names from MCP traffic are inserted as text, never as HTML.
+- When a widget changes what the person looks at (range, tool), it tells the model with
+  `ui/update-model-context`.
 
 ## Let an agent connect an MCP server
 
@@ -112,5 +158,5 @@ replace that with `mcpserver.Options.Context`. See [open-core.md](open-core.md).
 
 To see how agents use a hosted Sancho MCP server, pass `mcpserver.Options.Observer`: it gets
 the tool list once (`Started`) and one `mcp.Observation` per answered request (method, tool,
-status, error, client, protocol version, sizes, duration, traceparent). It gets no arguments
+resource URI, status, error, client, protocol version, sizes, duration, traceparent). It gets no arguments
 or results. The stock `cmd/monitor` sets none.
