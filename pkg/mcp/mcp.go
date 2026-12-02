@@ -59,6 +59,21 @@ type Implementation struct {
 	Name    string `json:"name"`
 	Title   string `json:"title,omitempty"`
 	Version string `json:"version"`
+	// Icons are shown by clients next to the server's name (2025-11-25 and later; older
+	// clients ignore the field).
+	Icons []Icon `json:"icons,omitempty"`
+}
+
+// Icon is an image a client may show for the server. Src should be an absolute https URL:
+// clients fetch it from their own servers, and some do not render data: URIs or SVG, so list
+// a PNG first.
+type Icon struct {
+	Src      string `json:"src"`
+	MimeType string `json:"mimeType,omitempty"`
+	// Sizes are "WxH" values (for example "256x256"), or "any" for scalable formats.
+	Sizes []string `json:"sizes,omitempty"`
+	// Theme is "light" or "dark" when the icon is meant for that background only.
+	Theme string `json:"theme,omitempty"`
 }
 
 // ClientInfo identifies the calling client, when it says.

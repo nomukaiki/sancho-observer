@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -69,7 +70,10 @@ type Options struct {
 	CollectorURL string
 	// Version is reported as serverInfo.version.
 	Version string
-	Logger  *slog.Logger
+	// Icons are reported as serverInfo.icons. Nil means DefaultIcons(OAuth.Issuer()), the
+	// windmill logo served by the engine's web UI; an empty non-nil slice reports none.
+	Icons  []mcp.Icon
+	Logger *slog.Logger
 }
 
 // Register adds the OAuth endpoints and the MCP endpoint to mux.
@@ -94,8 +98,12 @@ func Register(mux *http.ServeMux, o Options) error {
 	if collectorURL == "" {
 		collectorURL = o.OAuth.Issuer()
 	}
+	icons := o.Icons
+	if icons == nil {
+		icons = DefaultIcons(o.OAuth.Issuer())
+	}
 	srv, err := mcp.NewServer(mcp.Options{
-		Info:           mcp.Implementation{Name: "sancho", Title: "Sancho", Version: o.Version},
+		Info:           mcp.Implementation{Name: "sancho", Title: "Sancho", Version: o.Version, Icons: icons},
 		Instructions:   mcptools.Instructions,
 		Tools:          mcptools.Tools(mcptools.Options{API: o.API, PublicURL: o.OAuth.Issuer(), CollectorURL: collectorURL}),
 		AllowedOrigins: []string{o.OAuth.Issuer()},
@@ -133,6 +141,17 @@ func Register(mux *http.ServeMux, o Options) error {
 	o.OAuth.RegisterRoutes(mux)
 	mux.Handle(Path, o.OAuth.Protect(h))
 	return nil
+}
+
+// DefaultIcons returns the Sancho windmill logo as served by the engine's web UI
+// (web/public) on origin, the public origin of the monitor: a 256x256 PNG first, which every
+// client can render, then the SVG.
+func DefaultIcons(origin string) []mcp.Icon {
+	origin = strings.TrimSuffix(origin, "/")
+	return []mcp.Icon{
+		{Src: origin + "/icon-256.png", MimeType: "image/png", Sizes: []string{"256x256"}},
+		{Src: origin + "/logo.svg", MimeType: "image/svg+xml", Sizes: []string{"any"}},
+	}
 }
 
 // ErrNoAccess is returned by PrincipalContext when the grant's user is no longer a member
