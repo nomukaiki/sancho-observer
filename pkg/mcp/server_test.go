@@ -220,3 +220,54 @@ func mustJSON(v any) []byte {
 	b, _ := json.Marshal(v)
 	return b
 }
+
+func TestResourcesAndRichResults(t *testing.T) {
+	s, err := NewServer(Options{
+		Info:       Implementation{Name: "test", Version: "1.0.0"},
+		Extensions: map[string]any{UIExtension: map[string]any{"mimeTypes": []string{UIMimeType}}},
+		Resources: []Resource{{URI: "ui://test/app.html", Name: "app", MimeType: UIMimeType, Text: "<p>hi</p>",
+			Meta: map[string]any{"ui": map[string]any{"prefersBorder": true}}}},
+		Tools: []Tool{{Name: "show", Meta: map[string]any{"ui": map[string]any{"resourceUri": "ui://test/app.html"}},
+			Handler: func(context.Context, json.RawMessage) (any, error) {
+				return &Result{Text: "3 calls", Structured: map[string]any{"calls": 3}, Meta: map[string]any{"k": "v"}}, nil
+			}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := do(t, s, "POST", nil, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"c"}}}`)
+	caps := resultOf(r)["capabilities"].(map[string]any)
+	if caps["resources"] == nil || caps["extensions"].(map[string]any)[UIExtension] == nil {
+		t.Fatalf("capabilities: %v", caps)
+	}
+	r = do(t, s, "POST", modern("tools/list", ""), `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+meta+`}}`)
+	tool := resultOf(r)["tools"].([]any)[0].(map[string]any)
+	if tool["_meta"].(map[string]any)["ui"].(map[string]any)["resourceUri"] != "ui://test/app.html" {
+		t.Fatalf("tool _meta: %v", tool)
+	}
+	r = do(t, s, "POST", modern("resources/list", ""), `{"jsonrpc":"2.0","id":1,"method":"resources/list","params":{`+meta+`}}`)
+	if rs := resultOf(r)["resources"].([]any); len(rs) != 1 || rs[0].(map[string]any)["mimeType"] != UIMimeType {
+		t.Fatalf("resources/list: %v", r.body)
+	}
+	h := modern("resources/read", "ui://test/app.html")
+	r = do(t, s, "POST", h, `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://test/app.html",`+meta+`}}`)
+	c := resultOf(r)["contents"].([]any)[0].(map[string]any)
+	if c["text"] != "<p>hi</p>" || c["_meta"] == nil {
+		t.Fatalf("resources/read: %v", r.body)
+	}
+	r = do(t, s, "POST", modern("resources/read", "ui://other"), `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://test/app.html",`+meta+`}}`)
+	if errCode(r) != CodeHeaderMismatch {
+		t.Fatalf("Mcp-Name mismatch: %v", r.body)
+	}
+	r = do(t, s, "POST", nil, `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://nope"}}`)
+	if errCode(r) != CodeResourceNotFound {
+		t.Fatalf("unknown resource: %v", r.body)
+	}
+	r = do(t, s, "POST", modern("tools/call", "show"), `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"show",`+meta+`}}`)
+	res := resultOf(r)
+	m := res["_meta"].(map[string]any)
+	if res["content"].([]any)[0].(map[string]any)["text"] != "3 calls" || res["structuredContent"].(map[string]any)["calls"] != float64(3) ||
+		m["k"] != "v" || m[MetaServerInfo] == nil {
+		t.Fatalf("rich result: %v", res)
+	}
+}

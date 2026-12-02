@@ -43,6 +43,15 @@ const (
 	MetaServerInfo         = "io.modelcontextprotocol/serverInfo"
 )
 
+// MCP Apps (interactive UI resources rendered by the host, extension
+// io.modelcontextprotocol/ui).
+const (
+	// UIExtension is the extension identifier advertised in capabilities.extensions.
+	UIExtension = "io.modelcontextprotocol/ui"
+	// UIMimeType is the MIME type of an MCP App HTML resource.
+	UIMimeType = "text/html;profile=mcp-app"
+)
+
 // JSON-RPC and MCP error codes.
 const (
 	CodeParseError         = -32700
@@ -93,9 +102,37 @@ type Tool struct {
 	InputSchema  map[string]any
 	OutputSchema map[string]any
 	Annotations  *Annotations
+	// Meta is sent as the tool's _meta, for example {"ui": {"resourceUri": "ui://…"}} to
+	// have MCP Apps hosts render a UI resource with the tool's results.
+	Meta map[string]any
 	// Scope the caller must hold (see Options.Scopes). Empty means any authenticated caller.
 	Scope   string
 	Handler Handler
+}
+
+// Result is a tool result with separate audiences: Text is what the model reads (a concise
+// summary), Structured is sent as structuredContent (for UIs and programmatic clients) and
+// Meta as the result's _meta. A handler may return a *Result instead of a plain value; a
+// plain value is sent as structuredContent and as its JSON text. Empty Text means the JSON of
+// Structured.
+type Result struct {
+	Text       string
+	Structured any
+	Meta       map[string]any
+}
+
+// Resource is a static resource served by resources/list and resources/read (for example an
+// MCP App's HTML, MimeType UIMimeType).
+type Resource struct {
+	URI         string
+	Name        string
+	Title       string
+	Description string
+	MimeType    string
+	// Meta is sent as _meta on the listing and on the contents, for example
+	// {"ui": {"prefersBorder": true, "csp": {...}}}.
+	Meta map[string]any
+	Text string
 }
 
 // ToolError is a tool execution error reported to the model with isError: true.
@@ -182,6 +219,24 @@ type toolJSON struct {
 	InputSchema  map[string]any `json:"inputSchema"`
 	OutputSchema map[string]any `json:"outputSchema,omitempty"`
 	Annotations  *Annotations   `json:"annotations,omitempty"`
+	Meta         map[string]any `json:"_meta,omitempty"`
+}
+
+type resourceJSON struct {
+	URI         string         `json:"uri"`
+	Name        string         `json:"name"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	MimeType    string         `json:"mimeType,omitempty"`
+	Size        int            `json:"size,omitempty"`
+	Meta        map[string]any `json:"_meta,omitempty"`
+}
+
+type resourceContents struct {
+	URI      string         `json:"uri"`
+	MimeType string         `json:"mimeType,omitempty"`
+	Text     string         `json:"text"`
+	Meta     map[string]any `json:"_meta,omitempty"`
 }
 
 type textContent struct {

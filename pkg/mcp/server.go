@@ -20,6 +20,11 @@ type Options struct {
 	Info         Implementation
 	Instructions string
 	Tools        []Tool
+	// Resources are served by resources/list and resources/read (static contents).
+	Resources []Resource
+	// Extensions is advertised as capabilities.extensions, for example
+	// {UIExtension: {"mimeTypes": [UIMimeType]}} when serving MCP Apps.
+	Extensions map[string]any
 
 	// AllowedOrigins are the browser origins (scheme://host[:port]) accepted in the
 	// Origin header. Requests without Origin (non-browser clients) are always accepted;
@@ -41,10 +46,12 @@ type Options struct {
 
 // Server is an http.Handler for the MCP endpoint.
 type Server struct {
-	o     Options
-	tools map[string]*Tool
-	list  []toolJSON
-	log   *slog.Logger
+	o         Options
+	tools     map[string]*Tool
+	list      []toolJSON
+	resources map[string]*Resource
+	rlist     []resourceJSON
+	log       *slog.Logger
 }
 
 // NewServer validates the tools and returns the handler.
@@ -58,7 +65,7 @@ func NewServer(o Options) (*Server, error) {
 	if o.MaxBodyBytes <= 0 {
 		o.MaxBodyBytes = 1 << 20
 	}
-	s := &Server{o: o, tools: map[string]*Tool{}, log: o.Logger}
+	s := &Server{o: o, tools: map[string]*Tool{}, resources: map[string]*Resource{}, log: o.Logger}
 	if s.log == nil {
 		s.log = slog.Default()
 	}
@@ -77,9 +84,22 @@ func NewServer(o Options) (*Server, error) {
 		s.tools[t.Name] = t
 		s.list = append(s.list, toolJSON{
 			Name: t.Name, Title: t.Title, Description: t.Description,
-			InputSchema: schema, OutputSchema: t.OutputSchema, Annotations: t.Annotations,
+			InputSchema: schema, OutputSchema: t.OutputSchema, Annotations: t.Annotations, Meta: t.Meta,
 		})
 	}
+	for i := range o.Resources {
+		r := &o.Resources[i]
+		if r.URI == "" || r.Name == "" {
+			return nil, fmt.Errorf("mcp: resource %d needs a uri and a name", i)
+		}
+		if _, dup := s.resources[r.URI]; dup {
+			return nil, fmt.Errorf("mcp: duplicate resource %q", r.URI)
+		}
+		s.resources[r.URI] = r
+		s.rlist = append(s.rlist, resourceJSON{URI: r.URI, Name: r.Name, Title: r.Title, Description: r.Description,
+			MimeType: r.MimeType, Size: len(r.Text), Meta: r.Meta})
+	}
+	slices.SortFunc(s.rlist, func(a, b resourceJSON) int { return strings.Compare(a.URI, b.URI) })
 	// Deterministic order (2026-07-28 recommends it).
 	slices.SortFunc(s.list, func(a, b toolJSON) int { return strings.Compare(a.Name, b.Name) })
 	return s, nil
@@ -183,6 +203,15 @@ func (s *Server) negotiate(c *call) (int, *rpcError) {
 				return http.StatusBadRequest, mismatch("Mcp-Name", n, p.Name)
 			}
 		}
+		if c.req.Method == "resources/read" {
+			var p struct {
+				URI string `json:"uri"`
+			}
+			_ = json.Unmarshal(c.req.Params, &p)
+			if n := decodeHeader(c.r.Header.Get("Mcp-Name")); n != "" && n != p.URI {
+				return http.StatusBadRequest, mismatch("Mcp-Name", n, p.URI)
+			}
+		}
 		c.modern, c.version = true, metaVersion
 		return 0, nil
 	case header != "":
@@ -238,17 +267,69 @@ func (s *Server) dispatch(c *call) {
 		s.reply(c, res)
 	case "tools/call":
 		s.callTool(c)
-	default:
-		status := http.StatusOK
-		if c.modern {
-			status = http.StatusNotFound
+	case "resources/list", "resources/templates/list", "resources/read":
+		if len(s.rlist) == 0 {
+			s.unknownMethod(c)
+			return
 		}
-		s.fail(c, status, CodeMethodNotFound, "method not found: "+c.req.Method, nil)
+		s.serveResources(c)
+	default:
+		s.unknownMethod(c)
+	}
+}
+
+func (s *Server) unknownMethod(c *call) {
+	status := http.StatusOK
+	if c.modern {
+		status = http.StatusNotFound
+	}
+	s.fail(c, status, CodeMethodNotFound, "method not found: "+c.req.Method, nil)
+}
+
+func (s *Server) serveResources(c *call) {
+	switch c.req.Method {
+	case "resources/list":
+		res := map[string]any{"resources": s.rlist}
+		if c.modern {
+			res["ttlMs"] = 300000
+			res["cacheScope"] = "public"
+		}
+		s.reply(c, res)
+	case "resources/templates/list":
+		s.reply(c, map[string]any{"resourceTemplates": []any{}})
+	case "resources/read":
+		s.readResource(c)
 	}
 }
 
 func (s *Server) capabilities() map[string]any {
-	return map[string]any{"tools": map[string]any{"listChanged": false}}
+	caps := map[string]any{"tools": map[string]any{"listChanged": false}}
+	if len(s.rlist) > 0 {
+		caps["resources"] = map[string]any{"listChanged": false, "subscribe": false}
+	}
+	if len(s.o.Extensions) > 0 {
+		caps["extensions"] = s.o.Extensions
+	}
+	return caps
+}
+
+// CodeResourceNotFound is returned by resources/read for an unknown URI.
+const CodeResourceNotFound = -32002
+
+func (s *Server) readResource(c *call) {
+	var p struct {
+		URI string `json:"uri"`
+	}
+	if err := json.Unmarshal(c.req.Params, &p); err != nil || p.URI == "" {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "resources/read needs params.uri", nil)
+		return
+	}
+	r, ok := s.resources[p.URI]
+	if !ok {
+		s.fail(c, http.StatusOK, CodeResourceNotFound, "resource not found", map[string]any{"uri": p.URI})
+		return
+	}
+	s.reply(c, map[string]any{"contents": []resourceContents{{URI: r.URI, MimeType: r.MimeType, Text: r.Text, Meta: r.Meta}}})
 }
 
 func (s *Server) initialize(c *call) {
@@ -323,17 +404,29 @@ func (s *Server) callTool(c *call) {
 		return
 	}
 	log.Debug("mcp tool call")
+	var text string
+	var meta map[string]any
+	if r, ok := out.(*Result); ok {
+		out, text, meta = r.Structured, r.Text, r.Meta
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		log.Error("mcp tool result", "err", err)
 		s.reply(c, map[string]any{"content": []textContent{{Type: "text", Text: "internal error"}}, "isError": true})
 		return
 	}
-	s.reply(c, map[string]any{
-		"content":           []textContent{{Type: "text", Text: string(b)}},
+	if text == "" {
+		text = string(b)
+	}
+	res := map[string]any{
+		"content":           []textContent{{Type: "text", Text: text}},
 		"structuredContent": json.RawMessage(b),
 		"isError":           false,
-	})
+	}
+	if len(meta) > 0 {
+		res["_meta"] = meta
+	}
+	s.reply(c, res)
 }
 
 func (s *Server) run(ctx context.Context, t *Tool, args json.RawMessage) (out any, err error) {
@@ -348,7 +441,12 @@ func (s *Server) run(ctx context.Context, t *Tool, args json.RawMessage) (out an
 func (s *Server) reply(c *call, result map[string]any) {
 	if c.modern {
 		result["resultType"] = "complete"
-		result["_meta"] = map[string]any{MetaServerInfo: s.o.Info}
+		meta, _ := result["_meta"].(map[string]any)
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		meta[MetaServerInfo] = s.o.Info
+		result["_meta"] = meta
 	}
 	writeJSON(c.w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: c.req.ID, Result: result})
 }
