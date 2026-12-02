@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sancho windmill logo">
+  <title>Sancho</title>
+  <!-- La Mancha windmill: whitewashed tower, slate cap, sky-blue lattice sails; the hub is an eye. -->
+  <path d="M24.5 60 L27.5 31 H36.5 L39.5 60 Z" fill="#F4F8F9" stroke="#14232B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M27 50 H37" stroke="#2F6F8F" stroke-width="1.6"/>
+  <path d="M25.5 31.5 L32 21 L38.5 31.5 Z" fill="#1E3F50" stroke="#14232B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M29.5 60 V54.5 a2.5 2.5 0 0 1 5 0 V60" fill="#14232B"/>
+  <rect x="31" y="38.5" width="2" height="3.5" rx="1" fill="#14232B"/>
+  <g class="sails">
+    <g transform="rotate(45 32 26)"><path d="M33.5 24 V3 H39.5 V24 Z" fill="#2F6F8F" stroke="#14232B" stroke-width="1.6" stroke-linejoin="round"/><path d="M36.5 4.5 V22.5 M34.5 8.5 H38.5 M34.5 13 H38.5 M34.5 17.5 H38.5" stroke="#F4F8F9" stroke-width="1" stroke-linecap="round" fill="none"/></g>
+    <g transform="rotate(135 32 26)"><path d="M33.5 24 V3 H39.5 V24 Z" fill="#2F6F8F" stroke="#14232B" stroke-width="1.6" stroke-linejoin="round"/><path d="M36.5 4.5 V22.5 M34.5 8.5 H38.5 M34.5 13 H38.5 M34.5 17.5 H38.5" stroke="#F4F8F9" stroke-width="1" stroke-linecap="round" fill="none"/></g>
+    <g transform="rotate(225 32 26)"><path d="M33.5 24 V3 H39.5 V24 Z" fill="#2F6F8F" stroke="#14232B" stroke-width="1.6" stroke-linejoin="round"/><path d="M36.5 4.5 V22.5 M34.5 8.5 H38.5 M34.5 13 H38.5 M34.5 17.5 H38.5" stroke="#F4F8F9" stroke-width="1" stroke-linecap="round" fill="none"/></g>
+    <g transform="rotate(315 32 26)"><path d="M33.5 24 V3 H39.5 V24 Z" fill="#2F6F8F" stroke="#14232B" stroke-width="1.6" stroke-linejoin="round"/><path d="M36.5 4.5 V22.5 M34.5 8.5 H38.5 M34.5 13 H38.5 M34.5 17.5 H38.5" stroke="#F4F8F9" stroke-width="1" stroke-linecap="round" fill="none"/></g>
+  </g>
+  <circle cx="32" cy="26" r="4.8" fill="#F4F8F9" stroke="#14232B" stroke-width="2"/>
+  <circle cx="32" cy="26" r="2.6" fill="#2F6F8F"/>
+  <circle cx="32" cy="26" r="1.2" fill="#14232B"/>
+</svg>
