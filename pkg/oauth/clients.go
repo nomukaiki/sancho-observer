@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -152,10 +153,10 @@ func (m *clientMetadata) validate() error {
 	if m.TokenEndpointAuthMethod != "" && m.TokenEndpointAuthMethod != "none" {
 		return errors.New("only public clients (token_endpoint_auth_method \"none\") are supported")
 	}
-	for _, g := range m.GrantTypes {
-		if g != "authorization_code" && g != "refresh_token" {
-			return fmt.Errorf("grant type %q is not supported", g)
-		}
+	// Grant types this server never issues (e.g. jwt-bearer, listed by Claude) are ignored:
+	// the client can still use the code flow. Only a client that cannot use it is refused.
+	if len(m.GrantTypes) > 0 && !slices.Contains(m.GrantTypes, "authorization_code") {
+		return errors.New("grant_types must include authorization_code")
 	}
 	for _, rt := range m.ResponseTypes {
 		if rt != "code" {
