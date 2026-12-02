@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Windmill } from "../components/Windmill";
 import { serversApi, setAdminToken, errorMessage, isUnauthenticated } from "../api";
 
 export function Login({ onDone }: { onDone: () => void }) {
@@ -23,7 +24,8 @@ export function Login({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <main style={{ maxWidth: 420, paddingTop: 80 }}>
+    <main className="login">
+      <div className="login-mark"><Windmill size={96} spin /></div>
       <div className="card">
         <h1 style={{ marginBottom: 6 }}>Sign in to Sancho</h1>
         <p className="muted" style={{ marginTop: 0 }}>

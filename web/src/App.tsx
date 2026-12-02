@@ -19,6 +19,8 @@ import { DashboardView, Dashboards } from "./pages/Dashboards";
 import { Onboarding } from "./pages/Onboarding";
 import { Team } from "./pages/Team";
 import { ErrorNotice } from "./components/ui";
+import { Windmill } from "./components/Windmill";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 import { Role, type GetCurrentUserResponse, type Invitation } from "./gen/sancho/account/v1/account_pb";
 
 type Boot =
@@ -57,7 +59,13 @@ export function App() {
   }, [load]);
 
   if (boot.state === "checking" || boot.state === "redirecting") return null;
-  if (boot.state === "login") return <Login onDone={load} />;
+  if (boot.state === "login")
+    return (
+      <>
+        <div className="login-theme"><ThemeSwitch /></div>
+        <Login onDone={load} />
+      </>
+    );
 
   const me = boot.me;
   const isUser = !!me?.user && !me.operator;
@@ -130,11 +138,8 @@ function TopBar({
   return (
     <header className="topbar">
       <a href="#/" className="brand">
-        <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-          <rect width="32" height="32" rx="7" fill="var(--accent)" />
-          <path d="M8 22l5-8 5 5 6-10" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Sancho
+        <Windmill size={34} />
+        <span>Sancho</span>
       </a>
       {inApp && (
         <nav>
@@ -145,6 +150,7 @@ function TopBar({
         </nav>
       )}
       <div className="spacer" />
+      <ThemeSwitch />
       {me?.organization && !me.operator && orgs.length > 1 && onSwitchOrg ? (
         <select aria-label="Organization" value={me.organization.id} onChange={(e) => onSwitchOrg(e.target.value)}>
           {orgs.map((m) => (
