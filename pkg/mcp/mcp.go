@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Protocol revisions.
@@ -184,6 +185,52 @@ func RequestInfoFrom(ctx context.Context) (RequestInfo, bool) {
 	return ri, ok
 }
 
+// Observer is told about the server and every request it answers, for example to report
+// the server's own usage to a Sancho collector. Calls are synchronous and must be fast; a
+// panic is recovered and logged. Implementations must not keep args or results beyond what
+// they report.
+type Observer interface {
+	// Started is called once by NewServer with the server info and its tools, sorted by
+	// name (the tools/list result).
+	Started(info Implementation, tools []ToolInfo)
+	// Observe is called after a JSON-RPC request has been answered. Notifications and
+	// bodies that are not a JSON-RPC request are not observed. ctx is the request context.
+	Observe(ctx context.Context, o Observation)
+}
+
+// Observation describes one answered request.
+type Observation struct {
+	Start    time.Time
+	Duration time.Duration
+	// Method is the JSON-RPC method; Tool is params.name for tools/call, Resource is
+	// params.uri for resources/read.
+	Method   string
+	Tool     string
+	Resource string
+	// RequestID is the raw JSON-RPC id.
+	RequestID       string
+	ProtocolVersion string
+	Client          ClientInfo
+	// Traceparent is _meta.traceparent (W3C trace context), when the client sent one.
+	Traceparent string
+
+	// ErrorCode is the JSON-RPC error code when the request got an error response, else 0.
+	ErrorCode int
+	// ErrorMessage is the JSON-RPC error message, or the text of a tool error.
+	ErrorMessage string
+	// ToolError is set when tools/call returned a result with isError: true.
+	ToolError bool
+	// TimedOut is set when a tool ran into Options.ToolTimeout; Cancelled when the client
+	// went away first.
+	TimedOut  bool
+	Cancelled bool
+
+	// HTTPStatus is the status code of the response.
+	HTTPStatus    int
+	RequestBytes  int
+	ResponseBytes int
+}
+
 // Wire types.
 
 type rpcRequest struct {
@@ -211,6 +258,7 @@ type rpcResponse struct {
 type requestMeta struct {
 	ProtocolVersion string      `json:"io.modelcontextprotocol/protocolVersion"`
 	ClientInfo      *ClientInfo `json:"io.modelcontextprotocol/clientInfo"`
+	Traceparent     string      `json:"traceparent"`
 }
 
 type baseParams struct {
@@ -227,7 +275,8 @@ type callParams struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
-type toolJSON struct {
+// ToolInfo is a tool as listed by tools/list.
+type ToolInfo struct {
 	Name         string         `json:"name"`
 	Title        string         `json:"title,omitempty"`
 	Description  string         `json:"description,omitempty"`

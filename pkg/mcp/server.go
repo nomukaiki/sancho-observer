@@ -42,13 +42,15 @@ type Options struct {
 	// MaxBodyBytes bounds a request body. 0 means 1 MiB.
 	MaxBodyBytes int64
 	Logger       *slog.Logger
+	// Observer, when set, is told about the server and every request it answers.
+	Observer Observer
 }
 
 // Server is an http.Handler for the MCP endpoint.
 type Server struct {
 	o         Options
 	tools     map[string]*Tool
-	list      []toolJSON
+	list      []ToolInfo
 	resources map[string]*Resource
 	rlist     []resourceJSON
 	log       *slog.Logger
@@ -82,7 +84,7 @@ func NewServer(o Options) (*Server, error) {
 			schema = map[string]any{"type": "object", "additionalProperties": false}
 		}
 		s.tools[t.Name] = t
-		s.list = append(s.list, toolJSON{
+		s.list = append(s.list, ToolInfo{
 			Name: t.Name, Title: t.Title, Description: t.Description,
 			InputSchema: schema, OutputSchema: t.OutputSchema, Annotations: t.Annotations, Meta: t.Meta,
 		})
@@ -101,7 +103,10 @@ func NewServer(o Options) (*Server, error) {
 	}
 	slices.SortFunc(s.rlist, func(a, b resourceJSON) int { return strings.Compare(a.URI, b.URI) })
 	// Deterministic order (2026-07-28 recommends it).
-	slices.SortFunc(s.list, func(a, b toolJSON) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.list, func(a, b ToolInfo) int { return strings.Compare(a.Name, b.Name) })
+	if o.Observer != nil {
+		s.safely("Started", func() { o.Observer.Started(o.Info, slices.Clone(s.list)) })
+	}
 	return s, nil
 }
 
@@ -113,6 +118,15 @@ type call struct {
 	modern  bool
 	version string
 	client  ClientInfo
+
+	// Outcome, for Options.Observer.
+	tool        string
+	traceparent string
+	errCode     int
+	errMsg      string
+	toolErr     bool
+	timedOut    bool
+	cancelled   bool
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -126,6 +140,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
 			Error: &rpcError{Code: CodeInvalidRequest, Message: "origin not allowed"}})
 		return
+	}
+	start := time.Now()
+	var cw *countingWriter
+	if s.o.Observer != nil {
+		cw = &countingWriter{ResponseWriter: w}
+		w = cw
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.o.MaxBodyBytes))
 	if err != nil {
@@ -146,7 +166,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errResponse(c.req.ID, CodeInvalidRequest, "not a JSON-RPC 2.0 request", nil))
 		return
 	}
+	if cw != nil && !c.req.isNotification() {
+		defer s.observe(c, cw, start, len(body))
+	}
 	if status, e := s.negotiate(c); e != nil {
+		c.errCode, c.errMsg = e.Code, e.Message
 		writeJSON(w, status, rpcResponse{JSONRPC: "2.0", ID: idOrNull(c.req.ID), Error: e})
 		return
 	}
@@ -170,6 +194,7 @@ func (s *Server) negotiate(c *call) (int, *rpcError) {
 	metaVersion := ""
 	if bp.Meta != nil {
 		metaVersion = bp.Meta.ProtocolVersion
+		c.traceparent = bp.Meta.Traceparent
 		if bp.Meta.ClientInfo != nil {
 			c.client = *bp.Meta.ClientInfo
 		}
@@ -343,6 +368,7 @@ func (s *Server) initialize(c *call) {
 	if slices.Contains(LegacyVersions, p.ProtocolVersion) {
 		version = p.ProtocolVersion
 	}
+	c.version = version
 	s.log.Debug("mcp initialize", "client", p.ClientInfo.Name, "client_version", p.ClientInfo.Version, "requested", p.ProtocolVersion, "version", version)
 	writeJSON(c.w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: c.req.ID, Result: map[string]any{
 		"protocolVersion": version,
@@ -365,6 +391,7 @@ func (s *Server) callTool(c *call) {
 		s.fail(c, http.StatusOK, CodeInvalidParams, "tools/call needs params.name", nil)
 		return
 	}
+	c.tool = p.Name
 	t, ok := s.tools[p.Name]
 	if !ok {
 		s.fail(c, http.StatusOK, CodeInvalidParams, "unknown tool: "+p.Name, nil)
@@ -393,6 +420,12 @@ func (s *Server) callTool(c *call) {
 	out, err := s.run(ctx, t, args)
 	log := s.log.With("tool", t.Name, "client", c.client.Name, "duration_ms", time.Since(start).Milliseconds())
 	if err != nil {
+		switch {
+		case c.r.Context().Err() != nil:
+			c.cancelled = true
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			c.timedOut = true
+		}
 		msg := "internal error"
 		if te, ok := AsToolError(err); ok {
 			msg = te.Message
@@ -400,6 +433,7 @@ func (s *Server) callTool(c *call) {
 		} else {
 			log.Error("mcp tool failed", "err", err)
 		}
+		c.toolErr, c.errMsg = true, msg
 		s.reply(c, map[string]any{"content": []textContent{{Type: "text", Text: msg}}, "isError": true})
 		return
 	}
@@ -412,6 +446,7 @@ func (s *Server) callTool(c *call) {
 	b, err := json.Marshal(out)
 	if err != nil {
 		log.Error("mcp tool result", "err", err)
+		c.toolErr, c.errMsg = true, "internal error"
 		s.reply(c, map[string]any{"content": []textContent{{Type: "text", Text: "internal error"}}, "isError": true})
 		return
 	}
@@ -452,6 +487,7 @@ func (s *Server) reply(c *call, result map[string]any) {
 }
 
 func (s *Server) fail(c *call, status, code int, msg string, data any) {
+	c.errCode, c.errMsg = code, msg
 	writeJSON(c.w, status, errResponse(c.req.ID, code, msg, data))
 }
 
@@ -472,3 +508,75 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// observe reports an answered request to Options.Observer.
+func (s *Server) observe(c *call, cw *countingWriter, start time.Time, requestBytes int) {
+	if c.req.Method == "tools/call" && c.tool == "" {
+		var p callParams
+		_ = json.Unmarshal(c.req.Params, &p)
+		c.tool = p.Name
+	}
+	var resource string
+	if c.req.Method == "resources/read" {
+		var p struct {
+			URI string `json:"uri"`
+		}
+		_ = json.Unmarshal(c.req.Params, &p)
+		resource = p.URI
+	}
+	o := Observation{
+		Start:           start,
+		Duration:        time.Since(start),
+		Method:          c.req.Method,
+		Tool:            c.tool,
+		Resource:        resource,
+		RequestID:       string(c.req.ID),
+		ProtocolVersion: c.version,
+		Client:          c.client,
+		Traceparent:     c.traceparent,
+		ErrorCode:       c.errCode,
+		ErrorMessage:    c.errMsg,
+		ToolError:       c.toolErr,
+		TimedOut:        c.timedOut,
+		Cancelled:       c.cancelled,
+		HTTPStatus:      cw.status,
+		RequestBytes:    requestBytes,
+		ResponseBytes:   cw.n,
+	}
+	s.safely("Observe", func() { s.o.Observer.Observe(c.r.Context(), o) })
+}
+
+// safely runs an Observer method; an observer never breaks the server.
+func (s *Server) safely(name string, f func()) {
+	defer func() {
+		if p := recover(); p != nil {
+			s.log.Error("mcp observer panicked", "method", name, "panic", fmt.Sprint(p))
+		}
+	}()
+	f()
+}
+
+// countingWriter records the status code and body size of a response.
+type countingWriter struct {
+	http.ResponseWriter
+	status int
+	n      int
+}
+
+func (w *countingWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *countingWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	n, err := w.ResponseWriter.Write(b)
+	w.n += n
+	return n, err
+}
+
+func (w *countingWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

@@ -40,6 +40,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
 | The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |
+| Usage of the Sancho MCP server itself (e.g. reported to a Sancho collector with the Go SDK's `Client.Record`) | `mcpserver.Options.Observer` (`mcp.Observer`) | `pkg/mcpserver`, `pkg/mcp` |
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |

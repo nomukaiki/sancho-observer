@@ -155,3 +155,8 @@ and active organization) and whose `StartSignIn` redirects to the app's sign-in 
 return path. By default `mcpserver` turns each grant back into a Principal with
 `mcpserver.PrincipalContext` (membership checked with `account.Store`); a distribution can
 replace that with `mcpserver.Options.Context`. See [open-core.md](open-core.md).
+
+To see how agents use a hosted Sancho MCP server, pass `mcpserver.Options.Observer`: it gets
+the tool list once (`Started`) and one `mcp.Observation` per answered request (method, tool,
+resource URI, status, error, client, protocol version, sizes, duration, traceparent). It gets no arguments
+or results. The stock `cmd/monitor` sets none.
