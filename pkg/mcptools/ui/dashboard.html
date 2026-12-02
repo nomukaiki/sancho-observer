@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sancho</title>
+<style>
+/* Sancho palette (web/src/styles.css) as fallbacks for the host's MCP Apps style variables. */
+:root {
+  --ink: var(--color-text-primary, #14232b);
+  --sub: var(--color-text-secondary, #45565f);
+  --muted: var(--color-text-tertiary, #5c6d76);
+  --line: var(--color-border-primary, #d8e1e5);
+  --soft: var(--color-background-secondary, #eef3f5);
+  --accent: #2f5d73;
+  --accent-soft: #e2edf2;
+  --bar: #6f9bb0;
+  --good: #2f6b22; --good-bg: #e6f1e0;
+  --warn: #7d5300; --warn-bg: #faf0d6;
+  --crit: #9a4510; --crit-bg: #fbeadc; --crit-mark: #c25a12;
+  --neutral-bg: #e9eff1;
+  --font: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --r: var(--border-radius-md, 8px);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --ink: var(--color-text-primary, #e8f0f3);
+  --sub: var(--color-text-secondary, #b8c7ce);
+  --muted: var(--color-text-tertiary, #8fa2ab);
+  --line: var(--color-border-primary, #2a3a43);
+  --soft: var(--color-background-secondary, #16222a);
+  --accent: #9cc4d6; --accent-soft: #1b3340; --bar: #5d8ca3;
+  --good: #8fcf7a; --good-bg: #1d2e19;
+  --warn: #f0c870; --warn-bg: #33290f;
+  --crit: #f0a070; --crit-bg: #3a2414; --crit-mark: #e07a3a;
+  --neutral-bg: #1f2c33;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--ink); font: 13px/1.4 var(--font); }
+body { padding: var(--pad-t, 12px) var(--pad-r, 12px) var(--pad-b, 12px) var(--pad-l, 12px); }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.title { font-weight: 650; font-size: 15px; }
+.subtitle { color: var(--muted); font-size: 12px; }
+.icon-btn { border: 1px solid var(--line); background: transparent; border-radius: var(--r); padding: 4px 8px; min-height: 30px; }
+.icon-btn:hover { background: var(--soft); }
+.pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: capitalize; white-space: nowrap; }
+.s-healthy { color: var(--good); background: var(--good-bg); }
+.s-degraded { color: var(--warn); background: var(--warn-bg); }
+.s-failing { color: var(--crit); background: var(--crit-bg); }
+.s-idle { color: var(--sub); background: var(--neutral-bg); }
+select.server { border: 0; background: transparent; font-weight: 650; font-size: 15px; padding: 0; max-width: 100%; text-overflow: ellipsis; }
+.toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.chips { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.chips button { border: 0; background: transparent; padding: 4px 10px; min-height: 30px; color: var(--sub); }
+.chips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); padding: 4px 2px; min-height: 30px; font-size: 12px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.live[aria-pressed="true"] .dot { background: var(--good); animation: pulse 2s ease-in-out infinite; }
+.live[aria-pressed="true"] { color: var(--good); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live[aria-pressed="true"] .dot { animation: none; } }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+@media (min-width: 520px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi { background: var(--soft); border-radius: var(--r); padding: 8px 10px; min-width: 0; }
+.kpi .label { color: var(--muted); font-size: 11px; }
+.kpi .value { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .value.small { font-size: 15px; line-height: 25px; }
+.delta { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.delta.bad { color: var(--crit); }
+.delta.good { color: var(--good); }
+.chart { position: relative; margin-bottom: 10px; }
+.chart svg { display: block; width: 100%; height: 72px; touch-action: none; }
+.chart .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.chart .legend .tip { margin-left: auto; color: var(--sub); font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+.findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.findings li { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: var(--r); background: var(--soft); }
+.sev { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+.sev-critical { background: var(--crit-mark); } .sev-warning { background: #e7b04a; } .sev-info { background: var(--bar); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.list .item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 7px 2px; min-height: 36px; }
+.list button.item:hover { background: var(--soft); }
+.name { font-family: var(--mono); font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; color: var(--sub); white-space: nowrap; font-size: 12px; }
+.meter { width: 56px; height: 6px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; flex: none; }
+.meter span { display: block; height: 100%; background: var(--bar); }
+.err { color: var(--crit); }
+.chev { color: var(--muted); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pattern { font-family: var(--mono); font-size: 11px; color: var(--sub); word-break: break-word; }
+footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
+footer .actions { margin-left: auto; display: flex; gap: 6px; }
+.link { border: 0; background: transparent; color: var(--accent); padding: 4px 2px; min-height: 28px; font-size: 12px; }
+.link:hover { text-decoration: underline; }
+.banner { padding: 6px 8px; border-radius: var(--r); background: var(--warn-bg); color: var(--warn); font-size: 12px; margin-bottom: 8px; }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+.skeleton { height: 14px; border-radius: 4px; background: var(--soft); margin: 8px 0; }
+.busy { opacity: .6; transition: opacity .2s; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite">
+  <div class="skeleton" style="width:40%"></div>
+  <div class="skeleton"></div>
+  <div class="skeleton" style="width:70%"></div>
+</main>
+<script>
+"use strict";
+(function () {
+  // ---- MCP Apps bridge (postMessage JSON-RPC with the host) ----
+  const PROTOCOL = "2026-01-26";
+  let nextId = 1;
+  const pending = new Map();
+  let hostCtx = {};
+  let hostCaps = {};
+  const post = (msg) => window.parent.postMessage(msg, "*");
+  function request(method, params) {
+    const id = nextId++;
+    post({ jsonrpc: "2.0", id, method, params });
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      setTimeout(() => { if (pending.delete(id)) reject(new Error(method + " timed out")); }, 30000);
+    });
+  }
+  const notify = (method, params) => post({ jsonrpc: "2.0", method, params });
+  const reply = (id, result) => post({ jsonrpc: "2.0", id, result });
+
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent) return;
+    const m = e.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (!m.method && m.id != null && pending.has(m.id)) {
+      const p = pending.get(m.id);
+      pending.delete(m.id);
+      m.error ? p.reject(new Error(m.error.message || "error")) : p.resolve(m.result);
+      return;
+    }
+    switch (m.method) {
+      case "ui/notifications/tool-input":
+        onToolInput((m.params && m.params.arguments) || {});
+        break;
+      case "ui/notifications/tool-result":
+        onToolResult(m.params || {});
+        break;
+      case "ui/notifications/tool-cancelled":
+        if (!state.data) showMessage("Cancelled.");
+        break;
+      case "ui/notifications/host-context-changed":
+        applyContext(Object.assign(hostCtx, m.params || {}));
+        break;
+      case "ui/resource-teardown":
+        stopLive();
+        if (m.id != null) reply(m.id, {});
+        break;
+      case "ping":
+        if (m.id != null) reply(m.id, {});
+        break;
+      default:
+        if (m.id != null && m.method) post({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+    }
+  });
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    const root = document.documentElement;
+    const theme = ctx.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    root.dataset.theme = theme;
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars) for (const k in vars) if (k.startsWith("--") && vars[k]) root.style.setProperty(k, vars[k]);
+    const inset = ctx.safeAreaInsets;
+    if (inset) for (const s of ["top", "right", "bottom", "left"]) {
+      root.style.setProperty("--pad-" + s[0], (12 + (inset[s] || 0)) + "px");
+    }
+    if (state.data) render();
+  }
+
+  // ---- State ----
+  const LIVE_MAX_MS = 20 * 60 * 1000; // stop polling 20 min after the last interaction
+  const state = {
+    data: null,      // current structuredContent
+    stack: [],       // views to go back to
+    args: {},        // arguments of the call that produced data
+    live: true,
+    busy: false,
+    error: "",
+    lastTouch: Date.now(),
+    timer: null,
+    canCall: true,
+  };
+  const self = Math.random().toString(36).slice(2);
+  let channel = null;
+  try {
+    channel = new BroadcastChannel("sancho-live");
+    channel.onmessage = (e) => { if (e.data && e.data.live && e.data.from !== self && state.live) { state.live = false; stopLive(); render(); } };
+  } catch (_) { /* opaque origins may not have it */ }
+
+  function onToolInput(args) {
+    state.args = Object.assign({}, args);
+    if (!state.data) showMessage("Loading Sancho analytics…");
+  }
+  function onToolResult(res) {
+    if (res.isError) {
+      if (!state.data) showMessage(textOf(res) || "Sancho could not load this view.");
+      return;
+    }
+    const d = res.structuredContent;
+    if (!d || !d.view) { showMessage(textOf(res) || "No data."); return; }
+    setData(d);
+    claimLive();
+  }
+  const textOf = (res) => ((res.content || []).find((c) => c.type === "text") || {}).text || "";
+
+  function setData(d) {
+    state.data = d;
+    state.args = argsFor(d);
+    state.error = "";
+    render();
+    scheduleLive();
+  }
+  function argsFor(d) {
+    const a = { server_id: d.server.id, last: d.last };
+    if (d.view === "tool") a.tool = d.tool;
+    return a;
+  }
+  const toolFor = (view) => (view === "tool" ? "show_tool_details" : "show_live_dashboard");
+
+  async function load(view, args, push) {
+    if (!state.canCall) return;
+    state.busy = true; render();
+    try {
+      const res = await request("tools/call", { name: toolFor(view), arguments: args });
+      if (res && res.isError) throw new Error(textOf(res) || "error");
+      const d = res && res.structuredContent;
+      if (!d || !d.view) throw new Error("unexpected result");
+      if (push && state.data) state.stack.push(state.data);
+      state.busy = false;
+      setData(d);
+      return true;
+    } catch (err) {
+      state.busy = false;
+      state.error = /not found|unsupported|-32601/i.test(String(err.message))
+        ? "Live updates are not available in this app."
+        : "Could not refresh: " + err.message;
+      if (/not available/.test(state.error)) { state.canCall = false; state.live = false; stopLive(); }
+      render();
+      return false;
+    }
+  }
+
+  function touch() { state.lastTouch = Date.now(); }
+  function claimLive() { if (channel && state.live) channel.postMessage({ live: true, from: self }); }
+  function stopLive() { clearTimeout(state.timer); state.timer = null; }
+  function scheduleLive() {
+    stopLive();
+    if (!state.live || !state.canCall || !state.data) return;
+    const secs = Math.max(10, state.data.refresh_seconds || 30);
+    state.timer = setTimeout(async () => {
+      if (Date.now() - state.lastTouch > LIVE_MAX_MS) { state.live = false; render(); return; }
+      if (document.hidden) { scheduleLive(); return; }
+      await load(state.data.view, state.args, false);
+      scheduleLive();
+    }, secs * 1000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.live) scheduleLive(); });
+
+  function tellModel(text) {
+    request("ui/update-model-context", { content: [{ type: "text", text }] }).catch(() => {});
+  }
+  function ask(text) {
+    request("ui/message", { role: "user", content: [{ type: "text", text }] }).catch(() => {});
+  }
+  function openLink(url) { request("ui/open-link", { url }).catch(() => {}); }
+
+  // ---- Formatting ----
+  const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+  function num(n) {
+    n = Number(n) || 0;
+    if (n >= 1e6) return nf.format(n / 1e6) + "M";
+    if (n >= 1e4) return nf.format(n / 1e3) + "k";
+    return Math.round(n).toLocaleString();
+  }
+  function pct(r) {
+    const v = (Number(r) || 0) * 100;
+    if (v === 0) return "0%";
+    if (v < 0.1) return "<0.1%";
+    return (v < 10 ? v.toFixed(1) : v.toFixed(0)) + "%";
+  }
+  function ms(v) { v = Number(v) || 0; return v >= 1000 ? (v / 1000).toFixed(2) + " s" : Math.round(v) + " ms"; }
+  function timeLabel(sec, step) {
+    const d = new Date(sec * 1000);
+    return step >= 86400
+      ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+      : (step >= 3600 * 3 ? d.toLocaleDateString(undefined, { weekday: "short" }) + " " : "") +
+        d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+  // delta returns [text, class]. higherIsBad: errors/latency; null: neutral.
+  function delta(cur, prev, kind, higherIsBad) {
+    cur = Number(cur) || 0; prev = Number(prev) || 0;
+    if (kind === "rate") {
+      const d = (cur - prev) * 100;
+      if (Math.abs(d) < 0.05) return ["±0", ""];
+      return [(d > 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1) + " pt", cls(d, higherIsBad)];
+    }
+    if (prev === 0) return [cur > 0 ? "new" : "", ""];
+    const p = ((cur - prev) / prev) * 100;
+    if (Math.abs(p) < 0.5) return ["±0", ""];
+    return [(p > 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(0) + "%", cls(p, higherIsBad)];
+  }
+  function cls(d, higherIsBad) {
+    if (higherIsBad == null) return "";
+    return (d > 0) === higherIsBad ? "bad" : "good";
+  }
+
+  // ---- DOM helpers (text only: names come from untrusted MCP traffic) ----
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else if (k === "style") el.setAttribute("style", v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  }
+  const SVG = "http://www.w3.org/2000/svg";
+  function s(tag, attrs) {
+    const el = document.createElementNS(SVG, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  function showMessage(text) {
+    const app = document.getElementById("app");
+    app.replaceChildren(h("div", { class: "empty" }, text));
+  }
+
+  // ---- Views ----
+  function render() {
+    const d = state.data;
+    if (!d) return;
+    const app = document.getElementById("app");
+    app.className = state.busy ? "busy" : "";
+    app.replaceChildren(...(d.view === "tool" ? toolView(d) : overviewView(d)));
+  }
+
+  function header(d, title) {
+    const servers = d.servers || [];
+    let name;
+    if (d.view === "overview" && servers.length > 1 && state.canCall) {
+      name = h("select", { class: "server ellipsis", "aria-label": "MCP server", onchange: (e) => {
+        touch(); state.stack = [];
+        load("overview", { server_id: e.target.value, last: d.last }, false);
+      } }, servers.map((sv) => h("option", { value: sv.id, selected: sv.id === d.server.id }, sv.name)));
+    } else {
+      name = h("div", { class: "title ellipsis" }, title);
+    }
+    const back = state.stack.length
+      ? h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => {
+          touch();
+          const prev = state.stack.pop();
+          load(prev.view, Object.assign(argsFor(prev), { last: d.last }), false);
+        } }, "‹")
+      : null;
+    const full = (hostCtx.availableDisplayModes || []).includes("fullscreen")
+      ? h("button", { class: "icon-btn", "aria-label": hostCtx.displayMode === "fullscreen" ? "Exit full screen" : "Full screen",
+          onclick: () => request("ui/request-display-mode", { mode: hostCtx.displayMode === "fullscreen" ? "inline" : "fullscreen" })
+            .then((r) => { if (r && r.mode) { hostCtx.displayMode = r.mode; render(); } }).catch(() => {}) },
+          hostCtx.displayMode === "fullscreen" ? "↙" : "↗")
+      : null;
+    const sub = d.view === "tool" ? d.server.name : "MCP server";
+    return h("header", null, back,
+      h("div", { class: "grow" }, name, h("div", { class: "subtitle ellipsis" }, sub)),
+      d.status ? h("span", { class: "pill s-" + d.status }, d.status) : null,
+      full);
+  }
+
+  function toolbar(d) {
+    const ranges = ["1h", "6h", "24h", "7d"];
+    if (!ranges.includes(d.last)) ranges.push(d.last);
+    const chips = h("div", { class: "chips", role: "group", "aria-label": "Time range" },
+      ranges.map((r) => h("button", { "aria-pressed": String(r === d.last), disabled: !state.canCall, onclick: () => {
+        if (r === d.last) return;
+        touch();
+        load(d.view, Object.assign(argsFor(d), { last: r }), false).then((ok) => {
+          if (ok) tellModel(`The person switched the Sancho view to the last ${r}.`);
+        });
+      } }, r)));
+    const live = state.canCall
+      ? h("button", { class: "live", "aria-pressed": String(state.live), title: "Refresh every " + (d.refresh_seconds || 30) + " s",
+          onclick: () => {
+            touch(); state.live = !state.live;
+            if (state.live) { claimLive(); load(d.view, state.args, false); } else stopLive();
+            render();
+          } }, h("span", { class: "dot" }), state.live ? "Live" : "Paused")
+      : null;
+    return h("div", { class: "toolbar" }, chips, live);
+  }
+
+  function kpi(label, value, dl, small) {
+    return h("div", { class: "kpi" }, h("div", { class: "label" }, label), h("div", { class: "value" + (small ? " small" : "") }, value),
+      h("div", { class: "delta " + (dl[1] || "") }, dl[0] || " "));
+  }
+
+  function chart(series, withLatency) {
+    const calls = series.calls || [], errors = series.errors || [];
+    const n = calls.length;
+    const wrap = h("div", { class: "chart" });
+    if (!n) return wrap;
+    const W = 300, H = 72, top = Math.max(1, ...calls);
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
+      "aria-label": `Calls per ${Math.round(series.step_seconds / 60)} minutes, peak ${top}` });
+    const bw = W / n;
+    for (let i = 0; i < n; i++) {
+      const ch = (calls[i] / top) * (H - 2), eh = (errors[i] / top) * (H - 2);
+      if (ch > 0) svg.append(s("rect", { x: i * bw + bw * 0.12, y: H - ch, width: bw * 0.76, height: ch, fill: "var(--bar)", rx: 1 }));
+      if (eh > 0) svg.append(s("rect", { x: i * bw + bw * 0.12, y: H - Math.max(eh, 1.5), width: bw * 0.76, height: Math.max(eh, 1.5), fill: "var(--crit-mark)" }));
+    }
+    const cursor = s("rect", { x: 0, y: 0, width: bw, height: H, fill: "var(--ink)", opacity: 0 });
+    svg.append(cursor);
+    const tip = h("span", { class: "tip" }, timeLabel(series.start, series.step_seconds) + " – now");
+    const show = (e) => {
+      const r = svg.getBoundingClientRect();
+      const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+      cursor.setAttribute("x", i * bw); cursor.setAttribute("opacity", 0.08);
+      let t = `${timeLabel(series.start + i * series.step_seconds, series.step_seconds)} · ${num(calls[i])} calls · ${num(errors[i])} err`;
+      if (withLatency && series.p95_ms) t += ` · p95 ${ms(series.p95_ms[i])}`;
+      tip.textContent = t;
+    };
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", () => { cursor.setAttribute("opacity", 0); tip.textContent = timeLabel(series.start, series.step_seconds) + " – now"; });
+    wrap.append(svg, h("div", { class: "legend" },
+      h("span", null, h("i", { class: "sw", style: "background:var(--bar)" }), "calls"),
+      h("span", null, h("i", { class: "sw", style: "background:var(--crit-mark)" }), "errors"), tip));
+    return wrap;
+  }
+
+  function footer(d, extra) {
+    const t = new Date(d.generated_at);
+    const actions = h("div", { class: "actions" }, extra,
+      d.server.url ? h("button", { class: "link", onclick: () => openLink(d.server.url) }, "Open in Sancho ↗") : null);
+    return h("footer", null, "Updated " + t.toLocaleTimeString(), actions);
+  }
+
+  function overviewView(d) {
+    const k = d.kpis || {};
+    const out = [header(d, d.server.name), toolbar(d)];
+    if (state.error) out.push(h("div", { class: "banner", role: "status" }, state.error));
+    if (!k.calls && !k.calls_prev) {
+      out.push(h("div", { class: "empty" }, `No requests in the last ${d.last}.`), footer(d));
+      return out;
+    }
+    out.push(h("div", { class: "kpis" },
+      kpi("Calls", num(k.calls), delta(k.calls, k.calls_prev, "n", null)),
+      kpi("Error rate", pct(k.error_rate), delta(k.error_rate, k.error_rate_prev, "rate", true)),
+      kpi("p95 latency", ms(k.p95_ms), delta(k.p95_ms, k.p95_ms_prev, "n", true)),
+      kpi("Clients", num(k.clients), delta(k.clients, k.clients_prev, "n", null))));
+    out.push(chart(d.series || {}, false));
+    if ((d.findings || []).length) {
+      out.push(h("h3", null, "Findings"), h("ul", { class: "findings" }, d.findings.map((f) =>
+        h("li", null, h("span", { class: "sev sev-" + f.severity, title: f.severity }), h("span", null, f.message)))));
+    }
+    const tools = d.tools || [];
+    if (tools.length) {
+      const top = Math.max(1, ...tools.map((t) => t.calls));
+      out.push(h("h3", null, "Top tools"), h("ul", { class: "list" }, tools.map((t) => h("li", null,
+        h(state.canCall ? "button" : "div", { class: "item", onclick: state.canCall ? () => {
+          touch();
+          load("tool", { server_id: d.server.id, tool: t.key, last: d.last }, true).then((ok) => {
+            if (ok) tellModel(`The person opened the Sancho details of the ${t.key} tool on ${d.server.name}.`);
+          });
+        } : null },
+          h("span", { class: "name ellipsis grow" }, t.key),
+          h("span", { class: "meter", "aria-hidden": "true" }, h("span", { style: `width:${Math.round((t.calls / top) * 100)}%` })),
+          h("span", { class: "num" }, num(t.calls)),
+          h("span", { class: "num" + (t.error_rate >= 0.05 ? " err" : ""), style: "min-width:44px;text-align:right" }, pct(t.error_rate)),
+          state.canCall ? h("span", { class: "chev", "aria-hidden": "true" }, "›") : null)))));
+    }
+    const explain = h("button", { class: "link", onclick: () =>
+      ask(`Explain the health of my MCP server ${d.server.name} over the last ${d.last} (Sancho) and what I should fix first.`) }, "Ask Claude");
+    out.push(footer(d, explain));
+    return out;
+  }
+
+  function toolView(d) {
+    const k = d.kpis || {};
+    const out = [header(d, d.tool), toolbar(d)];
+    if (state.error) out.push(h("div", { class: "banner", role: "status" }, state.error));
+    out.push(h("div", { class: "kpis" },
+      kpi("Calls", num(k.calls), delta(k.calls, k.calls_prev, "n", null)),
+      kpi("Error rate", pct(k.error_rate), delta(k.error_rate, k.error_rate_prev, "rate", true)),
+      kpi("p95 latency", ms(k.p95_ms), delta(k.p95_ms, k.p95_ms_prev, "n", true)),
+      kpi("p50 / p99", ms(k.p50_ms) + " / " + ms(k.p99_ms), ["", ""], true)));
+    if (!k.calls) {
+      out.push(h("div", { class: "empty" }, `${d.tool} was not called in the last ${d.last}.`), footer(d));
+      return out;
+    }
+    out.push(chart(d.series || {}, true));
+    if ((d.errors || []).length) {
+      out.push(h("h3", null, "Top errors"), h("ul", { class: "list" }, d.errors.map((e) => h("li", null,
+        h("div", { class: "item", style: "align-items:flex-start" },
+          h("span", { class: "grow" }, h("span", { class: "err", style: "font-size:12px;font-weight:600" }, e.status.replace("_", " ")),
+            h("div", { class: "pattern" }, e.pattern)),
+          h("span", { class: "num" }, "×" + num(e.count)))))));
+    }
+    const flow = (title, rows) => h("div", null, h("h3", null, title), rows.length
+      ? h("ul", { class: "list" }, rows.map((r) => h("li", null, h("div", { class: "item" },
+          h("span", { class: "name ellipsis grow" }, r.key), h("span", { class: "num" }, num(r.count))))))
+      : h("div", { class: "subtitle" }, "—"));
+    if ((d.before || []).length || (d.after || []).length) {
+      out.push(h("div", { class: "cols" }, flow("Called after", d.before || []), flow("Followed by", d.after || [])));
+    }
+    if ((d.clients || []).length) {
+      out.push(h("h3", null, "Clients"), h("ul", { class: "list" }, d.clients.map((c) => h("li", null, h("div", { class: "item" },
+        h("span", { class: "ellipsis grow" }, c.key || "(unknown)"), h("span", { class: "num" }, num(c.calls)),
+        h("span", { class: "num" + (c.error_rate >= 0.05 ? " err" : ""), style: "min-width:44px;text-align:right" }, pct(c.error_rate)))))));
+    }
+    const askBtn = h("button", { class: "link", onclick: () => ask(k.errors
+      ? `Why does the ${d.tool} tool of ${d.server.name} fail? Investigate its errors over the last ${d.last} with Sancho.`
+      : `How is the ${d.tool} tool of ${d.server.name} used over the last ${d.last}? Summarize it with Sancho.`) }, "Ask Claude");
+    out.push(footer(d, askBtn));
+    return out;
+  }
+
+  // ---- Size reporting and start-up ----
+  let lastH = 0;
+  new ResizeObserver(() => {
+    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height !== lastH) { lastH = height; notify("ui/notifications/size-changed", { width: document.documentElement.scrollWidth, height }); }
+  }).observe(document.documentElement);
+  for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, touch, { passive: true });
+
+  request("ui/initialize", {
+    appInfo: { name: "sancho-dashboard", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+    protocolVersion: PROTOCOL,
+  }).then((r) => {
+    hostCtx = (r && r.hostContext) || {};
+    hostCaps = (r && r.hostCapabilities) || {};
+    if (hostCaps && Object.keys(hostCaps).length && !hostCaps.serverTools) { state.canCall = false; state.live = false; }
+    applyContext(hostCtx);
+    notify("ui/notifications/initialized", {});
+  }).catch(() => applyContext({}));
+})();
+</script>
+</body>
+</html>

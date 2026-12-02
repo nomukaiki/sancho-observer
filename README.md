@@ -14,7 +14,8 @@ Sancho is open source under the [Apache License 2.0](LICENSE). Contributions are
 see [CONTRIBUTING.md](CONTRIBUTING.md). This repository is the engine; hosted offerings
 build on it through the extension points described in [docs/open-core.md](docs/open-core.md).
 
-- **Sancho MCP server** at `https://<domain>/mcp`: agents query analytics and build dashboards,
+- **Sancho MCP server** at `https://<domain>/mcp`: agents query analytics, get health reports
+  and error investigations, show live dashboards inline in the chat (MCP Apps) and build dashboards,
   signing in with the same account as the web app ([docs/mcp-server.md](docs/mcp-server.md)).
 
 See [docs/architecture.md](docs/architecture.md) for the diagram and data flow.
