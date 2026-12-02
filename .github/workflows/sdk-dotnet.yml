@@ -1,0 +1,45 @@
+name: sdk-dotnet
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sdk/dotnet/**"
+      - ".github/workflows/sdk-dotnet.yml"
+  pull_request:
+    paths:
+      - "sdk/dotnet/**"
+      - ".github/workflows/sdk-dotnet.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: sdk/dotnet
+
+jobs:
+  build-test-pack:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore
+        run: dotnet restore Sancho.Observer.sln
+      - name: Build (warnings as errors)
+        run: dotnet build Sancho.Observer.sln -c Release --no-restore -warnaserror
+      - name: Test
+        run: dotnet test --solution Sancho.Observer.sln -c Release --no-build
+      - name: Pack
+        run: dotnet pack src/Sancho.Observer/Sancho.Observer.csproj -c Release --no-build -o artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget
+          path: sdk/dotnet/artifacts/*
