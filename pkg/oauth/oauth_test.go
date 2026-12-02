@@ -204,6 +204,12 @@ func TestMetadataDocumentValidation(t *testing.T) {
 	if err := good.validate(); err != nil {
 		t.Fatal(err)
 	}
+	// Claude's document lists a grant type we never issue; it must not make the client unknown.
+	claude := clientMetadata{RedirectURIs: []string{"https://claude.ai/api/mcp/auth_callback"}, TokenEndpointAuthMethod: "none",
+		GrantTypes: []string{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}}
+	if err := claude.validate(); err != nil {
+		t.Fatalf("extra grant type rejected: %v", err)
+	}
 	bad := []clientMetadata{
 		{RedirectURIs: nil},
 		{RedirectURIs: []string{"http://evil.example/cb"}},
