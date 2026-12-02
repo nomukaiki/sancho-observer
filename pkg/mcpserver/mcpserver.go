@@ -74,6 +74,10 @@ type Options struct {
 	// windmill logo served by the engine's web UI; an empty non-nil slice reports none.
 	Icons  []mcp.Icon
 	Logger *slog.Logger
+	// Observer, when set, is told about the MCP server and every request it answers, for
+	// example to report the Sancho MCP server's own usage to a Sancho collector. Observe
+	// gets the request context with the caller's account.Principal.
+	Observer mcp.Observer
 }
 
 // Register adds the OAuth endpoints and the MCP endpoint to mux.
@@ -115,6 +119,7 @@ func Register(mux *http.ServeMux, o Options) error {
 		},
 		ResourceMetadataURL: o.OAuth.ResourceMetadataURL(),
 		Logger:              log.With("component", "mcp"),
+		Observer:            o.Observer,
 	})
 	if err != nil {
 		return err
