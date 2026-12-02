@@ -126,6 +126,11 @@ lack the scope: the tools answer `insufficient_scope` and the client asks to app
 | `POST /oauth/revoke` | Token revocation |
 | `/oauth/login` | Admin-token sign-in page (single-tenant build only) |
 
+`serverInfo.icons` points clients to the windmill logo served by the web UI on the same
+origin: `<origin>/icon-256.png` first (PNG, which every client renders), then
+`<origin>/logo.svg`. Clients fetch it themselves, so it must be reachable without signing in.
+Distributions can report other icons with `mcpserver.Options.Icons`.
+
 Clients may also identify themselves with a Client ID Metadata Document (an https
 `client_id`); Sancho fetches it from public addresses only.
 

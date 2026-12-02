@@ -15,7 +15,9 @@ type ctxKey struct{}
 func testServer(t *testing.T) *Server {
 	t.Helper()
 	s, err := NewServer(Options{
-		Info:           Implementation{Name: "test", Version: "1.0.0"},
+		Info: Implementation{Name: "test", Version: "1.0.0", Icons: []Icon{
+			{Src: "https://app.example.com/icon-256.png", MimeType: "image/png", Sizes: []string{"256x256"}},
+		}},
 		Instructions:   "hello",
 		AllowedOrigins: []string{"https://app.example.com"},
 		Scopes: func(ctx context.Context) []string {
@@ -96,6 +98,9 @@ func TestLegacyInitializeAndCall(t *testing.T) {
 	if r.header.Get("Mcp-Session-Id") != "" {
 		t.Fatal("stateless server must not issue sessions")
 	}
+	if icon := firstIcon(resultOf(r)["serverInfo"]); icon["src"] != "https://app.example.com/icon-256.png" || icon["mimeType"] != "image/png" {
+		t.Fatalf("serverInfo.icons: %v", resultOf(r)["serverInfo"])
+	}
 	r = do(t, s, "POST", nil, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2099-01-01","capabilities":{},"clientInfo":{"name":"new"}}}`)
 	if resultOf(r)["protocolVersion"] != Version20251125 {
 		t.Fatalf("unknown version must negotiate to latest legacy: %v", r.body)
@@ -124,8 +129,8 @@ func TestModernDiscoverAndList(t *testing.T) {
 	if v := res["supportedVersions"].([]any); v[0] != Version20260728 {
 		t.Fatalf("supportedVersions: %v", v)
 	}
-	if _, ok := res["_meta"].(map[string]any)[MetaServerInfo]; !ok {
-		t.Fatalf("serverInfo missing: %v", res)
+	if info, ok := res["_meta"].(map[string]any)[MetaServerInfo]; !ok || firstIcon(info)["src"] == nil {
+		t.Fatalf("serverInfo with icons missing: %v", res)
 	}
 	r = do(t, s, "POST", modern("tools/list", ""), `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+meta+`}}`)
 	tools := resultOf(r)["tools"].([]any)
@@ -270,4 +275,14 @@ func TestResourcesAndRichResults(t *testing.T) {
 		m["k"] != "v" || m[MetaServerInfo] == nil {
 		t.Fatalf("rich result: %v", res)
 	}
+}
+
+func firstIcon(serverInfo any) map[string]any {
+	info, _ := serverInfo.(map[string]any)
+	icons, _ := info["icons"].([]any)
+	if len(icons) == 0 {
+		return map[string]any{}
+	}
+	icon, _ := icons[0].(map[string]any)
+	return icon
 }
