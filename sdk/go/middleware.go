@@ -63,8 +63,9 @@ func (c *Client) Middleware() mcp.Middleware {
 				return next(ctx, method, req)
 			}
 			start := time.Now()
+			ctx, ids := withIdentityHolder(ctx)
 			res, err := next(ctx, method, req)
-			c.observe(ctx, method, req, res, err, start, time.Since(start))
+			c.observe(ctx, method, req, res, err, start, time.Since(start), ids)
 			return res, err
 		}
 	}
@@ -112,9 +113,11 @@ const (
 	responseEnvelope = len(`{"jsonrpc":"2.0","id":1,"result":}`)
 )
 
-func (c *Client) observe(ctx context.Context, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration) {
+func (c *Client) observe(ctx context.Context, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration, ids *identityHolder) {
 	defer c.recoverPanic("middleware")
 	e := Event{StartTime: start, Duration: d, Method: method, Transport: c.cfg.transport}
+	id := mergeIdentity(c.resolveIdentity(ctx, req), ids.get())
+	e.UserID, e.AccountID, e.Traits = id.UserID, id.AccountID, id.Traits
 
 	var params mcp.Params
 	if req != nil && !isNil(req.GetParams()) {

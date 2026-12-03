@@ -24,6 +24,13 @@ export interface ClientOptions {
   requestTimeoutMs?: number;
   /** Replaces the global `fetch` (tests, proxies). */
   fetch?: typeof fetch;
+  /**
+   * Hash `userId` and `accountId` before sending (HMAC-SHA256 with `identitySalt`, else SHA-256).
+   * Default true. Set to false to send the raw ids (no env var on purpose).
+   */
+  hashIdentities?: boolean;
+  /** Secret, stable key for hashing user/account ids. Env: `SANCHO_IDENTITY_SALT`. Recommended. */
+  identitySalt?: string;
 }
 
 export interface ResolvedConfig {
@@ -39,6 +46,8 @@ export interface ResolvedConfig {
   maxQueueSize: number;
   requestTimeoutMs: number;
   fetch: typeof fetch | undefined;
+  hashIdentities: boolean;
+  identitySalt: string | undefined;
 }
 
 export function resolveConfig(options: ClientOptions = {}, env: NodeJS.ProcessEnv = process.env): ResolvedConfig {
@@ -55,6 +64,9 @@ export function resolveConfig(options: ClientOptions = {}, env: NodeJS.ProcessEn
     maxQueueSize: positive(options.maxQueueSize, 10_000),
     requestTimeoutMs: positive(options.requestTimeoutMs, 10_000),
     fetch: options.fetch,
+    hashIdentities: options.hashIdentities ?? true,
+    // Not trimmed: the salt is an HMAC key and must match the other SDKs byte for byte.
+    identitySalt: options.identitySalt || env.SANCHO_IDENTITY_SALT || undefined,
   };
 }
 
