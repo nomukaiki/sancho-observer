@@ -48,6 +48,9 @@ const (
 	// AnalyticsServiceGetToolTransitionsProcedure is the fully-qualified name of the AnalyticsService's
 	// GetToolTransitions RPC.
 	AnalyticsServiceGetToolTransitionsProcedure = "/sancho.monitor.v1.AnalyticsService/GetToolTransitions"
+	// AnalyticsServiceGetToolUsabilityProcedure is the fully-qualified name of the AnalyticsService's
+	// GetToolUsability RPC.
+	AnalyticsServiceGetToolUsabilityProcedure = "/sancho.monitor.v1.AnalyticsService/GetToolUsability"
 	// AnalyticsServiceListEventsProcedure is the fully-qualified name of the AnalyticsService's
 	// ListEvents RPC.
 	AnalyticsServiceListEventsProcedure = "/sancho.monitor.v1.AnalyticsService/ListEvents"
@@ -65,6 +68,10 @@ type AnalyticsServiceClient interface {
 	GetCatalogUsage(context.Context, *connect.Request[v1.GetCatalogUsageRequest]) (*connect.Response[v1.GetCatalogUsageResponse], error)
 	// Which tool is called after which, within the same session/trace.
 	GetToolTransitions(context.Context, *connect.Request[v1.GetToolTransitionsRequest]) (*connect.Response[v1.GetToolTransitionsResponse], error)
+	// How well agents understand each tool: invalid params, retries and hops to other tools
+	// after failures, input_required, result size, and catalog changes with before/after
+	// metrics (ADR 0013).
+	GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error)
 	// Raw events, newest first.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 }
@@ -110,6 +117,12 @@ func NewAnalyticsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(analyticsServiceMethods.ByName("GetToolTransitions")),
 			connect.WithClientOptions(opts...),
 		),
+		getToolUsability: connect.NewClient[v1.GetToolUsabilityRequest, v1.GetToolUsabilityResponse](
+			httpClient,
+			baseURL+AnalyticsServiceGetToolUsabilityProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("GetToolUsability")),
+			connect.WithClientOptions(opts...),
+		),
 		listEvents: connect.NewClient[v1.ListEventsRequest, v1.ListEventsResponse](
 			httpClient,
 			baseURL+AnalyticsServiceListEventsProcedure,
@@ -126,6 +139,7 @@ type analyticsServiceClient struct {
 	getBreakdown       *connect.Client[v1.GetBreakdownRequest, v1.GetBreakdownResponse]
 	getCatalogUsage    *connect.Client[v1.GetCatalogUsageRequest, v1.GetCatalogUsageResponse]
 	getToolTransitions *connect.Client[v1.GetToolTransitionsRequest, v1.GetToolTransitionsResponse]
+	getToolUsability   *connect.Client[v1.GetToolUsabilityRequest, v1.GetToolUsabilityResponse]
 	listEvents         *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
 }
 
@@ -154,6 +168,11 @@ func (c *analyticsServiceClient) GetToolTransitions(ctx context.Context, req *co
 	return c.getToolTransitions.CallUnary(ctx, req)
 }
 
+// GetToolUsability calls sancho.monitor.v1.AnalyticsService.GetToolUsability.
+func (c *analyticsServiceClient) GetToolUsability(ctx context.Context, req *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error) {
+	return c.getToolUsability.CallUnary(ctx, req)
+}
+
 // ListEvents calls sancho.monitor.v1.AnalyticsService.ListEvents.
 func (c *analyticsServiceClient) ListEvents(ctx context.Context, req *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
 	return c.listEvents.CallUnary(ctx, req)
@@ -171,6 +190,10 @@ type AnalyticsServiceHandler interface {
 	GetCatalogUsage(context.Context, *connect.Request[v1.GetCatalogUsageRequest]) (*connect.Response[v1.GetCatalogUsageResponse], error)
 	// Which tool is called after which, within the same session/trace.
 	GetToolTransitions(context.Context, *connect.Request[v1.GetToolTransitionsRequest]) (*connect.Response[v1.GetToolTransitionsResponse], error)
+	// How well agents understand each tool: invalid params, retries and hops to other tools
+	// after failures, input_required, result size, and catalog changes with before/after
+	// metrics (ADR 0013).
+	GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error)
 	// Raw events, newest first.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 }
@@ -212,6 +235,12 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 		connect.WithSchema(analyticsServiceMethods.ByName("GetToolTransitions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	analyticsServiceGetToolUsabilityHandler := connect.NewUnaryHandler(
+		AnalyticsServiceGetToolUsabilityProcedure,
+		svc.GetToolUsability,
+		connect.WithSchema(analyticsServiceMethods.ByName("GetToolUsability")),
+		connect.WithHandlerOptions(opts...),
+	)
 	analyticsServiceListEventsHandler := connect.NewUnaryHandler(
 		AnalyticsServiceListEventsProcedure,
 		svc.ListEvents,
@@ -230,6 +259,8 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 			analyticsServiceGetCatalogUsageHandler.ServeHTTP(w, r)
 		case AnalyticsServiceGetToolTransitionsProcedure:
 			analyticsServiceGetToolTransitionsHandler.ServeHTTP(w, r)
+		case AnalyticsServiceGetToolUsabilityProcedure:
+			analyticsServiceGetToolUsabilityHandler.ServeHTTP(w, r)
 		case AnalyticsServiceListEventsProcedure:
 			analyticsServiceListEventsHandler.ServeHTTP(w, r)
 		default:
@@ -259,6 +290,10 @@ func (UnimplementedAnalyticsServiceHandler) GetCatalogUsage(context.Context, *co
 
 func (UnimplementedAnalyticsServiceHandler) GetToolTransitions(context.Context, *connect.Request[v1.GetToolTransitionsRequest]) (*connect.Response[v1.GetToolTransitionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.GetToolTransitions is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.GetToolUsability is not implemented"))
 }
 
 func (UnimplementedAnalyticsServiceHandler) ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {

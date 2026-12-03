@@ -351,6 +351,10 @@ func TestTenantIsolation(t *testing.T) {
 			_, err := bob.stats.ListEvents(ctx, connect.NewRequest(&monitorv1.ListEventsRequest{ServerId: srvA}))
 			return err
 		},
+		"GetToolUsability": func() error {
+			_, err := bob.stats.GetToolUsability(ctx, connect.NewRequest(&monitorv1.GetToolUsabilityRequest{ServerId: srvA}))
+			return err
+		},
 		"StreamEvents": func() error {
 			sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
