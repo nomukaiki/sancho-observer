@@ -137,6 +137,7 @@ func newEnv(t *testing.T) *env {
 		AccountLimits: testLimits{},
 		// Like a hosted distribution; the stock monitor keeps a single organization.
 		AllowCreateOrganization: true,
+		InvitationURL:           func(id uuid.UUID) string { return "https://app.test/join/" + id.String() },
 	}))
 	t.Cleanup(srv.Close)
 	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store}
@@ -625,9 +626,16 @@ func TestOnboardingAndInvitations(t *testing.T) {
 	if err != nil || inv.Msg.GetInvitation().GetEmail() != "bob@example.com" {
 		t.Fatalf("re-invite: %v %v", inv, err)
 	}
+	wantURL := "https://app.test/join/" + inv.Msg.GetInvitation().GetId()
+	if got := inv.Msg.GetInvitation().GetUrl(); got != wantURL {
+		t.Fatalf("created invitation url = %q, want %q", got, wantURL)
+	}
 	list, err := ann.acct.ListInvitations(ctx, connect.NewRequest(&accountv1.ListInvitationsRequest{}))
 	if err != nil || len(list.Msg.GetInvitations()) != 1 {
 		t.Fatalf("a re-invite replaces the open invitation: %v %v", list, err)
+	}
+	if got := list.Msg.GetInvitations()[0].GetUrl(); got != wantURL {
+		t.Fatalf("listed invitation url = %q, want %q", got, wantURL)
 	}
 	// Seats: 1 member + bob's invitation + carl's = 3; a fourth is refused.
 	carlInv, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "carl@example.com"}))
@@ -649,7 +657,8 @@ func TestOnboardingAndInvitations(t *testing.T) {
 	// Bob signs up: he sees the invitation; nobody else can accept it.
 	bob := e.signedIn("bob@example.com")
 	me, err = bob.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
-	if err != nil || len(me.Msg.GetInvitations()) != 1 || me.Msg.GetInvitations()[0].GetOrganization().GetName() != "Acme" {
+	if err != nil || len(me.Msg.GetInvitations()) != 1 || me.Msg.GetInvitations()[0].GetOrganization().GetName() != "Acme" ||
+		me.Msg.GetInvitations()[0].GetUrl() != "" {
 		t.Fatalf("bob's invitations: %v %v", me, err)
 	}
 	accept := &accountv1.AcceptInvitationRequest{Id: inv.Msg.GetInvitation().GetId()}

@@ -29,8 +29,11 @@ organization and member management belongs in the engine; how users sign in does
 3. **Invitations** (`org_invitations`, Postgres 0005) are addressed to an e-mail address and
    created by owners (`CreateInvitation`, `ListInvitations`, `RevokeInvitation`). They expire
    after 14 days; a new invitation to the same address replaces the open one. The engine sends
-   no e-mail and issues no link: the invitee signs in and sees their open invitations in
-   `GetCurrentUserResponse.invitations`, then calls `AcceptInvitation`. This relies on
+   no e-mail: the invitee signs in and sees their open invitations in
+   `GetCurrentUserResponse.invitations`, then calls `AcceptInvitation`. A distribution may set
+   `monitor.Options.InvitationURL` to give owners a link per invitation (`Invitation.url`) to
+   send themselves, for example a page that preselects the invited account at sign-in; the
+   link grants nothing by itself. Without it the web UI offers its own address. This relies on
    `Principal.Email` being an address the distribution verified, which is now part of the
    `Principal` contract. Accepting locks the invitation row, so it works once, and never lowers
    an existing member's role.

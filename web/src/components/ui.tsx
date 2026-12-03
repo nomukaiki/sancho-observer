@@ -36,22 +36,23 @@ export function Card({ title, hint, children, flush }: { title?: string; hint?: 
   );
 }
 
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label = "Copy", className }: { text: string; label?: string; className?: string }) {
   return (
     <button
       type="button"
+      className={className}
       onClick={(e) => {
         const btn = e.currentTarget;
         navigator.clipboard?.writeText(text).then(
           () => {
             btn.textContent = "Copied";
-            setTimeout(() => (btn.textContent = "Copy"), 1500);
+            setTimeout(() => (btn.textContent = label), 1500);
           },
           () => undefined,
         );
       }}
     >
-      Copy
+      {label}
     </button>
   );
 }

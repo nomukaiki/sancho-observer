@@ -74,6 +74,12 @@ type Options struct {
 	// (AccountService.CreateOrganization). False, the default, keeps a deployment to its single
 	// default organization, which owners can rename.
 	AllowCreateOrganization bool
+
+	// InvitationURL, if set, returns the link an invitee opens to sign in and accept
+	// invitation id, for example a sign-in page that preselects the invited account. Owners
+	// see it next to each pending invitation so they can share it themselves. Nil: no link;
+	// the invitee signs in on the web UI and finds the invitation there.
+	InvitationURL func(id uuid.UUID) string
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService,
@@ -99,7 +105,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization), opts...))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).WithInvitationURL(o.InvitationURL), opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)
 	}
