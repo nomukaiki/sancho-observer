@@ -166,6 +166,8 @@ func (c *Client) observe(ctx context.Context, method string, req mcp.Request, re
 				e.Transport = TransportStreamableHTTP
 			}
 			e.SessionKey = extra.Header.Get("Mcp-Session-Id")
+			// Lets the collector identify the client when the request does not (stateless HTTP).
+			e.UserAgent = extra.Header.Get("User-Agent")
 		}
 		if e.SessionKey == "" {
 			if s, ok := req.GetSession().(interface{ ID() string }); ok && !isNil(s) {

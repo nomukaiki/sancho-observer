@@ -26,7 +26,7 @@ const insertEvents = `INSERT INTO events (
 	request_bytes, response_bytes,
 	sdk_name, sdk_version, sdk_language, server_name, server_version, instance_id,
 	attributes, resource_attributes, arguments_json, result_json, payload_truncated,
-	retention_days, rollup_retention_days)`
+	retention_days, rollup_retention_days, user_agent, client_inferred)`
 
 const insertCatalog = `INSERT INTO catalog_snapshots (server_id, hash, time, tools_json, prompts_json, resources_json, retention_days)`
 
@@ -46,12 +46,13 @@ type Service struct {
 	verifier Verifier
 	ch       driver.Conn
 	log      *slog.Logger
+	hints    *clientHints
 }
 
 var _ collectorv1connect.CollectorServiceHandler = (*Service)(nil)
 
 func NewService(v Verifier, ch driver.Conn, log *slog.Logger) *Service {
-	return &Service{verifier: v, ch: ch, log: log}
+	return &Service{verifier: v, ch: ch, log: log, hints: newClientHints()}
 }
 
 func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.ExportRequest]) (*connect.Response[collectorv1.ExportResponse], error) {
@@ -85,6 +86,7 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 		}
 		rows = append(rows, r)
 	}
+	s.hints.resolve(sid, rows)
 
 	// Async inserts let ClickHouse merge many small SDK batches into larger parts;
 	// waiting for them keeps the acknowledgement durable.
@@ -124,7 +126,7 @@ func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Ide
 			trunc(res.GetSdkName(), maxShortLen), trunc(res.GetSdkVersion(), maxShortLen), trunc(res.GetSdkLanguage(), maxShortLen),
 			trunc(res.GetServerName(), maxShortLen), trunc(res.GetServerVersion(), maxShortLen), trunc(res.GetInstanceId(), maxShortLen),
 			r.Attributes, resAttrs, r.ArgumentsJSON, r.ResultJSON, r.PayloadTruncated,
-			ident.EventRetentionDays, ident.RollupRetentionDays,
+			ident.EventRetentionDays, ident.RollupRetentionDays, r.UserAgent, r.ClientInferred,
 		); err != nil {
 			_ = batch.Abort()
 			return err

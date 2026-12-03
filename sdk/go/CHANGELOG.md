@@ -4,6 +4,10 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ## [Unreleased]
 
+### Added
+
+- `Event.UserAgent`: the middleware records the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
+
 ## [0.1.0]
 
 ### Added

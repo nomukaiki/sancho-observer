@@ -263,6 +263,9 @@ func TestInstrumentStreamableHTTP(t *testing.T) {
 		if e.Transport != TransportStreamableHTTP || e.Client == nil || e.Client.Name != "http-agent" {
 			t.Errorf("event: %+v client=%+v", e, e.Client)
 		}
+		if !strings.HasPrefix(e.UserAgent, "Go-http-client/") {
+			t.Errorf("user agent = %q, want the HTTP client's", e.UserAgent)
+		}
 		if e.ProtocolVersion == "2025-11-25" && e.SessionKey == "" {
 			t.Error("2025-11-25 session over HTTP should use Mcp-Session-Id as the session key")
 		}

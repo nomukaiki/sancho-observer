@@ -115,6 +115,10 @@ internal sealed class McpObserver
         // Session: Mcp-Session-Id over HTTP; one stdio process serves one client.
         e.SessionKey = TryGet(() => context.Server.SessionId)
             ?? (e.Transport == McpTransport.Stdio ? _client.InstanceId : null);
+        if (e.Transport != McpTransport.Stdio)
+        {
+            e.UserAgent = HttpUserAgent.Get(TryGet(() => context.Services));
+        }
 
         // Trace context: _meta.traceparent, else the ambient Activity, else new ids.
         if (TraceParent.TryParse((meta?["traceparent"] as JsonValue)?.ToString(), out var traceId, out var parentSpanId))

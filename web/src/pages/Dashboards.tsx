@@ -4,11 +4,12 @@ import { useAsync } from "../useAsync";
 import { navigate } from "../router";
 import { Card, CopyButton, ErrorNotice, StatusBadge } from "../components/ui";
 import { BarList } from "../components/BarList";
+import { UNIDENTIFIED, UNIDENTIFIED_HINT } from "../clients";
 import { LineChart } from "../components/LineChart";
 import { RANGES, RangePicker } from "../filters";
 import { seriesColor } from "../colors";
 import { ago, bytes, ms, num, pct, short, time } from "../format";
-import type { Stats, TimeRange } from "../gen/sancho/monitor/v1/analytics_pb";
+import { Dimension, type Stats, type TimeRange } from "../gen/sancho/monitor/v1/analytics_pb";
 import { Metric, WidgetType, type Dashboard, type Widget } from "../gen/sancho/monitor/v1/dashboards_pb";
 
 const mcpURL = `${window.location.origin}/mcp`;
@@ -278,7 +279,7 @@ function WidgetBody({ w, serverId, range }: { w: Widget; serverId: string; range
         format={formatMetric(w.metric)}
         series={series.map((s) => ({
           key: s.key,
-          label: s.key || (w.dimension ? "(none)" : metricLabel[w.metric]),
+          label: s.key || (w.dimension === Dimension.CLIENT_NAME ? UNIDENTIFIED : w.dimension ? "(none)" : metricLabel[w.metric]),
           color: seriesColor(`dash-${w.id}`, s.key),
           values: s.points.map((p) => (isLatency(w.metric) && !Number(p.stats?.calls ?? 0) ? null : statValue(p.stats, w.metric))),
         }))}
@@ -287,7 +288,11 @@ function WidgetBody({ w, serverId, range }: { w: Widget; serverId: string; range
   }
   if (r.breakdown) {
     const rows = [...r.breakdown.rows].sort((a, b) => statValue(b.stats, w.metric) - statValue(a.stats, w.metric));
-    return <div className="flush-body"><BarList keyLabel="Value" rows={rows} /></div>;
+    return <div className="flush-body"><BarList
+          keyLabel="Value"
+          rows={rows}
+          {...(w.dimension === Dimension.CLIENT_NAME ? { noneLabel: UNIDENTIFIED, noneHint: UNIDENTIFIED_HINT } : {})}
+        /></div>;
   }
   if (r.transitions) {
     return (

@@ -53,6 +53,8 @@ export interface McpEvent {
   responseBytes?: number;
   attributes?: Record<string, string>;
   payload?: Payload;
+  /** HTTP User-Agent of the request (HTTP transports only). */
+  userAgent?: string;
 }
 
 export interface Resource {

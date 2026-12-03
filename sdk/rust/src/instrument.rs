@@ -126,6 +126,7 @@ struct Pending {
     protocol_version: String,
     transport: Transport,
     session_key: String,
+    user_agent: String,
     trace_id: String,
     span_id: String,
     parent_span_id: String,
@@ -296,6 +297,17 @@ impl<S: ServerHandler> Instrumented<S> {
                 .to_owned(),
             None => self.connection_key.clone(),
         };
+        // Lets the collector identify the client when the request does not (stateless HTTP,
+        // where only `initialize` carries clientInfo).
+        let user_agent = parts
+            .and_then(|p| p.headers.get(http::header::USER_AGENT))
+            .and_then(|v| v.to_str().ok())
+            .map(|v| {
+                let mut ua = v.trim().to_owned();
+                truncate_utf8(&mut ua, MAX_USER_AGENT_BYTES);
+                ua
+            })
+            .unwrap_or_default();
 
         let traceparent = context
             .meta
@@ -332,6 +344,7 @@ impl<S: ServerHandler> Instrumented<S> {
                 .unwrap_or_default(),
             transport,
             session_key,
+            user_agent,
             trace_id,
             span_id: new_span_id(),
             parent_span_id,
@@ -432,6 +445,7 @@ impl<S: ServerHandler> Instrumented<S> {
             response_bytes: clamp_u32(response_bytes),
             attributes: Default::default(),
             payload,
+            user_agent: p.user_agent,
         });
     }
 
@@ -544,6 +558,9 @@ macro_rules! observed_list {
         result
     }};
 }
+
+/// Longest User-Agent sent to the collector.
+const MAX_USER_AGENT_BYTES: usize = 256;
 
 const NO_PARAMS: Option<&()> = None;
 

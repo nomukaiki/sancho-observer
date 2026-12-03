@@ -381,6 +381,7 @@ mod http {
             .header("MCP-Protocol-Version", "2026-07-28")
             .header("Mcp-Method", "tools/call")
             .header("Mcp-Name", "echo")
+            .header("User-Agent", "stateless-agent/1.0 (test)")
             .body(
                 json!({"jsonrpc": "2.0", "id": "a-1", "method": "tools/call", "params": {
                 "name": "echo", "arguments": {"text": "stateless"},
@@ -407,6 +408,7 @@ mod http {
         assert_eq!(call["protocolVersion"], "2026-07-28");
         assert_eq!(call["transport"], "TRANSPORT_STREAMABLE_HTTP");
         assert_eq!(call["jsonrpcRequestId"], "a-1");
+        assert_eq!(call["userAgent"], "stateless-agent/1.0 (test)");
         assert_eq!(call["status"], "CALL_STATUS_OK");
     }
 }

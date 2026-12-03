@@ -114,6 +114,11 @@ message McpEvent {
 
   // Opt-in only (SANCHO_CAPTURE_PAYLOADS). Already redacted and truncated by the SDK.
   optional Payload payload = 20;
+
+  // HTTP User-Agent header of the request, as received (HTTP transports only). Used by the
+  // collector to identify the client when `client` is empty: with stateless HTTP and
+  // pre-2026-07-28 clients, only the `initialize` request carries clientInfo.
+  string user_agent = 21;
 }
 
 message Payload {

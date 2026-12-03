@@ -267,6 +267,8 @@ def test_streamable_http(collector: FakeCollector, http_server: tuple[str, Any],
     assert call["target"] == "search_issues"
     assert call["status"] == "CALL_STATUS_OK"
     assert call["traceId"] == "4bf92f3577b34da6a3ce929d0e0e4736"
+    # The HTTP client's User-Agent, for the collector to identify clients of stateless servers.
+    assert call["userAgent"].startswith("python-httpx")
     if mode == "legacy":
         # Mcp-Session-Id is assigned on initialize and carried by every later request.
         assert call["sessionKey"]

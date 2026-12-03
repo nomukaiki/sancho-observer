@@ -71,6 +71,7 @@ interface Pending {
   parentSpanId: string | undefined;
   sessionKey: string | undefined;
   requestBytes: number;
+  userAgent: string | undefined;
 }
 interface Session {
   transport: TransportLike;
@@ -265,6 +266,8 @@ class Instrumentation {
       parentSpanId: trace?.parentSpanId,
       sessionKey,
       requestBytes: jsonBytes(msg),
+      // Lets the collector identify the client when the request does not (stateless HTTP).
+      userAgent: userAgent(headers),
     };
     const key = idKey(msg.id);
     session.pending.set(key, pending);
@@ -342,6 +345,7 @@ class Instrumentation {
       requestBytes: p.requestBytes,
       responseBytes: response ? jsonBytes(response) : undefined,
       attributes: this.options.eventAttributes && { ...this.options.eventAttributes },
+      userAgent: p.userAgent,
     };
     if (this.client.config.capturePayloads) {
       const args = p.method === 'tools/call' ? p.params?.arguments : withoutMeta(p.params);
@@ -465,6 +469,13 @@ function header(headers: Record<string, string | string[] | undefined> | undefin
   const v = headers?.[name];
   const s = Array.isArray(v) ? v[0] : v;
   return s ? s : undefined;
+}
+
+const MAX_USER_AGENT_BYTES = 256;
+
+function userAgent(headers: Record<string, string | string[] | undefined> | undefined): string | undefined {
+  const ua = header(headers, 'user-agent')?.trim();
+  return ua ? truncateUtf8(ua, MAX_USER_AGENT_BYTES).text : undefined;
 }
 
 function jsonBytes(v: unknown): number {

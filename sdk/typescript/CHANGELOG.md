@@ -11,6 +11,7 @@ All notable changes to the `sancho-observer` npm package. Versions follow
   input required, cancelled, timeout), duration, client info (`_meta` or `initialize`),
   protocol version, transport, W3C trace ids (`_meta.traceparent` or generated), session key,
   request/response sizes.
+- The HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
 - Catalog snapshots (tools, prompts, resources, templates) at start-up and on list changes.
 - Opt-in payload capture, redacted and truncated to 64 KiB.
 - Batching (2 s / 100 events, max 1000 per request), bounded queue, retries with the same

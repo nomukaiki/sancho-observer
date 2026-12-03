@@ -7,6 +7,7 @@ import { LineChart } from "../components/LineChart";
 import { Card, ErrorNotice, StatTile } from "../components/ui";
 import { FilterChips, RangePicker, withFilter, type FilterInit } from "../filters";
 import { seriesColor } from "../colors";
+import { UNIDENTIFIED, UNIDENTIFIED_HINT } from "../clients";
 import { ms, num, pct, short } from "../format";
 
 export function Overview({ serverId }: { serverId: string }) {
@@ -50,7 +51,7 @@ export function Overview({ serverId }: { serverId: string }) {
       times,
       series: series.map((s) => ({
         key: s.key,
-        label: s.key || "(unknown)",
+        label: s.key || UNIDENTIFIED,
         color: seriesColor("client", s.key),
         values: s.points.map((p) => Number(p.stats?.calls ?? 0)),
       })),
@@ -108,7 +109,13 @@ export function Overview({ serverId }: { serverId: string }) {
           <BarList keyLabel="Tool" rows={tools.data?.rows ?? []} onSelect={add(Dimension.TARGET)} empty="No tool calls in range" />
         </Card>
         <Card title="Clients" hint="click to filter" flush>
-          <BarList keyLabel="Client" rows={clients.data?.rows ?? []} onSelect={add(Dimension.CLIENT_NAME)} />
+          <BarList
+            keyLabel="Client"
+            rows={clients.data?.rows ?? []}
+            onSelect={add(Dimension.CLIENT_NAME)}
+            noneLabel={UNIDENTIFIED}
+            noneHint={UNIDENTIFIED_HINT}
+          />
         </Card>
         <Card title="Methods" flush>
           <BarList keyLabel="Method" rows={methods.data?.rows ?? []} onSelect={add(Dimension.METHOD)} />

@@ -52,6 +52,10 @@ app.post('/mcp', async (req, res) => {
 });
 ```
 
+In the stateless pattern only `initialize` carries the client's name, so the SDK also records
+each request's `User-Agent`. The collector uses it to attribute the other requests to the right
+client and marks them as inferred. No change to the server is needed.
+
 The low-level `Server` is instrumented the same way: `instrument(new Server(info, options))`.
 
 ### Options

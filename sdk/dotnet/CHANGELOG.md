@@ -11,6 +11,8 @@ All notable changes to `Sancho.Observer` are documented here. Versions follow
   stdio, streams and the ASP.NET Core streamable HTTP transport.
 - `McpServerOptions.AddSanchoObserver()` for servers created with `McpServer.Create`.
 - `SanchoClient` with `Record`, `RecordCatalog`, `FlushAsync` and `ShutdownAsync`.
+- `McpEvent.UserAgent`: the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011). Read through
+  ASP.NET Core's `IHttpContextAccessor`, which `WithSanchoObserver()` registers if the app has not.
 - Catalog snapshots of tools, prompts and resources at start-up and on change.
 - Batching, bounded queue, retries with backoff and stable event ids, stop on a rejected token.
 - Opt-in payload capture with redaction and 64 KiB truncation.

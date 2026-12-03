@@ -6,6 +6,10 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
 
 ## [Unreleased]
 
+### Added
+
+- Events carry the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

@@ -164,6 +164,10 @@ pub struct McpEvent {
     /// Captured payload (opt-in).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub payload: Option<Payload>,
+    /// HTTP `User-Agent` of the request (HTTP transports only). The collector uses it to
+    /// identify the client when `client` is empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub user_agent: String,
 }
 
 /// A tool in a [`Catalog`].

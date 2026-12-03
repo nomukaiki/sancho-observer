@@ -57,6 +57,7 @@ public static class SanchoObserverBuilderExtensions
         }));
 
         services.AddHostedService<SanchoHostedService>();
+        HttpUserAgent.Register(services);
         return builder;
     }
 

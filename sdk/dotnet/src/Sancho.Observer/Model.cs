@@ -155,6 +155,13 @@ public sealed class McpEvent
     /// <summary>Captured payload (opt-in).</summary>
     [JsonPropertyName("payload"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Payload? Payload { get; set; }
+
+    /// <summary>
+    /// HTTP <c>User-Agent</c> of the request (HTTP transports only). The collector uses it to
+    /// identify the client when <see cref="Client"/> is empty.
+    /// </summary>
+    [JsonPropertyName("userAgent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserAgent { get; set; }
 }
 
 /// <summary>Snapshot of the server's tools, prompts and resources.</summary>
