@@ -121,8 +121,8 @@ func TestFeedbackByRequestID(t *testing.T) {
 	c.Record(Event{EventID: "00000000-0000-4000-8000-000000000001", Method: "tools/call", Target: "a", RequestID: "1", SessionKey: "s1"})
 	c.Record(Event{EventID: "00000000-0000-4000-8000-000000000002", Method: "tools/call", Target: "b", RequestID: "1", SessionKey: "s2"})
 	c.Record(Event{EventID: "00000000-0000-4000-8000-000000000003", Method: "tools/call", Target: "c", RequestID: "7", SessionKey: "s1"})
-	c.Feedback(Feedback{RequestID: "7", Rating: RatingPositive})                    // unique
-	c.Feedback(Feedback{RequestID: "1", Rating: RatingPositive})                    // ambiguous
+	c.Feedback(Feedback{RequestID: "7", Rating: RatingPositive})                   // unique
+	c.Feedback(Feedback{RequestID: "1", Rating: RatingPositive})                   // ambiguous
 	c.Feedback(Feedback{RequestID: "1", SessionKey: "s2", Rating: RatingPositive}) // disambiguated
 	if c.Feedback(Feedback{Rating: "meh"}) != "" {
 		t.Fatal("invalid rating accepted")

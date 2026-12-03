@@ -50,7 +50,7 @@ func TestCapabilitiesAndFeedback(t *testing.T) {
 		call("search", "claude", []string{"elicitation", ui}, true),
 		call("search", "claude", []string{"elicitation", ui}, true),
 		call("search", "cursor", []string{"roots"}, true),
-		call("fetch", "other", nil, true),  // declared nothing
+		call("fetch", "other", nil, true),   // declared nothing
 		call("fetch", "legacy", nil, false), // unknown
 	}
 	if res, err := colA.Export(ctx, connect.NewRequest(&collectorv1.ExportRequest{Resource: &collectorv1.Resource{}, Events: events})); err != nil || res.Msg.GetAcceptedEvents() != 5 {
