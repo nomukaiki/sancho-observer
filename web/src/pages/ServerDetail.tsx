@@ -5,12 +5,14 @@ import { ErrorNotice } from "../components/ui";
 import { Overview } from "./Overview";
 import { Live } from "./Live";
 import { Events } from "./Events";
+import { Sessions } from "./Sessions";
 import { Setup } from "./Setup";
 
 const TABS = [
   ["overview", "Overview"],
   ["live", "Live"],
   ["events", "Events"],
+  ["sessions", "Sessions"],
   ["setup", "Setup & tokens"],
 ] as const;
 
@@ -42,6 +44,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
       {tab === "overview" && <Overview serverId={id} />}
       {tab === "live" && <Live serverId={id} />}
       {tab === "events" && <Events serverId={id} />}
+      {tab === "sessions" && <Sessions serverId={id} />}
       {tab === "setup" && s && <Setup server={s} onChanged={srv.reload} />}
     </main>
   );

@@ -27,7 +27,10 @@
    already-redacted payloads. Is that needed for v1 SDKs?
 5. **SDK default endpoint** — hosted Sancho, or always self-hosted (**`SANCHO_ENDPOINT` required**)?
 6. **Sessions** — MCP 2026-07-28 removed protocol sessions. Tool sequences group by
-   **`session_key`, else `trace_id`**. Add an idle-gap heuristic per client instance?
+   **`session_key`, else `trace_id`**. Session outcomes ([ADR 0014](adr/0014-session-outcomes.md),
+   Proposed) add **stdio instance as a fallback and a 30-minute idle gap**; stateless HTTP calls
+   without keys stay ungrouped. Should tool transitions use the same grouping, and should SDKs
+   derive a `session_key` from host conversation ids?
 7. **OTLP ingest** — build the OTLP/HTTP endpoint now or after the SDKs? An ingest token
    resolves to server **and** organization (`collector.Identity`), so the endpoint can accept
    `Authorization: Bearer sancho_…` (OTLP exporters set it via `OTEL_EXPORTER_OTLP_HEADERS`)

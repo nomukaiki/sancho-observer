@@ -28,6 +28,10 @@ type fakeAnalytics struct {
 	last *monitorv1.GetBreakdownRequest
 	// rows, when set, answers GetBreakdown (see insights_test.go).
 	rows func(*monitorv1.GetBreakdownRequest) []*monitorv1.BreakdownRow
+	// sessions, when set, answers the session RPCs (see sessions_test.go).
+	sessions     *monitorv1.GetSessionOutcomesResponse
+	lastSessions *monitorv1.GetSessionOutcomesRequest
+	lastList     *monitorv1.ListSessionsRequest
 }
 
 func (f *fakeAnalytics) GetBreakdown(ctx context.Context, req *connect.Request[monitorv1.GetBreakdownRequest]) (*connect.Response[monitorv1.GetBreakdownResponse], error) {
@@ -164,7 +168,7 @@ func run(t *testing.T, tools map[string]mcp.Tool, name, args string) (map[string
 
 func TestToolDefinitions(t *testing.T) {
 	tools, _, _ := setup(t)
-	if len(tools) != 22 {
+	if len(tools) != 23 {
 		t.Fatalf("got %d tools", len(tools))
 	}
 	if _, err := mcp.NewServer(mcp.Options{Info: mcp.Implementation{Name: "s", Version: "1"}, Tools: Tools(Options{API: http.NewServeMux()})}); err != nil {

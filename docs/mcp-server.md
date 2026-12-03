@@ -39,6 +39,7 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `get_health_report` | `analytics:read` | For agents: status, headline numbers vs the previous period, ranked findings, next calls |
 | `compare_periods` | `analytics:read` | For agents: per-tool (or any dimension) before/after with flags; judges a release |
 | `investigate_errors` | `analytics:read` | For agents: failed requests grouped into problems (tool, status, code, message pattern) |
+| `get_session_outcomes` | `analytics:read` | For agents: how sessions end (clean, struggling, abandoned), per client and tool, example sessions with links |
 | `show_live_dashboard` | `analytics:read` | Inline live dashboard of a server (MCP Apps), text summary for the model |
 | `show_tool_details` | `analytics:read` | Inline live view of one tool: latency, errors, clients, before/after tools |
 | `list_dashboards`, `get_dashboard` | `analytics:read` | Dashboards and their widgets |
@@ -69,6 +70,17 @@ data is in `structuredContent`. Findings need at least 20 calls per tool, so qui
 raise alarms: a tool fails when ≥ 10 % of its calls fail (critical from 25 %), gets slower when
 its p95 is ≥ 1.5× and ≥ 100 ms above the baseline. `investigate_errors` reads up to 1,000 failed
 requests (newest first) and groups messages after replacing ids, numbers and quoted values.
+
+`get_session_outcomes` classifies agent sessions ([ADR 0014](adr/0014-session-outcomes.md)):
+calls grouped by session key, else trace id, else stdio server instance, split after 30 idle
+minutes (`idle_minutes`). A session is *abandoned* when it ends right after a failure, timeout
+or cancellation, *struggling* when a tool failed 3+ times, the same tool ran 8+ times in a row or
+it made 20+ calls with at most 2 tools, otherwise *clean*; sessions still inside the idle window
+are *ongoing*. It returns the mix with shares of ended sessions, calls and duration per session,
+the tools that most often end abandoned sessions, per-client outcomes and example sessions
+(filter with `outcome`, `tool`, `client`) whose `url` opens their events in the web app.
+`get_health_report` adds a sessions line and raises a finding when at least 20 sessions ended and
+≥ 15 % were abandoned (critical from 35 %) or ≥ 20 % struggled.
 
 ## Inline live dashboards (MCP Apps)
 
