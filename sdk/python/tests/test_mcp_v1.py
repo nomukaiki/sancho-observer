@@ -166,5 +166,6 @@ def test_streamable_http(collector: FakeCollector) -> None:
     assert {e["transport"] for e in events} == {"TRANSPORT_STREAMABLE_HTTP"}
     (call,) = by_method(events, "tools/call")
     assert call["client"]["name"] == "test-agent"
+    assert call["userAgent"].startswith("python-httpx")
     assert call["sessionKey"]
     assert by_method(events, "tools/list")[0]["sessionKey"] == call["sessionKey"]

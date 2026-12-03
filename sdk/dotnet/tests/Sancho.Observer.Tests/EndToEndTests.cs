@@ -165,7 +165,11 @@ public sealed class EndToEndTests
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
         await using (var client = await McpClient.CreateAsync(
-            new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(address + "/mcp") }),
+            new HttpClientTransport(new HttpClientTransportOptions
+            {
+                Endpoint = new Uri(address + "/mcp"),
+                AdditionalHeaders = new Dictionary<string, string> { ["User-Agent"] = "test-agent/1.0 (e2e)" },
+            }),
             new McpClientOptions { ClientInfo = TestClient },
             cancellationToken: ct))
         {
@@ -181,6 +185,8 @@ public sealed class EndToEndTests
         Assert.All(calls, e => Assert.Equal("test-client", e.GetProperty("client").GetProperty("name").GetString()));
         Assert.Equal(new[] { "CALL_STATUS_OK", "CALL_STATUS_TOOL_ERROR" }, calls.Select(e => e.GetProperty("status").GetString()).Order());
         Assert.All(calls, e => Assert.False(e.TryGetProperty("payload", out _)));
+        // The client's User-Agent, for the collector to identify clients of stateless servers.
+        Assert.All(calls, e => Assert.Equal("test-agent/1.0 (e2e)", e.GetProperty("userAgent").GetString()));
     }
 
     [Fact]

@@ -129,7 +129,8 @@ func usToMs(v float64) float64 {
 // eventColumns are selected from the raw events table and scanned by scanEvent.
 const eventColumns = `toString(event_id), timestamp, ingested_at, duration_us, method, target, status, error_code, error_message,
 	client_name, client_version, client_title, protocol_version, transport, trace_id, session_key,
-	request_bytes, response_bytes, server_version, instance_id, attributes, arguments_json, result_json`
+	request_bytes, response_bytes, server_version, instance_id, attributes, arguments_json, result_json,
+	user_agent, client_inferred`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -138,6 +139,8 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 		id, method, target, status, errMsg                       string
 		clientName, clientVersion, clientTitle, proto, transport string
 		traceID, session, serverVersion, instance, args, result  string
+		userAgent                                                string
+		clientInferred                                           bool
 		ts, ingested                                             time.Time
 		dur                                                      uint64
 		errCode                                                  *int32
@@ -146,7 +149,8 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 	)
 	if err := rows.Scan(&id, &ts, &ingested, &dur, &method, &target, &status, &errCode, &errMsg,
 		&clientName, &clientVersion, &clientTitle, &proto, &transport, &traceID, &session,
-		&reqb, &respb, &serverVersion, &instance, &attrs, &args, &result); err != nil {
+		&reqb, &respb, &serverVersion, &instance, &attrs, &args, &result,
+		&userAgent, &clientInferred); err != nil {
 		return nil, ts, ingested, err
 	}
 	return &monitorv1.Event{
@@ -158,6 +162,7 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 		TraceId: traceID, SessionKey: session, RequestBytes: reqb, ResponseBytes: respb,
 		ServerVersion: serverVersion, InstanceId: instance, Attributes: attrs,
 		ArgumentsJson: args, ResultJson: result,
+		UserAgent: userAgent, ClientInferred: clientInferred,
 	}, ts, ingested, nil
 }
 

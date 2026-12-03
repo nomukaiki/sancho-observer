@@ -210,4 +210,9 @@ message Event {
   // Present only when payload capture is enabled in the SDK.
   string arguments_json = 20;
   string result_json = 21;
+  // HTTP User-Agent of the request, when the SDK recorded one.
+  string user_agent = 22;
+  // True when the request did not identify its client and `client` was inferred by the
+  // collector from the User-Agent.
+  bool client_inferred = 23;
 }

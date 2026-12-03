@@ -10,6 +10,7 @@ First release.
   (stdio and streamable HTTP) and record one event per MCP request.
 - Client info and protocol version from `_meta` (MCP 2026-07-28) or `initialize`
   (2025-11-25); `_meta.traceparent` propagation; `Mcp-Session-Id` session keys.
+- `McpEvent::user_agent`: the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
 - Status mapping: OK, tool error, protocol error with code, input required, cancelled.
 - Catalog snapshots (tools, prompts, resources) at start-up and on change.
 - Batching (2 s / 100 events, max 1000 per request), bounded queue, retries with the same

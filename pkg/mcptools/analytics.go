@@ -362,6 +362,9 @@ func (t *tools) listEvents(ctx context.Context, args json.RawMessage) (any, erro
 		if e.ErrorCode != nil {
 			ev["error_code"] = e.GetErrorCode()
 		}
+		if e.GetClientInferred() {
+			ev["client_inferred"] = true // the request did not identify its client; guessed from the User-Agent
+		}
 		events = append(events, ev)
 	}
 	out := map[string]any{"range": shown, "events": events}

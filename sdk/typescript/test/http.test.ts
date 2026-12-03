@@ -85,14 +85,20 @@ describe('streamable HTTP transport', () => {
       await transport.handleRequest(req, res, body);
     });
     const client = new Client({ name: 'stateless', version: '1.0.0' });
-    await client.connect(new StreamableHTTPClientTransport(url));
+    await client.connect(
+      new StreamableHTTPClientTransport(url, { requestInit: { headers: { 'User-Agent': 'stateless-agent/1.0 (test)' } } }),
+    );
     for (let i = 0; i < 3; i++) await client.callTool({ name: 'ping', arguments: {} });
     await collector.waitFor(() => collector.events.filter((e) => e.method === 'tools/call').length === 3);
     for (const e of collector.events.filter((ev) => ev.method === 'tools/call')) {
       assert.equal(e.transport, 'TRANSPORT_STREAMABLE_HTTP');
       assert.equal(e.status, 'CALL_STATUS_OK');
       assert.equal(e.sessionKey, undefined);
+      // Only initialize carries clientInfo here; the User-Agent lets the collector fill it in.
+      assert.equal(e.userAgent, 'stateless-agent/1.0 (test)');
     }
+    const init = collector.events.find((ev) => ev.method === 'initialize' && ev.userAgent === 'stateless-agent/1.0 (test)');
+    assert.deepEqual(init?.client, { name: 'stateless', version: '1.0.0' });
     assert.ok(collector.catalogs.length <= 1, 'the catalog is not resent per request');
     await client.close();
     http.closeAllConnections();

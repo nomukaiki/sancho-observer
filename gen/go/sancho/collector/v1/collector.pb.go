@@ -349,7 +349,11 @@ type McpEvent struct {
 	// Free-form labels set by the MCP server author. Keep low cardinality.
 	Attributes map[string]string `protobuf:"bytes,19,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Opt-in only (SANCHO_CAPTURE_PAYLOADS). Already redacted and truncated by the SDK.
-	Payload       *Payload `protobuf:"bytes,20,opt,name=payload,proto3,oneof" json:"payload,omitempty"`
+	Payload *Payload `protobuf:"bytes,20,opt,name=payload,proto3,oneof" json:"payload,omitempty"`
+	// HTTP User-Agent header of the request, as received (HTTP transports only). Used by the
+	// collector to identify the client when `client` is empty: with stateless HTTP and
+	// pre-2026-07-28 clients, only the `initialize` request carries clientInfo.
+	UserAgent     string `protobuf:"bytes,21,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -522,6 +526,13 @@ func (x *McpEvent) GetPayload() *Payload {
 		return x.Payload
 	}
 	return nil
+}
+
+func (x *McpEvent) GetUserAgent() string {
+	if x != nil {
+		return x.UserAgent
+	}
+	return ""
 }
 
 type Payload struct {
@@ -909,7 +920,7 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"attributes\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x94\a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb3\a\n" +
 	"\bMcpEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12/\n" +
 	"\x14start_time_unix_nano\x18\x02 \x01(\x06R\x11startTimeUnixNano\x12\x1f\n" +
@@ -936,7 +947,9 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\n" +
 	"attributes\x18\x13 \x03(\v2-.sancho.collector.v1.McpEvent.AttributesEntryR\n" +
 	"attributes\x12;\n" +
-	"\apayload\x18\x14 \x01(\v2\x1c.sancho.collector.v1.PayloadH\x01R\apayload\x88\x01\x01\x1a=\n" +
+	"\apayload\x18\x14 \x01(\v2\x1c.sancho.collector.v1.PayloadH\x01R\apayload\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\x15 \x01(\tR\tuserAgent\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +

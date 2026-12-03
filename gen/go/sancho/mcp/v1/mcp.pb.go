@@ -151,7 +151,8 @@ func (Transport) EnumDescriptor() ([]byte, []int) {
 
 // Identity of the MCP client (the agent / host application).
 // From `_meta["io.modelcontextprotocol/clientInfo"]` (2026-07-28) or the
-// `initialize` request (2025-11-25 and earlier).
+// `initialize` request (2025-11-25 and earlier). When neither is available the collector may
+// infer it from the request's HTTP User-Agent (see McpEvent.user_agent).
 type ClientInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`

@@ -4,6 +4,7 @@ import { Dimension, type Event } from "../gen/sancho/monitor/v1/analytics_pb";
 import { Card, ErrorNotice, StatusBadge } from "../components/ui";
 import { FilterChips, RangePicker, withFilter, type FilterInit } from "../filters";
 import { bytes, dateTime, ms, transportLabel } from "../format";
+import { ClientName } from "../clients";
 
 export function Events({ serverId }: { serverId: string }) {
   const [rangeSecs, setRangeSecs] = useState(86400);
@@ -74,7 +75,7 @@ export function Events({ serverId }: { serverId: string }) {
                     <td className="mono">{dateTime(toDate(ev.time))}</td>
                     <td className="mono">{ev.method}</td>
                     <td>{ev.target || <span className="muted">–</span>}</td>
-                    <td>{ev.client?.name || <span className="muted">unknown</span>}</td>
+                    <td><ClientName name={ev.client?.name} inferred={ev.clientInferred} /></td>
                     <td><StatusBadge status={ev.status} /></td>
                     <td className="num">{ms(ev.durationMs)}</td>
                   </tr>
@@ -112,8 +113,9 @@ function mkRange(secs: number) {
 function EventDetail({ ev, onFilter }: { ev: Event; onFilter: (d: Dimension, v: string) => void }) {
   const rows: [string, React.ReactNode][] = [
     ["Event id", <code>{ev.eventId}</code>],
-    ["Client", <>{ev.client?.name} {ev.client?.version} {ev.client?.name && <button className="link small" onClick={() => onFilter(Dimension.CLIENT_NAME, ev.client!.name)}>filter</button>}</>],
+    ["Client", <><ClientName name={ev.client?.name} inferred={ev.clientInferred} /> {ev.client?.version} {ev.client?.name && <button className="link small" onClick={() => onFilter(Dimension.CLIENT_NAME, ev.client!.name)}>filter</button>}</>],
     ["Protocol / transport", `${ev.protocolVersion || "–"} · ${transportLabel[ev.transport]}`],
+    ["User-Agent", <code>{ev.userAgent || "–"}</code>],
     ["Session", <code>{ev.sessionKey || "–"}</code>],
     ["Trace", <code>{ev.traceId || "–"}</code>],
     ["Sizes", `request ${bytes(ev.requestBytes)} · response ${bytes(ev.responseBytes)}`],

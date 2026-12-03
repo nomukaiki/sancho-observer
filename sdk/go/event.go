@@ -3,6 +3,7 @@ package sancho
 import (
 	"math"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -79,6 +80,10 @@ type Event struct {
 	// Attributes are low-cardinality labels set by the server author.
 	Attributes map[string]string
 	Payload    *Payload
+
+	// UserAgent is the HTTP User-Agent of the request (HTTP transports only). The collector
+	// uses it to identify the client when Client is empty.
+	UserAgent string
 }
 
 // wireEvent is the Connect JSON form of sancho.collector.v1.McpEvent: 64-bit integers are
@@ -104,6 +109,7 @@ type wireEvent struct {
 	ResponseBytes     uint32            `json:"responseBytes,omitempty"`
 	Attributes        map[string]string `json:"attributes,omitempty"`
 	Payload           *wirePayload      `json:"payload,omitempty"`
+	UserAgent         string            `json:"userAgent,omitempty"`
 }
 
 type wirePayload struct {
@@ -137,7 +143,10 @@ type exportResponse struct {
 	BackoffMs uint32 `json:"backoffMs"`
 }
 
-const maxErrorMessage = 1024
+const (
+	maxErrorMessage = 1024
+	maxUserAgent    = 256
+)
 
 // toWire fills defaults and converts e to its wire form.
 func (e *Event) toWire(capture bool, redact func(string) bool) wireEvent {
@@ -175,6 +184,7 @@ func (e *Event) toWire(capture bool, redact func(string) bool) wireEvent {
 		RequestBytes:      clampUint32(e.RequestBytes),
 		ResponseBytes:     clampUint32(e.ResponseBytes),
 		Attributes:        e.Attributes,
+		UserAgent:         truncateString(strings.TrimSpace(e.UserAgent), maxUserAgent),
 	}
 	if e.Client != (ClientInfo{}) {
 		c := e.Client

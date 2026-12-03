@@ -55,6 +55,9 @@ type Row struct {
 	ResultJSON       string
 	PayloadTruncated bool
 	Attributes       map[string]string
+	UserAgent        string
+	// ClientInferred is set when the collector filled in the client from the User-Agent.
+	ClientInferred bool
 }
 
 // ToRow validates and normalizes one event. It returns an error for events that must be
@@ -96,6 +99,7 @@ func ToRow(e *collectorv1.McpEvent, now time.Time) (Row, error) {
 		RequestBytes:     e.GetRequestBytes(),
 		ResponseBytes:    e.GetResponseBytes(),
 		Attributes:       Attributes(e.GetAttributes()),
+		UserAgent:        trunc(strings.TrimSpace(e.GetUserAgent()), maxShortLen),
 	}
 	if e.ErrorCode != nil {
 		c := e.GetErrorCode()

@@ -8,11 +8,15 @@ export interface BarRow {
 }
 
 /** Ranked horizontal bars (calls) with error rate and p95 columns. Rows can be clicked to filter. */
-export function BarList({ rows, onSelect, empty = "No data", keyLabel }: {
+export function BarList({ rows, onSelect, empty = "No data", keyLabel, noneLabel = "(none)", noneHint }: {
   rows: BarRow[];
   onSelect?: (key: string) => void;
   empty?: string;
   keyLabel: string;
+  /** Shown for the row with an empty key. */
+  noneLabel?: string;
+  /** Tooltip explaining the empty-key row. */
+  noneHint?: string;
 }) {
   if (rows.length === 0) return <div className="empty">{empty}</div>;
   const max = Math.max(1, ...rows.map((r) => Number(r.stats?.calls ?? 0)));
@@ -38,7 +42,7 @@ export function BarList({ rows, onSelect, empty = "No data", keyLabel }: {
                 onClick={onSelect ? () => onSelect(r.key) : undefined}
                 title={onSelect ? `Filter by ${r.label ?? r.key}` : undefined}
               >
-                <td className="key">{r.label ?? (r.key || <span className="muted">(none)</span>)}</td>
+                <td className="key">{r.label ?? (r.key || <span className="muted" title={noneHint}>{noneLabel}</span>)}</td>
                 <td className="bar-cell">
                   <div className="bar" style={{ width: `${(calls / max) * 100}%` }} />
                 </td>

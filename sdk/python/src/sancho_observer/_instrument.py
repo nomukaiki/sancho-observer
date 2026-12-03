@@ -53,6 +53,7 @@ class _Call:
         "target",
         "trace_id",
         "transport",
+        "user_agent",
     )
 
     def __init__(self) -> None:
@@ -71,6 +72,7 @@ class _Call:
         self.target = ""
         self.trace_id = ""
         self.transport = ev.TRANSPORT_OTHER
+        self.user_agent = ""
 
 
 class _Recorder:
@@ -96,6 +98,7 @@ class _Recorder:
         fallback_client: Any,
         session_key: str,
         transport: str,
+        user_agent: str = "",
     ) -> _Call:
         call = _Call()
         call.start_ns = time.time_ns()
@@ -121,6 +124,7 @@ class _Recorder:
         call.span_id = ev.new_span_id()
         call.session_key = session_key
         call.transport = self.transport_override or transport
+        call.user_agent = user_agent
         body: dict[str, Any] = {"method": method}
         if params:
             body["params"] = ev.to_jsonable(params)
@@ -205,6 +209,8 @@ class _Recorder:
             event["parentSpanId"] = call.parent_span_id
         if call.session_key:
             event["sessionKey"] = call.session_key
+        if call.user_agent:
+            event["userAgent"] = call.user_agent
         if call.request_id is not None:
             event["jsonrpcRequestId"] = str(call.request_id)
         if call.request_bytes:
@@ -407,7 +413,23 @@ class SanchoMiddleware:
             fallback_client=ev.get(client_params, "client_info", "clientInfo"),
             session_key=session_key,
             transport=transport,
+            user_agent=_user_agent(headers),
         )
+
+
+MAX_USER_AGENT_BYTES = 256
+
+
+def _user_agent(headers: Mapping[str, str] | None) -> str:
+    """The request's User-Agent: lets the collector identify the client when the request does
+    not (stateless HTTP, where only ``initialize`` carries clientInfo)."""
+    if headers is None:
+        return ""
+    try:
+        ua = str(headers.get("user-agent") or "").strip()
+    except Exception:
+        return ""
+    return ev.truncate_utf8(ua, MAX_USER_AGENT_BYTES)[0]
 
 
 def _instrument_v2(lowlevel: Any, recorder: _Recorder) -> None:
@@ -487,6 +509,7 @@ def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
         fallback_client=ev.get(client_params, "clientInfo"),
         session_key=session_key,
         transport=transport,
+        user_agent=_user_agent(headers),
     )
 
 

@@ -18,7 +18,8 @@ export const file_sancho_mcp_v1_mcp: GenFile = /*@__PURE__*/
 /**
  * Identity of the MCP client (the agent / host application).
  * From `_meta["io.modelcontextprotocol/clientInfo"]` (2026-07-28) or the
- * `initialize` request (2025-11-25 and earlier).
+ * `initialize` request (2025-11-25 and earlier). When neither is available the collector may
+ * infer it from the request's HTTP User-Agent (see McpEvent.user_agent).
  *
  * @generated from message sancho.mcp.v1.ClientInfo
  */

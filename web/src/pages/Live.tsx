@@ -4,6 +4,7 @@ import type { Event } from "../gen/sancho/monitor/v1/analytics_pb";
 import type { LiveTick } from "../gen/sancho/monitor/v1/live_pb";
 import { Card, StatTile, StatusBadge } from "../components/ui";
 import { ms, time } from "../format";
+import { ClientName } from "../clients";
 
 const MAX_ROWS = 200;
 
@@ -86,7 +87,7 @@ export function Live({ serverId }: { serverId: string }) {
                     <td className="mono">{ev.method}</td>
                     <td>{ev.target || <span className="muted">–</span>}</td>
                     <td>
-                      {ev.client?.name || <span className="muted">unknown</span>}
+                      <ClientName name={ev.client?.name} inferred={ev.clientInferred} />
                       {ev.client?.version && <span className="muted small"> {ev.client.version}</span>}
                     </td>
                     <td><StatusBadge status={ev.status} /></td>

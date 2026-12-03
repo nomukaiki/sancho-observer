@@ -1426,8 +1426,13 @@ type Event struct {
 	// Present only when payload capture is enabled in the SDK.
 	ArgumentsJson string `protobuf:"bytes,20,opt,name=arguments_json,json=argumentsJson,proto3" json:"arguments_json,omitempty"`
 	ResultJson    string `protobuf:"bytes,21,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// HTTP User-Agent of the request, when the SDK recorded one.
+	UserAgent string `protobuf:"bytes,22,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	// True when the request did not identify its client and `client` was inferred by the
+	// collector from the User-Agent.
+	ClientInferred bool `protobuf:"varint,23,opt,name=client_inferred,json=clientInferred,proto3" json:"client_inferred,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
@@ -1607,6 +1612,20 @@ func (x *Event) GetResultJson() string {
 	return ""
 }
 
+func (x *Event) GetUserAgent() string {
+	if x != nil {
+		return x.UserAgent
+	}
+	return ""
+}
+
+func (x *Event) GetClientInferred() bool {
+	if x != nil {
+		return x.ClientInferred
+	}
+	return false
+}
+
 var File_sancho_monitor_v1_analytics_proto protoreflect.FileDescriptor
 
 const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
@@ -1701,7 +1720,7 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"page_token\x18\x05 \x01(\tR\tpageToken\"n\n" +
 	"\x12ListEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.sancho.monitor.v1.EventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa2\a\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xea\a\n" +
 	"\x05Event\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12;\n" +
@@ -1732,7 +1751,10 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"attributes\x12%\n" +
 	"\x0earguments_json\x18\x14 \x01(\tR\rargumentsJson\x12\x1f\n" +
 	"\vresult_json\x18\x15 \x01(\tR\n" +
-	"resultJson\x1a=\n" +
+	"resultJson\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\x16 \x01(\tR\tuserAgent\x12'\n" +
+	"\x0fclient_inferred\x18\x17 \x01(\bR\x0eclientInferred\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +

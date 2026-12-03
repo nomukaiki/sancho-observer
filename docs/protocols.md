@@ -50,7 +50,7 @@ has a protobuf runtime. 64-bit integers are strings in JSON; enums are their nam
 |---|---|
 | Config | `SANCHO_TOKEN` (no token → no-op), `SANCHO_ENDPOINT`. |
 | Event per request | One `McpEvent` per completed request (request + response). Notifications optional. |
-| Client identity | `_meta["io.modelcontextprotocol/clientInfo"]` on each request (2026-07-28); `initialize.clientInfo` for older sessions. |
+| Client identity | `_meta["io.modelcontextprotocol/clientInfo"]` on each request (2026-07-28); `initialize.clientInfo` for older sessions. SDKs also send the request's HTTP `User-Agent` (`user_agent`); when a request has no client (stateless HTTP), the collector infers it from that and marks the event `client_inferred` (ADR 0011). |
 | Tracing | Use `_meta.traceparent` when present, else generate trace/span ids. |
 | Session key | `Mcp-Session-Id` (pre-2026-07-28), task handle, or an SDK heuristic; may be empty. |
 | Status | `isError: true` → `TOOL_ERROR`; JSON-RPC error → `PROTOCOL_ERROR` + `errorCode`; `resultType: "input_required"` → `INPUT_REQUIRED`. |
