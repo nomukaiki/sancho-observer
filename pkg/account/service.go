@@ -22,7 +22,9 @@ type Service struct {
 	limits Limits // nil: no quotas
 	// allowCreate enables CreateOrganization (off: a single organization per deployment).
 	allowCreate bool
-	now         func() time.Time
+	// invitationURL, if set, gives owners a link to share for each invitation.
+	invitationURL func(id uuid.UUID) string
+	now           func() time.Time
 }
 
 var _ accountv1connect.AccountServiceHandler = (*Service)(nil)
@@ -33,6 +35,15 @@ func NewService(store *Store) *Service { return &Service{store: store, now: time
 // self-hosted deployment keeps its single default organization) and returns s.
 func (s *Service) WithOrganizationCreation(allow bool) *Service {
 	s.allowCreate = allow
+	return s
+}
+
+// WithInvitationURL sets the link an invitee opens to accept invitation id (nil: none), shown
+// to the organization's owners as Invitation.url so they can share it directly, and returns
+// s. The link must not grant anything by itself: accepting still requires signing in with the
+// invited address.
+func (s *Service) WithInvitationURL(f func(id uuid.UUID) string) *Service {
+	s.invitationURL = f
 	return s
 }
 

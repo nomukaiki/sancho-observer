@@ -200,6 +200,18 @@ func scanInvitation(row pgx.Row) (*accountv1.Invitation, error) {
 	return inv, nil
 }
 
+// withURL sets the shareable link of invitations listed to an owner of their organization.
+func (s *Service) withURL(invs ...*accountv1.Invitation) {
+	if s.invitationURL == nil {
+		return
+	}
+	for _, inv := range invs {
+		if id, err := uuid.Parse(inv.GetId()); err == nil {
+			inv.Url = s.invitationURL(id)
+		}
+	}
+}
+
 func (s *Service) queryInvitations(ctx context.Context, where string, arg any) ([]*accountv1.Invitation, error) {
 	rows, err := s.store.pg.Query(ctx, `SELECT `+invitationColumns+` FROM org_invitations i JOIN organizations o ON o.id = i.org_id
 		WHERE `+where+` AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2 AND o.disabled_at IS NULL
@@ -280,6 +292,7 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[acc
 	if err != nil {
 		return nil, err
 	}
+	s.withURL(inv)
 	return connect.NewResponse(&accountv1.CreateInvitationResponse{Invitation: inv}), nil
 }
 
@@ -292,6 +305,7 @@ func (s *Service) ListInvitations(ctx context.Context, _ *connect.Request[accoun
 	if err != nil {
 		return nil, err
 	}
+	s.withURL(invs...)
 	return connect.NewResponse(&accountv1.ListInvitationsResponse{Invitations: invs}), nil
 }
 

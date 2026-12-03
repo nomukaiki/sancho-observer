@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { accountApi, toDate } from "../api";
 import { useAsync } from "../useAsync";
-import { Card, ErrorNotice } from "../components/ui";
-import { Role } from "../gen/sancho/account/v1/account_pb";
+import { Card, CopyButton, ErrorNotice } from "../components/ui";
+import { Role, type Invitation } from "../gen/sancho/account/v1/account_pb";
+
+/** What an invitee opens: the deployment's invitation page, else the web UI's sign-in. */
+export const invitationLink = (inv?: Invitation) => inv?.url || `${window.location.origin}/`;
 
 export const roleLabel: Record<Role, string> = {
   [Role.UNSPECIFIED]: "–",
@@ -81,7 +84,7 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
           </div>
         </Card>
         {isOwner && (invitations.data?.invitations.length ?? 0) > 0 && (
-          <Card title="Pending invitations" flush>
+          <Card title="Pending invitations" hint="Sancho doesn't send e-mail: copy a link and send it yourself" flush>
             <div className="table-wrap">
               <table>
                 <thead>
@@ -99,6 +102,7 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
                       <td className="muted">{i.inviter}</td>
                       <td className="muted">{toDate(i.expireTime)?.toLocaleDateString()}</td>
                       <td className="num">
+                        <CopyButton text={invitationLink(i)} label="Copy link" className="small" />{" "}
                         <button className="small" onClick={() => revoke(i.id, i.email)}>
                           Withdraw
                         </button>
@@ -118,17 +122,17 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
 /** Invites an e-mail address to the active organization as an admin (owner). */
 export function InviteForm({ onInvited, title = "Invite a teammate" }: { onInvited: (email: string) => void; title?: string }) {
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState("");
+  const [sent, setSent] = useState<Invitation>();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
-    setSent("");
+    setSent(undefined);
     try {
       const r = await accountApi.createInvitation({ email, role: Role.OWNER });
-      setSent(r.invitation?.email ?? email);
+      setSent(r.invitation);
       setEmail("");
       onInvited(r.invitation?.email ?? email);
     } catch (err) {
@@ -147,13 +151,17 @@ export function InviteForm({ onInvited, title = "Invite a teammate" }: { onInvit
         <ErrorNotice error={error} />
         {sent && (
           <div className="notice success">
-            Invited {sent}. Ask them to sign in at <strong>{window.location.origin}</strong> with that address; the
-            invitation is waiting for them there (valid for 14 days).
+            Invited {sent.email}. Sancho doesn't send e-mail: send them this link yourself. They must sign in with{" "}
+            <strong>{sent.email}</strong>; the invitation is valid for 14 days.
+            <div className="secret">
+              <code>{invitationLink(sent)}</code>
+              <CopyButton text={invitationLink(sent)} />
+            </div>
           </div>
         )}
         <div className="row">
           <button className="primary" disabled={busy || !email.trim()}>
-            {busy ? "Inviting…" : "Send invitation"}
+            {busy ? "Inviting…" : "Create invitation"}
           </button>
         </div>
       </form>

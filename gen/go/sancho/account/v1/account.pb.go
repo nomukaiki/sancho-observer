@@ -1075,9 +1075,14 @@ type Invitation struct {
 	Role         Role          `protobuf:"varint,3,opt,name=role,proto3,enum=sancho.account.v1.Role" json:"role,omitempty"`
 	Organization *Organization `protobuf:"bytes,4,opt,name=organization,proto3" json:"organization,omitempty"`
 	// E-mail of the member who sent it, or "operator".
-	Inviter       string                 `protobuf:"bytes,5,opt,name=inviter,proto3" json:"inviter,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	Inviter    string                 `protobuf:"bytes,5,opt,name=inviter,proto3" json:"inviter,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	// Link the invitee can open to sign in with the invited address and accept, for the
+	// inviter to share directly. Set only for owners of the inviting organization, and only
+	// where the deployment has such a page; empty otherwise (the invitee signs in on the web
+	// UI and finds the invitation there).
+	Url           string `protobuf:"bytes,8,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1159,6 +1164,13 @@ func (x *Invitation) GetExpireTime() *timestamppb.Timestamp {
 		return x.ExpireTime
 	}
 	return nil
+}
+
+func (x *Invitation) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
 }
 
 type CreateInvitationRequest struct {
@@ -1587,7 +1599,7 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\forganization\x18\x01 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\".\n" +
 	"\x13RemoveMemberRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
-	"\x14RemoveMemberResponse\"\xb8\x02\n" +
+	"\x14RemoveMemberResponse\"\xca\x02\n" +
 	"\n" +
 	"Invitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -1598,7 +1610,8 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12;\n" +
 	"\vexpire_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"expireTime\"\\\n" +
+	"expireTime\x12\x10\n" +
+	"\x03url\x18\b \x01(\tR\x03url\"\\\n" +
 	"\x17CreateInvitationRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12+\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role\"Y\n" +

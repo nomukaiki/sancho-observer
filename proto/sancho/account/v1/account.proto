@@ -169,6 +169,11 @@ message Invitation {
   string inviter = 5;
   google.protobuf.Timestamp create_time = 6;
   google.protobuf.Timestamp expire_time = 7;
+  // Link the invitee can open to sign in with the invited address and accept, for the
+  // inviter to share directly. Set only for owners of the inviting organization, and only
+  // where the deployment has such a page; empty otherwise (the invitee signs in on the web
+  // UI and finds the invitation there).
+  string url = 8;
 }
 
 message CreateInvitationRequest {
