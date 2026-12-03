@@ -28,6 +28,11 @@ service CollectorService {
   //   resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
   //   unavailable         transient; retry with backoff
   rpc Export(ExportRequest) returns (ExportResponse) {}
+
+  // Export a batch of outcome feedback reported by the MCP server author's code (ADR 0015).
+  // Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
+  // answer `unimplemented`: SDKs drop the batch.
+  rpc ExportFeedback(ExportFeedbackRequest) returns (ExportFeedbackResponse) {}
 }
 
 message ExportRequest {
@@ -119,6 +124,18 @@ message McpEvent {
   // collector to identify the client when `client` is empty: with stateless HTTP and
   // pre-2026-07-28 clients, only the `initialize` request carries clientInfo.
   string user_agent = 21;
+
+  // Client capability keys (ADR 0015): the keys of the client's capabilities object one level
+  // deep, e.g. "elicitation", "elicitation.form", "sampling", "roots",
+  // "extensions.io.modelcontextprotocol/ui". From
+  // _meta["io.modelcontextprotocol/clientCapabilities"] (2026-07-28) or initialize
+  // params.capabilities (2025-11-25 and earlier). Values are not sent. Max 64 keys of 128 bytes;
+  // order does not matter (the collector sorts them).
+  repeated string client_capabilities = 25;
+  // True when the SDK saw a capabilities object for this request (an empty
+  // client_capabilities then means the client declared none). Implied when
+  // client_capabilities is not empty.
+  bool client_capabilities_known = 26;
 }
 
 message Payload {
@@ -160,4 +177,49 @@ message CatalogResource {
   string description = 3;
   string mime_type = 4;
   bool is_template = 5;
+}
+
+message ExportFeedbackRequest {
+  // Describes the process that reported the feedback.
+  Resource resource = 1;
+  // Max 1000 per batch.
+  repeated Feedback feedback = 2;
+}
+
+message ExportFeedbackResponse {
+  uint32 accepted_feedback = 1;
+  // Feedback rejected individually; `event_id` holds the feedback_id.
+  repeated RejectedEvent rejected_feedback = 2;
+  // Server hint for the minimum delay before the next export, in milliseconds (0 = none).
+  uint32 backoff_ms = 3;
+}
+
+// Rating of a call's outcome.
+enum FeedbackRating {
+  FEEDBACK_RATING_UNSPECIFIED = 0;
+  FEEDBACK_RATING_POSITIVE = 1;
+  FEEDBACK_RATING_NEGATIVE = 2;
+}
+
+// An outcome signal for one MCP request (or for a tool in general), reported by the server
+// author's code, e.g. from a "rate this" tool or the server's own UI.
+message Feedback {
+  // Client-generated UUID. Deduplication key.
+  string feedback_id = 1;
+  // When the feedback was given, Unix epoch nanoseconds.
+  fixed64 time_unix_nano = 2;
+  // McpEvent.event_id of the rated request. Empty when the request is not known.
+  string event_id = 3;
+  // JSON-RPC id of the rated request, as a string, when the author referred to it that way.
+  string jsonrpc_request_id = 4;
+  // Session key of the rated request, when known.
+  string session_key = 5;
+  // Tool / prompt / resource name of the rated request. When empty, readers use the target
+  // of the event named by event_id.
+  string target = 6;
+  FeedbackRating rating = 7;
+  // Optional short explanation (max 1 KiB). Do not put personal data here.
+  string reason = 8;
+  // Free-form labels. Keep low cardinality.
+  map<string, string> attributes = 9;
 }

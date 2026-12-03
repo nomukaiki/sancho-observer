@@ -14,6 +14,7 @@ from ._config import Redactor
 
 CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo"
 PROTOCOL_VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion"
+CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities"
 
 STATUS_OK = "CALL_STATUS_OK"
 STATUS_TOOL_ERROR = "CALL_STATUS_TOOL_ERROR"
@@ -38,6 +39,8 @@ INTERNAL_ERROR = -32603
 INVALID_PARAMS = -32602
 MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_ERROR_MESSAGE_BYTES = 1024
+MAX_CAPABILITY_KEYS = 64
+MAX_CAPABILITY_KEY_BYTES = 128
 REDACTED = "[REDACTED]"
 
 _TRACEPARENT = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}")
@@ -108,6 +111,43 @@ def client_info(value: Any) -> dict[str, str] | None:
     if title:
         info["title"] = str(title)
     return info
+
+
+def capabilities_object(value: Any) -> Mapping[str, Any] | None:
+    """A client capabilities object (model or dict) as a mapping; None when it is not one."""
+    if value is None:
+        return None
+    data = to_jsonable(value)
+    return data if isinstance(data, Mapping) else None
+
+
+def capability_keys(caps: Any) -> list[str]:
+    """The compact form of a client's capabilities object (ADR 0015): every top-level key whose
+    value is not ``None``/``False``, plus ``"parent.child"`` for each such key of an object value.
+    Values are never kept. Sorted, deduplicated, at most 64 keys of at most 128 UTF-8 bytes.
+
+    >>> capability_keys({"elicitation": {"form": {}}, "sampling": {}, "roots": None})
+    ['elicitation', 'elicitation.form', 'sampling']
+    """
+    data = capabilities_object(caps)
+    if data is None:
+        return []
+    keys: set[str] = set()
+
+    def add(key: str) -> None:
+        if key and len(key.encode("utf-8")) <= MAX_CAPABILITY_KEY_BYTES:
+            keys.add(key)
+
+    for k, v in data.items():
+        if v is None or v is False:
+            continue
+        add(str(k))
+        if isinstance(v, Mapping):
+            for s, sv in v.items():
+                if sv is None or sv is False:
+                    continue
+                add(f"{k}.{s}")
+    return sorted(keys)[:MAX_CAPABILITY_KEYS]
 
 
 def target_for(method: str, params: Any) -> str:

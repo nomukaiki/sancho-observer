@@ -16,8 +16,8 @@
 // Delivery is at-least-once: SDKs retry failed batches with the same event_id values and
 // the store deduplicates on event_id.
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { CallStatus, ClientInfo, Transport } from "../../mcp/v1/mcp_pb";
 import { file_sancho_mcp_v1_mcp } from "../../mcp/v1/mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/collector/v1/collector.proto.
  */
 export const file_sancho_collector_v1_collector: GenFile = /*@__PURE__*/
-  fileDesc("CiNzYW5jaG8vY29sbGVjdG9yL3YxL2NvbGxlY3Rvci5wcm90bxITc2FuY2hvLmNvbGxlY3Rvci52MSKnAQoNRXhwb3J0UmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLQoGZXZlbnRzGAIgAygLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudBI2CghjYXRhbG9ncxgDIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1NuYXBzaG90InoKDkV4cG9ydFJlc3BvbnNlEhcKD2FjY2VwdGVkX2V2ZW50cxgBIAEoDRI7Cg9yZWplY3RlZF9ldmVudHMYAiADKAsyIi5zYW5jaG8uY29sbGVjdG9yLnYxLlJlamVjdGVkRXZlbnQSEgoKYmFja29mZl9tcxgDIAEoDSIxCg1SZWplY3RlZEV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSL/AQoIUmVzb3VyY2USEAoIc2RrX25hbWUYASABKAkSEwoLc2RrX3ZlcnNpb24YAiABKAkSFAoMc2RrX2xhbmd1YWdlGAMgASgJEhMKC3NlcnZlcl9uYW1lGAQgASgJEhYKDnNlcnZlcl92ZXJzaW9uGAUgASgJEhMKC2luc3RhbmNlX2lkGAYgASgJEkEKCmF0dHJpYnV0ZXMYByADKAsyLS5zYW5jaG8uY29sbGVjdG9yLnYxLlJlc291cmNlLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKwBQoITWNwRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSHAoUc3RhcnRfdGltZV91bml4X25hbm8YAiABKAYSEwoLZHVyYXRpb25fdXMYAyABKAQSDgoGbWV0aG9kGAQgASgJEg4KBnRhcmdldBgFIAEoCRIpCgZzdGF0dXMYBiABKA4yGS5zYW5jaG8ubWNwLnYxLkNhbGxTdGF0dXMSFwoKZXJyb3JfY29kZRgHIAEoBUgAiAEBEhUKDWVycm9yX21lc3NhZ2UYCCABKAkSKQoGY2xpZW50GAkgASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhgKEHByb3RvY29sX3ZlcnNpb24YCiABKAkSKwoJdHJhbnNwb3J0GAsgASgOMhguc2FuY2hvLm1jcC52MS5UcmFuc3BvcnQSEAoIdHJhY2VfaWQYDCABKAkSDwoHc3Bhbl9pZBgNIAEoCRIWCg5wYXJlbnRfc3Bhbl9pZBgOIAEoCRITCgtzZXNzaW9uX2tleRgPIAEoCRIaChJqc29ucnBjX3JlcXVlc3RfaWQYECABKAkSFQoNcmVxdWVzdF9ieXRlcxgRIAEoDRIWCg5yZXNwb25zZV9ieXRlcxgSIAEoDRJBCgphdHRyaWJ1dGVzGBMgAygLMi0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudC5BdHRyaWJ1dGVzRW50cnkSMgoHcGF5bG9hZBgUIAEoCzIcLnNhbmNoby5jb2xsZWN0b3IudjEuUGF5bG9hZEgBiAEBEhIKCnVzZXJfYWdlbnQYFSABKAkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCDQoLX2Vycm9yX2NvZGVCCgoIX3BheWxvYWQiSQoHUGF5bG9hZBIWCg5hcmd1bWVudHNfanNvbhgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCgl0cnVuY2F0ZWQYAyABKAgi1gEKD0NhdGFsb2dTbmFwc2hvdBIWCg50aW1lX3VuaXhfbmFubxgBIAEoBhIMCgRoYXNoGAIgASgJEi8KBXRvb2xzGAMgAygLMiAuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nVG9vbBIzCgdwcm9tcHRzGAQgAygLMiIuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nUHJvbXB0EjcKCXJlc291cmNlcxgFIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1Jlc291cmNlInYKC0NhdGFsb2dUb29sEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSGQoRaW5wdXRfc2NoZW1hX2pzb24YBCABKAkSGgoSb3V0cHV0X3NjaGVtYV9qc29uGAUgASgJIkEKDUNhdGFsb2dQcm9tcHQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSJpCg9DYXRhbG9nUmVzb3VyY2USCwoDdXJpGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEQoJbWltZV90eXBlGAQgASgJEhMKC2lzX3RlbXBsYXRlGAUgASgIMmcKEENvbGxlY3RvclNlcnZpY2USUwoGRXhwb3J0EiIuc2FuY2hvLmNvbGxlY3Rvci52MS5FeHBvcnRSZXF1ZXN0GiMuc2FuY2hvLmNvbGxlY3Rvci52MS5FeHBvcnRSZXNwb25zZSIAQk1aS2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL2NvbGxlY3Rvci92MTtjb2xsZWN0b3J2MWIGcHJvdG8z", [file_sancho_mcp_v1_mcp]);
+  fileDesc("CiNzYW5jaG8vY29sbGVjdG9yL3YxL2NvbGxlY3Rvci5wcm90bxITc2FuY2hvLmNvbGxlY3Rvci52MSKnAQoNRXhwb3J0UmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLQoGZXZlbnRzGAIgAygLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudBI2CghjYXRhbG9ncxgDIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1NuYXBzaG90InoKDkV4cG9ydFJlc3BvbnNlEhcKD2FjY2VwdGVkX2V2ZW50cxgBIAEoDRI7Cg9yZWplY3RlZF9ldmVudHMYAiADKAsyIi5zYW5jaG8uY29sbGVjdG9yLnYxLlJlamVjdGVkRXZlbnQSEgoKYmFja29mZl9tcxgDIAEoDSIxCg1SZWplY3RlZEV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSL/AQoIUmVzb3VyY2USEAoIc2RrX25hbWUYASABKAkSEwoLc2RrX3ZlcnNpb24YAiABKAkSFAoMc2RrX2xhbmd1YWdlGAMgASgJEhMKC3NlcnZlcl9uYW1lGAQgASgJEhYKDnNlcnZlcl92ZXJzaW9uGAUgASgJEhMKC2luc3RhbmNlX2lkGAYgASgJEkEKCmF0dHJpYnV0ZXMYByADKAsyLS5zYW5jaG8uY29sbGVjdG9yLnYxLlJlc291cmNlLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLwBQoITWNwRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSHAoUc3RhcnRfdGltZV91bml4X25hbm8YAiABKAYSEwoLZHVyYXRpb25fdXMYAyABKAQSDgoGbWV0aG9kGAQgASgJEg4KBnRhcmdldBgFIAEoCRIpCgZzdGF0dXMYBiABKA4yGS5zYW5jaG8ubWNwLnYxLkNhbGxTdGF0dXMSFwoKZXJyb3JfY29kZRgHIAEoBUgAiAEBEhUKDWVycm9yX21lc3NhZ2UYCCABKAkSKQoGY2xpZW50GAkgASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhgKEHByb3RvY29sX3ZlcnNpb24YCiABKAkSKwoJdHJhbnNwb3J0GAsgASgOMhguc2FuY2hvLm1jcC52MS5UcmFuc3BvcnQSEAoIdHJhY2VfaWQYDCABKAkSDwoHc3Bhbl9pZBgNIAEoCRIWCg5wYXJlbnRfc3Bhbl9pZBgOIAEoCRITCgtzZXNzaW9uX2tleRgPIAEoCRIaChJqc29ucnBjX3JlcXVlc3RfaWQYECABKAkSFQoNcmVxdWVzdF9ieXRlcxgRIAEoDRIWCg5yZXNwb25zZV9ieXRlcxgSIAEoDRJBCgphdHRyaWJ1dGVzGBMgAygLMi0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudC5BdHRyaWJ1dGVzRW50cnkSMgoHcGF5bG9hZBgUIAEoCzIcLnNhbmNoby5jb2xsZWN0b3IudjEuUGF5bG9hZEgBiAEBEhIKCnVzZXJfYWdlbnQYFSABKAkSGwoTY2xpZW50X2NhcGFiaWxpdGllcxgZIAMoCRIhChljbGllbnRfY2FwYWJpbGl0aWVzX2tub3duGBogASgIGjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg0KC19lcnJvcl9jb2RlQgoKCF9wYXlsb2FkIkkKB1BheWxvYWQSFgoOYXJndW1lbnRzX2pzb24YASABKAkSEwoLcmVzdWx0X2pzb24YAiABKAkSEQoJdHJ1bmNhdGVkGAMgASgIItYBCg9DYXRhbG9nU25hcHNob3QSFgoOdGltZV91bml4X25hbm8YASABKAYSDAoEaGFzaBgCIAEoCRIvCgV0b29scxgDIAMoCzIgLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1Rvb2wSMwoHcHJvbXB0cxgEIAMoCzIiLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1Byb21wdBI3CglyZXNvdXJjZXMYBSADKAsyJC5zYW5jaG8uY29sbGVjdG9yLnYxLkNhdGFsb2dSZXNvdXJjZSJ2CgtDYXRhbG9nVG9vbBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhkKEWlucHV0X3NjaGVtYV9qc29uGAQgASgJEhoKEm91dHB1dF9zY2hlbWFfanNvbhgFIAEoCSJBCg1DYXRhbG9nUHJvbXB0EgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkiaQoPQ2F0YWxvZ1Jlc291cmNlEgsKA3VyaRgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhEKCW1pbWVfdHlwZRgEIAEoCRITCgtpc190ZW1wbGF0ZRgFIAEoCCJ5ChVFeHBvcnRGZWVkYmFja1JlcXVlc3QSLwoIcmVzb3VyY2UYASABKAsyHS5zYW5jaG8uY29sbGVjdG9yLnYxLlJlc291cmNlEi8KCGZlZWRiYWNrGAIgAygLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5GZWVkYmFjayKGAQoWRXhwb3J0RmVlZGJhY2tSZXNwb25zZRIZChFhY2NlcHRlZF9mZWVkYmFjaxgBIAEoDRI9ChFyZWplY3RlZF9mZWVkYmFjaxgCIAMoCzIiLnNhbmNoby5jb2xsZWN0b3IudjEuUmVqZWN0ZWRFdmVudBISCgpiYWNrb2ZmX21zGAMgASgNIsUCCghGZWVkYmFjaxITCgtmZWVkYmFja19pZBgBIAEoCRIWCg50aW1lX3VuaXhfbmFubxgCIAEoBhIQCghldmVudF9pZBgDIAEoCRIaChJqc29ucnBjX3JlcXVlc3RfaWQYBCABKAkSEwoLc2Vzc2lvbl9rZXkYBSABKAkSDgoGdGFyZ2V0GAYgASgJEjMKBnJhdGluZxgHIAEoDjIjLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2tSYXRpbmcSDgoGcmVhc29uGAggASgJEkEKCmF0dHJpYnV0ZXMYCSADKAsyLS5zYW5jaG8uY29sbGVjdG9yLnYxLkZlZWRiYWNrLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASptCg5GZWVkYmFja1JhdGluZxIfChtGRUVEQkFDS19SQVRJTkdfVU5TUEVDSUZJRUQQABIcChhGRUVEQkFDS19SQVRJTkdfUE9TSVRJVkUQARIcChhGRUVEQkFDS19SQVRJTkdfTkVHQVRJVkUQAjLUAQoQQ29sbGVjdG9yU2VydmljZRJTCgZFeHBvcnQSIi5zYW5jaG8uY29sbGVjdG9yLnYxLkV4cG9ydFJlcXVlc3QaIy5zYW5jaG8uY29sbGVjdG9yLnYxLkV4cG9ydFJlc3BvbnNlIgASawoORXhwb3J0RmVlZGJhY2sSKi5zYW5jaG8uY29sbGVjdG9yLnYxLkV4cG9ydEZlZWRiYWNrUmVxdWVzdBorLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0RmVlZGJhY2tSZXNwb25zZSIAQk1aS2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL2NvbGxlY3Rvci92MTtjb2xsZWN0b3J2MWIGcHJvdG8z", [file_sancho_mcp_v1_mcp]);
 
 /**
  * @generated from message sancho.collector.v1.ExportRequest
@@ -315,6 +315,27 @@ export type McpEvent = Message<"sancho.collector.v1.McpEvent"> & {
    * @generated from field: string user_agent = 21;
    */
   userAgent: string;
+
+  /**
+   * Client capability keys (ADR 0015): the keys of the client's capabilities object one level
+   * deep, e.g. "elicitation", "elicitation.form", "sampling", "roots",
+   * "extensions.io.modelcontextprotocol/ui". From
+   * _meta["io.modelcontextprotocol/clientCapabilities"] (2026-07-28) or initialize
+   * params.capabilities (2025-11-25 and earlier). Values are not sent. Max 64 keys of 128 bytes;
+   * order does not matter (the collector sorts them).
+   *
+   * @generated from field: repeated string client_capabilities = 25;
+   */
+  clientCapabilities: string[];
+
+  /**
+   * True when the SDK saw a capabilities object for this request (an empty
+   * client_capabilities then means the client declared none). Implied when
+   * client_capabilities is not empty.
+   *
+   * @generated from field: bool client_capabilities_known = 26;
+   */
+  clientCapabilitiesKnown: boolean;
 };
 
 /**
@@ -500,6 +521,168 @@ export const CatalogResourceSchema: GenMessage<CatalogResource> = /*@__PURE__*/
   messageDesc(file_sancho_collector_v1_collector, 9);
 
 /**
+ * @generated from message sancho.collector.v1.ExportFeedbackRequest
+ */
+export type ExportFeedbackRequest = Message<"sancho.collector.v1.ExportFeedbackRequest"> & {
+  /**
+   * Describes the process that reported the feedback.
+   *
+   * @generated from field: sancho.collector.v1.Resource resource = 1;
+   */
+  resource?: Resource | undefined;
+
+  /**
+   * Max 1000 per batch.
+   *
+   * @generated from field: repeated sancho.collector.v1.Feedback feedback = 2;
+   */
+  feedback: Feedback[];
+};
+
+/**
+ * Describes the message sancho.collector.v1.ExportFeedbackRequest.
+ * Use `create(ExportFeedbackRequestSchema)` to create a new message.
+ */
+export const ExportFeedbackRequestSchema: GenMessage<ExportFeedbackRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 10);
+
+/**
+ * @generated from message sancho.collector.v1.ExportFeedbackResponse
+ */
+export type ExportFeedbackResponse = Message<"sancho.collector.v1.ExportFeedbackResponse"> & {
+  /**
+   * @generated from field: uint32 accepted_feedback = 1;
+   */
+  acceptedFeedback: number;
+
+  /**
+   * Feedback rejected individually; `event_id` holds the feedback_id.
+   *
+   * @generated from field: repeated sancho.collector.v1.RejectedEvent rejected_feedback = 2;
+   */
+  rejectedFeedback: RejectedEvent[];
+
+  /**
+   * Server hint for the minimum delay before the next export, in milliseconds (0 = none).
+   *
+   * @generated from field: uint32 backoff_ms = 3;
+   */
+  backoffMs: number;
+};
+
+/**
+ * Describes the message sancho.collector.v1.ExportFeedbackResponse.
+ * Use `create(ExportFeedbackResponseSchema)` to create a new message.
+ */
+export const ExportFeedbackResponseSchema: GenMessage<ExportFeedbackResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 11);
+
+/**
+ * An outcome signal for one MCP request (or for a tool in general), reported by the server
+ * author's code, e.g. from a "rate this" tool or the server's own UI.
+ *
+ * @generated from message sancho.collector.v1.Feedback
+ */
+export type Feedback = Message<"sancho.collector.v1.Feedback"> & {
+  /**
+   * Client-generated UUID. Deduplication key.
+   *
+   * @generated from field: string feedback_id = 1;
+   */
+  feedbackId: string;
+
+  /**
+   * When the feedback was given, Unix epoch nanoseconds.
+   *
+   * @generated from field: fixed64 time_unix_nano = 2;
+   */
+  timeUnixNano: bigint;
+
+  /**
+   * McpEvent.event_id of the rated request. Empty when the request is not known.
+   *
+   * @generated from field: string event_id = 3;
+   */
+  eventId: string;
+
+  /**
+   * JSON-RPC id of the rated request, as a string, when the author referred to it that way.
+   *
+   * @generated from field: string jsonrpc_request_id = 4;
+   */
+  jsonrpcRequestId: string;
+
+  /**
+   * Session key of the rated request, when known.
+   *
+   * @generated from field: string session_key = 5;
+   */
+  sessionKey: string;
+
+  /**
+   * Tool / prompt / resource name of the rated request. When empty, readers use the target
+   * of the event named by event_id.
+   *
+   * @generated from field: string target = 6;
+   */
+  target: string;
+
+  /**
+   * @generated from field: sancho.collector.v1.FeedbackRating rating = 7;
+   */
+  rating: FeedbackRating;
+
+  /**
+   * Optional short explanation (max 1 KiB). Do not put personal data here.
+   *
+   * @generated from field: string reason = 8;
+   */
+  reason: string;
+
+  /**
+   * Free-form labels. Keep low cardinality.
+   *
+   * @generated from field: map<string, string> attributes = 9;
+   */
+  attributes: { [key: string]: string };
+};
+
+/**
+ * Describes the message sancho.collector.v1.Feedback.
+ * Use `create(FeedbackSchema)` to create a new message.
+ */
+export const FeedbackSchema: GenMessage<Feedback> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 12);
+
+/**
+ * Rating of a call's outcome.
+ *
+ * @generated from enum sancho.collector.v1.FeedbackRating
+ */
+export enum FeedbackRating {
+  /**
+   * @generated from enum value: FEEDBACK_RATING_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FEEDBACK_RATING_POSITIVE = 1;
+   */
+  POSITIVE = 1,
+
+  /**
+   * @generated from enum value: FEEDBACK_RATING_NEGATIVE = 2;
+   */
+  NEGATIVE = 2,
+}
+
+/**
+ * Describes the enum sancho.collector.v1.FeedbackRating.
+ */
+export const FeedbackRatingSchema: GenEnum<FeedbackRating> = /*@__PURE__*/
+  enumDesc(file_sancho_collector_v1_collector, 0);
+
+/**
  * @generated from service sancho.collector.v1.CollectorService
  */
 export const CollectorService: GenService<{
@@ -518,6 +701,18 @@ export const CollectorService: GenService<{
     methodKind: "unary";
     input: typeof ExportRequestSchema;
     output: typeof ExportResponseSchema;
+  },
+  /**
+   * Export a batch of outcome feedback reported by the MCP server author's code (ADR 0015).
+   * Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
+   * answer `unimplemented`: SDKs drop the batch.
+   *
+   * @generated from rpc sancho.collector.v1.CollectorService.ExportFeedback
+   */
+  exportFeedback: {
+    methodKind: "unary";
+    input: typeof ExportFeedbackRequestSchema;
+    output: typeof ExportFeedbackResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sancho_collector_v1_collector, 0);

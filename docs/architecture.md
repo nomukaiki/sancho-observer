@@ -95,6 +95,7 @@ over the analytics RPCs, edited from the UI and from MCP tools.
 | `events` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, event_id)`, monthly partitions | TTL = row's `retention_days` (org setting, default 30 d) |
 | `events_1m` | AggregatingMergeTree | `(server_id, minute, dims…)` | TTL = row's `retention_days` (org rollup setting, default 400 d) |
 | `catalog_snapshots` | ReplacingMergeTree(time) | `(server_id, hash)` | TTL = row's `retention_days` (rollup setting) |
+| `feedback` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, feedback_id)` | TTL = row's `retention_days` (event setting); [ADR 0015](adr/0015-client-capabilities-and-feedback.md) |
 
 Retention is per organization ([ADR 0007](adr/0007-per-org-retention.md)): the collector
 writes it into every row and the TTLs read that column. Owners change it in the UI

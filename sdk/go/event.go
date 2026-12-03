@@ -84,6 +84,11 @@ type Event struct {
 	// UserAgent is the HTTP User-Agent of the request (HTTP transports only). The collector
 	// uses it to identify the client when Client is empty.
 	UserAgent string
+
+	// ClientCapabilities are the client's capability keys (see [CapabilityKeys]), e.g.
+	// "elicitation", "sampling", "extensions.io.modelcontextprotocol/ui". A non-nil (even
+	// empty) slice means the capabilities were known for this request; nil means unknown.
+	ClientCapabilities []string
 }
 
 // wireEvent is the Connect JSON form of sancho.collector.v1.McpEvent: 64-bit integers are
@@ -110,6 +115,9 @@ type wireEvent struct {
 	Attributes        map[string]string `json:"attributes,omitempty"`
 	Payload           *wirePayload      `json:"payload,omitempty"`
 	UserAgent         string            `json:"userAgent,omitempty"`
+	// ADR 0015
+	ClientCapabilities      []string `json:"clientCapabilities,omitempty"`
+	ClientCapabilitiesKnown bool     `json:"clientCapabilitiesKnown,omitempty"`
 }
 
 type wirePayload struct {
@@ -128,19 +136,36 @@ type wireResource struct {
 	Attributes    map[string]string `json:"attributes,omitempty"`
 }
 
+// exportRequest is an ExportRequest, or an ExportFeedbackRequest when Feedback is set (a
+// batch holds either events and catalogs or feedback).
 type exportRequest struct {
-	Resource wireResource  `json:"resource"`
-	Events   []wireEvent   `json:"events,omitempty"`
-	Catalogs []wireCatalog `json:"catalogs,omitempty"`
+	Resource wireResource   `json:"resource"`
+	Events   []wireEvent    `json:"events,omitempty"`
+	Catalogs []wireCatalog  `json:"catalogs,omitempty"`
+	Feedback []wireFeedback `json:"feedback,omitempty"`
 }
 
+func (r *exportRequest) isFeedback() bool { return len(r.Feedback) > 0 }
+
+func (r *exportRequest) describe() string {
+	if r.isFeedback() {
+		return strconv.Itoa(len(r.Feedback)) + " feedback items"
+	}
+	return strconv.Itoa(len(r.Events)) + " events"
+}
+
+type rejected struct {
+	EventID string `json:"eventId"`
+	Reason  string `json:"reason"`
+}
+
+// exportResponse is an ExportResponse or an ExportFeedbackResponse.
 type exportResponse struct {
-	AcceptedEvents uint32 `json:"acceptedEvents"`
-	RejectedEvents []struct {
-		EventID string `json:"eventId"`
-		Reason  string `json:"reason"`
-	} `json:"rejectedEvents"`
-	BackoffMs uint32 `json:"backoffMs"`
+	AcceptedEvents   uint32     `json:"acceptedEvents"`
+	RejectedEvents   []rejected `json:"rejectedEvents"`
+	AcceptedFeedback uint32     `json:"acceptedFeedback"`
+	RejectedFeedback []rejected `json:"rejectedFeedback"`
+	BackoffMs        uint32     `json:"backoffMs"`
 }
 
 const (
@@ -185,6 +210,12 @@ func (e *Event) toWire(capture bool, redact func(string) bool) wireEvent {
 		ResponseBytes:     clampUint32(e.ResponseBytes),
 		Attributes:        e.Attributes,
 		UserAgent:         truncateString(strings.TrimSpace(e.UserAgent), maxUserAgent),
+	}
+	if e.ClientCapabilities != nil {
+		w.ClientCapabilitiesKnown = true
+		if len(e.ClientCapabilities) > 0 {
+			w.ClientCapabilities = e.ClientCapabilities
+		}
 	}
 	if e.Client != (ClientInfo{}) {
 		c := e.Client

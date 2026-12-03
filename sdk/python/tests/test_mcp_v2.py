@@ -219,6 +219,117 @@ def test_sdk_failure_never_reaches_the_host(
     client.shutdown()
 
 
+CAPS_KEY = "io.modelcontextprotocol/clientCapabilities"
+UI_CAPS = {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}
+
+
+async def _elicit(ctx: Any, params: Any) -> Any:
+    return None
+
+
+async def _sample(ctx: Any, params: Any) -> Any:
+    return None
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_client_capabilities(collector: FakeCollector, mode: str) -> None:
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> None:
+        async with McpClient(mcp, mode=mode, elicitation_callback=_elicit, sampling_callback=_sample) as c:
+            await c.call_tool("search_issues", {"query": "a"})
+        async with McpClient(mcp, mode=mode) as c:
+            await c.call_tool("search_issues", {"query": "b"})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    with_caps, without = by_method(collector.events(), "tools/call")
+    # From initialize (legacy) or from each request's _meta (2026-07-28); values never sent.
+    assert with_caps["clientCapabilities"] == [
+        "elicitation",
+        "elicitation.form",
+        "elicitation.url",
+        "sampling",
+    ]
+    assert with_caps["clientCapabilitiesKnown"] is True
+    assert "clientCapabilities" not in without  # declared none ...
+    assert without["clientCapabilitiesKnown"] is True  # ... but known
+    if mode == "legacy":
+        init = by_method(collector.events(), "initialize")[0]
+        assert init["clientCapabilities"] == with_caps["clientCapabilities"]
+
+
+def test_client_capabilities_from_request_meta(collector: FakeCollector) -> None:
+    """A per-request _meta capabilities object wins over the session's initialize capabilities."""
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> None:
+        async with McpClient(mcp, mode="legacy", elicitation_callback=_elicit) as c:
+            await c.call_tool("search_issues", {"query": "a"}, meta={CAPS_KEY: UI_CAPS})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    (call,) = by_method(collector.events(), "tools/call")
+    assert call["clientCapabilities"] == ["extensions", "extensions.io.modelcontextprotocol/ui"]
+    assert "mimeTypes" not in json.dumps(call)
+
+
+def build_rated_server() -> MCPServer:
+    mcp = MCPServer("rated")
+
+    @mcp.tool()
+    def answer(question: str) -> CallToolResult:
+        """Answer, and hand the event id to the UI so it can be rated."""
+        return CallToolResult(
+            content=[TextContent(type="text", text="42")],
+            _meta={"sancho/eventId": sancho_observer.current_event_id()},
+        )
+
+    @mcp.tool()
+    async def async_answer() -> str:
+        return str(sancho_observer.current_event_id())
+
+    @mcp.tool()
+    def rate_result(event_id: str, helpful: bool) -> str:
+        fid = sancho_observer.feedback(event_id=event_id, rating="positive" if helpful else "negative")
+        return str(fid)
+
+    return mcp
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_current_event_id_and_feedback(collector: FakeCollector, mode: str) -> None:
+    mcp = build_rated_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> tuple[str, str, str]:
+        async with McpClient(mcp, mode=mode) as c:
+            result = await c.call_tool("answer", {"question": "?"})
+            event_id = (result.meta or {})["sancho/eventId"]
+            other = await c.call_tool("async_answer", {})
+            rated = await c.call_tool("rate_result", {"event_id": event_id, "helpful": False})
+            return event_id, other.content[0].text, rated.content[0].text  # type: ignore[union-attr]
+
+    event_id, async_id, feedback_id = anyio.run(main)
+    assert sancho_observer.current_event_id() is None  # reset after the request
+    assert client.flush(5)
+    client.shutdown()
+    calls = {e["target"]: e for e in by_method(collector.events(), "tools/call")}
+    assert calls["answer"]["eventId"] == event_id
+    assert calls["async_answer"]["eventId"] == async_id
+    (item,) = collector.feedback()
+    assert item["feedbackId"] == feedback_id
+    assert item["eventId"] == event_id
+    assert item["target"] == "answer"  # filled from the recorded event
+    assert item["rating"] == "FEEDBACK_RATING_NEGATIVE"
+    assert item.get("sessionKey") == calls["answer"].get("sessionKey")
+    assert collector.requests[-1].path.endswith("/ExportFeedback")
+
+
 # --------------------------------------------------------------- streamable HTTP
 
 

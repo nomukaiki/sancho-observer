@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { capabilityKeys } from './capabilities.js';
 import { buildCatalog } from './catalog.js';
 import { SanchoClient } from './client.js';
 import { resolveConfig, type ClientOptions } from './config.js';
+import { currentEvent, type FeedbackInput } from './feedback.js';
 import { createLogger, type Logger } from './log.js';
 import { buildPayload, MAX_ERROR_MESSAGE_BYTES, truncateUtf8 } from './payload.js';
 import type { CallStatus, ClientInfo, McpEvent, Transport } from './types.js';
@@ -22,6 +24,7 @@ const INSTRUMENTED = Symbol.for('sancho-observer.instrumented');
 const ATTACHED = Symbol.for('sancho-observer.attached');
 const CLIENT_INFO_META = 'io.modelcontextprotocol/clientInfo';
 const PROTOCOL_VERSION_META = 'io.modelcontextprotocol/protocolVersion';
+const CLIENT_CAPABILITIES_META = 'io.modelcontextprotocol/clientCapabilities';
 /** Requests without a response after this long are recorded as TIMEOUT. */
 const PENDING_TTL_MS = 10 * 60_000;
 const SWEEP_EVERY_MS = 30_000;
@@ -52,10 +55,12 @@ interface LowLevelServer {
   connect: (transport: TransportLike) => Promise<void>;
   transport?: TransportLike;
   getClientVersion?: () => ClientInfo | undefined;
+  getClientCapabilities?: () => unknown;
   _serverInfo?: { name?: string; version?: string };
   [INSTRUMENTED]?: boolean;
 }
 interface Pending {
+  eventId: string;
   method: string;
   target: string | undefined;
   id: JsonRpcId;
@@ -72,6 +77,7 @@ interface Pending {
   sessionKey: string | undefined;
   requestBytes: number;
   userAgent: string | undefined;
+  capabilities: string[] | undefined;
 }
 interface Session {
   transport: TransportLike;
@@ -79,11 +85,16 @@ interface Session {
   connectionKey: string | undefined;
   clientInfo: ClientInfo | undefined;
   protocolVersion: string | undefined;
+  /** Capability keys from `initialize` (2025-11-25 and earlier). */
+  capabilities: string[] | undefined;
   pending: Map<string, Pending>;
   lastSweep: number;
 }
 
 const defaultClients = new Map<string, SanchoClient>();
+/** Client of each recent event of instrumented servers (bounded), for top-level feedback(). */
+const eventClients = new Map<string, SanchoClient>();
+const MAX_EVENT_CLIENTS = 10_000;
 const lastCatalogAt = new Map<string, number>();
 
 /**
@@ -110,9 +121,16 @@ export function instrument<T extends object>(server: T, options: InstrumentOptio
     const connect = low.connect;
     low.connect = function (this: LowLevelServer, transport: TransportLike) {
       inst.attach(transport);
-      return connect.call(this, transport);
+      // Protocol.connect chains its dispatch after our observer synchronously, before its
+      // first await; scope the whole chain from outside it.
+      const result = connect.call(this, transport);
+      scopeEvents(transport);
+      return result;
     };
-    if (low.transport) inst.attach(low.transport);
+    if (low.transport) {
+      inst.attach(low.transport);
+      scopeEvents(low.transport);
+    }
   } catch (err) {
     log?.debug(`instrument() failed: ${String(err)}`);
   }
@@ -129,6 +147,30 @@ export function defaultClient(options: ClientOptions = {}): SanchoClient {
     defaultClients.set(key, client);
   }
   return client;
+}
+
+/**
+ * Reports outcome feedback on a call (ADR 0015), e.g. from a "rate this" tool or your MCP
+ * App. Uses the client that recorded the event, else the only default client. Returns the
+ * feedback id, or undefined when nothing was queued (no token, invalid input). Never throws.
+ *
+ * ```ts
+ * feedback({ eventId, rating: 'negative', reason: 'wrong repository' });
+ * ```
+ */
+export function feedback(input: FeedbackInput): string | undefined {
+  try {
+    const eventId = typeof input?.eventId === 'string' ? input.eventId : undefined;
+    const clients = [...defaultClients.values()].filter((c) => c.enabled);
+    const client =
+      (eventId ? eventClients.get(eventId) : undefined) ??
+      clients.find((c) => c.knows(input)) ??
+      (clients.length === 1 ? clients[0] : undefined);
+    if (client) return client.feedback(input);
+    return undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Flushes the default clients. Never rejects. */
@@ -183,13 +225,18 @@ class Instrumentation {
         connectionKey: kind === 'TRANSPORT_STREAMABLE_HTTP' || kind === 'TRANSPORT_SSE' ? undefined : randomUUID(),
         clientInfo: undefined,
         protocolVersion: undefined,
+        capabilities: undefined,
         pending: new Map(),
         lastSweep: Date.now(),
       };
 
       const prevMessage = transport.onmessage;
       transport.onmessage = (message: unknown, extra?: unknown) => {
-        this.safe(() => this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined));
+        this.safe(() => {
+          const p = this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined);
+          const box = currentEvent.getStore();
+          if (p && box) box.id = p.eventId;
+        });
         prevMessage?.call(transport, message, extra);
       };
 
@@ -212,8 +259,8 @@ class Instrumentation {
     }
   }
 
-  private onIncoming(session: Session, msg: JsonRpcMessage, extra: MessageExtra | undefined): void {
-    if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string') return;
+  private onIncoming(session: Session, msg: JsonRpcMessage, extra: MessageExtra | undefined): Pending | undefined {
+    if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string') return undefined;
     if (msg.id === undefined || msg.id === null) {
       if (msg.method === 'notifications/cancelled') {
         const requestId = msg.params?.requestId;
@@ -222,7 +269,7 @@ class Instrumentation {
           if (p) this.finish(session, p, undefined, 'CALL_STATUS_CANCELLED');
         }
       }
-      return;
+      return undefined;
     }
 
     const startHr = process.hrtime.bigint();
@@ -237,6 +284,7 @@ class Instrumentation {
     if (msg.method === 'initialize' && params) {
       if (isObject(params.clientInfo)) session.clientInfo = pickClientInfo(params.clientInfo);
       if (typeof params.protocolVersion === 'string') session.protocolVersion ??= params.protocolVersion;
+      if (isObject(params.capabilities)) session.capabilities = capabilityKeys(params.capabilities);
     }
 
     const metaClient = isObject(meta?.[CLIENT_INFO_META]) ? pickClientInfo(meta[CLIENT_INFO_META]) : undefined;
@@ -250,7 +298,13 @@ class Instrumentation {
     const kind = session.kind === 'TRANSPORT_OTHER' && headers ? 'TRANSPORT_STREAMABLE_HTTP' : session.kind;
     const sessionKey = session.transport.sessionId ?? header(headers, 'mcp-session-id') ?? session.connectionKey;
 
+    // Same precedence as clientInfo: per request (2026-07-28), else the session's initialize.
+    const capabilities = isObject(meta?.[CLIENT_CAPABILITIES_META])
+      ? capabilityKeys(meta[CLIENT_CAPABILITIES_META] as Record<string, unknown>)
+      : (session.capabilities ?? safeClientCapabilities(this.low));
+
     const pending: Pending = {
+      eventId: randomUUID(),
       method: msg.method,
       target: this.target(msg.method, params),
       id: msg.id,
@@ -268,6 +322,7 @@ class Instrumentation {
       requestBytes: jsonBytes(msg),
       // Lets the collector identify the client when the request does not (stateless HTTP).
       userAgent: userAgent(headers),
+      capabilities,
     };
     const key = idKey(msg.id);
     session.pending.set(key, pending);
@@ -275,6 +330,7 @@ class Instrumentation {
       const oldest = session.pending.values().next().value;
       if (oldest) this.finish(session, oldest, undefined, 'CALL_STATUS_TIMEOUT');
     }
+    return pending;
   }
 
   private onOutgoing(session: Session, msg: JsonRpcMessage): void {
@@ -326,7 +382,7 @@ class Instrumentation {
     }
 
     let event: McpEvent | null | undefined = {
-      eventId: randomUUID(),
+      eventId: p.eventId,
       startTimeUnixNano: p.startNs,
       durationUs: durationUs.toString(),
       method: p.method,
@@ -346,6 +402,8 @@ class Instrumentation {
       responseBytes: response ? jsonBytes(response) : undefined,
       attributes: this.options.eventAttributes && { ...this.options.eventAttributes },
       userAgent: p.userAgent,
+      clientCapabilities: p.capabilities?.length ? p.capabilities : undefined,
+      clientCapabilitiesKnown: p.capabilities ? true : undefined,
     };
     if (this.client.config.capturePayloads) {
       const args = p.method === 'tools/call' ? p.params?.arguments : withoutMeta(p.params);
@@ -361,6 +419,8 @@ class Instrumentation {
       if (!event) return;
     }
     this.client.record(event);
+    eventClients.set(event.eventId, this.client);
+    if (eventClients.size > MAX_EVENT_CLIENTS) eventClients.delete(eventClients.keys().next().value!);
   }
 
   /** Low-cardinality target: tool / prompt name, or resource URI (mapped to its template when known). */
@@ -431,6 +491,24 @@ class Instrumentation {
   }
 }
 
+const SCOPED = Symbol.for('sancho-observer.scoped');
+
+/**
+ * Wraps the transport's (fully chained) onmessage so each message is dispatched in its own
+ * async context: `currentEventId()` then works in the request's handler and nothing leaks
+ * into the caller or the next message.
+ */
+function scopeEvents(transport: TransportLike & { [SCOPED]?: boolean }): void {
+  try {
+    if (!transport || transport[SCOPED]) return;
+    transport[SCOPED] = true;
+    const inner = transport.onmessage;
+    transport.onmessage = (message: unknown, extra?: unknown) => currentEvent.run({}, () => inner?.call(transport, message, extra));
+  } catch {
+    // never break the host
+  }
+}
+
 function detectTransport(t: object): Transport {
   const name = (t as { constructor?: { name?: string } }).constructor?.name ?? '';
   if (name === 'StdioServerTransport' || ('_stdin' in t && '_stdout' in t)) return 'TRANSPORT_STDIO';
@@ -454,6 +532,15 @@ function pickClientInfo(v: Record<string, unknown>): ClientInfo | undefined {
   if (typeof v.version === 'string') info.version = v.version;
   if (typeof v.title === 'string') info.title = v.title;
   return info.name || info.version || info.title ? info : undefined;
+}
+
+function safeClientCapabilities(low: LowLevelServer): string[] | undefined {
+  try {
+    const v = low.getClientCapabilities?.();
+    return isObject(v) ? capabilityKeys(v) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function safeClientVersion(low: LowLevelServer): ClientInfo | undefined {

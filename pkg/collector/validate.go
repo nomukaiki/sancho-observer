@@ -58,6 +58,10 @@ type Row struct {
 	UserAgent        string
 	// ClientInferred is set when the collector filled in the client from the User-Agent.
 	ClientInferred bool
+	// ClientCapabilities are normalized capability keys (ADR 0015); ClientCapabilitiesKnown
+	// is false when the SDK could not see the client's capabilities.
+	ClientCapabilities      []string
+	ClientCapabilitiesKnown bool
 }
 
 // ToRow validates and normalizes one event. It returns an error for events that must be
@@ -101,6 +105,7 @@ func ToRow(e *collectorv1.McpEvent, now time.Time) (Row, error) {
 		Attributes:       Attributes(e.GetAttributes()),
 		UserAgent:        trunc(strings.TrimSpace(e.GetUserAgent()), maxShortLen),
 	}
+	r.ClientCapabilities, r.ClientCapabilitiesKnown = Capabilities(e.GetClientCapabilities(), e.GetClientCapabilitiesKnown())
 	if e.ErrorCode != nil {
 		c := e.GetErrorCode()
 		r.ErrorCode = &c

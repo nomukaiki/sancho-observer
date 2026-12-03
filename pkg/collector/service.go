@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -26,7 +27,8 @@ const insertEvents = `INSERT INTO events (
 	request_bytes, response_bytes,
 	sdk_name, sdk_version, sdk_language, server_name, server_version, instance_id,
 	attributes, resource_attributes, arguments_json, result_json, payload_truncated,
-	retention_days, rollup_retention_days, user_agent, client_inferred)`
+	retention_days, rollup_retention_days, user_agent, client_inferred,
+	client_capabilities, client_capabilities_known)`
 
 const insertCatalog = `INSERT INTO catalog_snapshots (server_id, hash, time, tools_json, prompts_json, resources_json, retention_days)`
 
@@ -56,13 +58,9 @@ func NewService(v Verifier, ch driver.Conn, log *slog.Logger) *Service {
 }
 
 func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.ExportRequest]) (*connect.Response[collectorv1.ExportResponse], error) {
-	ident, err := s.verifier.Verify(ctx, tokens.FromAuthorization(req.Header().Get("Authorization")))
+	ident, err := s.identify(ctx, req.Header())
 	if err != nil {
-		if errors.Is(err, ErrInvalidToken) {
-			return nil, connect.NewError(connect.CodeUnauthenticated, err)
-		}
-		s.log.Error("token lookup failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("token verification unavailable"))
+		return nil, err
 	}
 	serverID := ident.ServerID
 	sid, _ := uuid.Parse(serverID)
@@ -88,12 +86,7 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 	}
 	s.hints.resolve(sid, rows)
 
-	// Async inserts let ClickHouse merge many small SDK batches into larger parts;
-	// waiting for them keeps the acknowledgement durable.
-	insertCtx := clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{
-		"async_insert":          1,
-		"wait_for_async_insert": 1,
-	}))
+	insertCtx := asyncInsert(ctx)
 	if len(rows) > 0 {
 		if err := s.writeEvents(insertCtx, sid, ident, msg.GetResource(), rows); err != nil {
 			s.log.Error("insert events failed", "err", err, "server_id", serverID, "rows", len(rows))
@@ -109,6 +102,28 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 	res.AcceptedEvents = uint32(len(rows))
 	s.log.Debug("export", "server_id", serverID, "accepted", len(rows), "rejected", len(res.RejectedEvents))
 	return connect.NewResponse(res), nil
+}
+
+// identify resolves the batch's bearer token to its MCP server and organization.
+func (s *Service) identify(ctx context.Context, h http.Header) (Identity, error) {
+	ident, err := s.verifier.Verify(ctx, tokens.FromAuthorization(h.Get("Authorization")))
+	if err != nil {
+		if errors.Is(err, ErrInvalidToken) {
+			return Identity{}, connect.NewError(connect.CodeUnauthenticated, err)
+		}
+		s.log.Error("token lookup failed", "err", err)
+		return Identity{}, connect.NewError(connect.CodeUnavailable, errors.New("token verification unavailable"))
+	}
+	return ident, nil
+}
+
+// asyncInsert lets ClickHouse merge many small SDK batches into larger parts; waiting for
+// them keeps the acknowledgement durable.
+func asyncInsert(ctx context.Context) context.Context {
+	return clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{
+		"async_insert":          1,
+		"wait_for_async_insert": 1,
+	}))
 }
 
 func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Identity, res *collectorv1.Resource, rows []Row) error {
@@ -127,6 +142,7 @@ func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Ide
 			trunc(res.GetServerName(), maxShortLen), trunc(res.GetServerVersion(), maxShortLen), trunc(res.GetInstanceId(), maxShortLen),
 			r.Attributes, resAttrs, r.ArgumentsJSON, r.ResultJSON, r.PayloadTruncated,
 			ident.EventRetentionDays, ident.RollupRetentionDays, r.UserAgent, r.ClientInferred,
+			r.ClientCapabilities, r.ClientCapabilitiesKnown,
 		); err != nil {
 			_ = batch.Abort()
 			return err

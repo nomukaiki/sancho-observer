@@ -6,6 +6,12 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ### Added
 
+- Client capabilities on every event (`Event.ClientCapabilities`, sent as `clientCapabilities` /
+  `clientCapabilitiesKnown`): keys from `_meta["io.modelcontextprotocol/clientCapabilities"]`
+  (2026-07-28) or `initialize` (ADR 0015). `CapabilityKeys` is exported.
+- `Client.Feedback` reports outcome feedback through `CollectorService/ExportFeedback`;
+  `EventID(ctx)` gives the event id of the request being handled.
+
 - `Event.UserAgent`: the middleware records the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
 
 ## [0.1.0]

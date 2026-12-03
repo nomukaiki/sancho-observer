@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import _events as ev
-from ._client import Client
+from ._client import Client, _reset_current_event, _set_current_event
 from ._config import Options
 
 _MARK = "_sancho_observer_instrumented"
@@ -39,8 +39,10 @@ class _Call:
 
     __slots__ = (
         "arguments",
+        "capabilities",
         "client",
         "done",
+        "event_id",
         "method",
         "parent_span_id",
         "perf_start",
@@ -59,7 +61,9 @@ class _Call:
     def __init__(self) -> None:
         self.done = False
         self.arguments: Any = None
+        self.capabilities: list[str] | None = None  # None: not visible for this request
         self.client: dict[str, str] | None = None
+        self.event_id = ""
         self.method = ""
         self.parent_span_id = ""
         self.perf_start = 0
@@ -99,8 +103,10 @@ class _Recorder:
         session_key: str,
         transport: str,
         user_agent: str = "",
+        fallback_capabilities: Any = None,
     ) -> _Call:
         call = _Call()
+        call.event_id = str(uuid.uuid4())
         call.start_ns = time.time_ns()
         call.perf_start = time.perf_counter_ns()
         call.method = method
@@ -115,6 +121,14 @@ class _Recorder:
         call.client = ev.client_info(meta_map.get(ev.CLIENT_INFO_META_KEY)) or ev.client_info(fallback_client)
         if call.client is None and method == "initialize":
             call.client = ev.client_info(ev.get(params, "clientInfo", "client_info"))
+        # Capabilities: per-request _meta (2026-07-28), else the session's initialize params.
+        caps = ev.capabilities_object(meta_map.get(ev.CLIENT_CAPABILITIES_META_KEY))
+        if caps is None:
+            caps = ev.capabilities_object(fallback_capabilities)
+        if caps is None and method == "initialize":
+            caps = ev.capabilities_object(ev.get(params, "capabilities"))
+        if caps is not None:
+            call.capabilities = ev.capability_keys(caps)
         call.protocol_version = str(meta_map.get(ev.PROTOCOL_VERSION_META_KEY) or protocol_version or "")
         parent = ev.parse_traceparent(meta_map.get("traceparent"))
         if parent:
@@ -131,6 +145,7 @@ class _Recorder:
         call.request_bytes = ev.message_size(request_id, body)
         if self.client.config.capture_payloads:
             call.arguments = ev.payload_arguments(method, params)
+        self.client._remember(call.event_id, call.target, call.session_key, request_id)
         return call
 
     def finish_result(self, call: _Call, result: Any) -> None:
@@ -186,7 +201,7 @@ class _Recorder:
     ) -> None:
         duration_us = max(0, (time.perf_counter_ns() - call.perf_start) // 1000)
         event: dict[str, Any] = {
-            "eventId": str(uuid.uuid4()),
+            "eventId": call.event_id or str(uuid.uuid4()),
             "startTimeUnixNano": str(call.start_ns),
             "durationUs": str(duration_us),
             "method": call.method,
@@ -211,6 +226,10 @@ class _Recorder:
             event["sessionKey"] = call.session_key
         if call.user_agent:
             event["userAgent"] = call.user_agent
+        if call.capabilities:
+            event["clientCapabilities"] = call.capabilities
+        if call.capabilities is not None:
+            event["clientCapabilitiesKnown"] = True
         if call.request_id is not None:
             event["jsonrpcRequestId"] = str(call.request_id)
         if call.request_bytes:
@@ -348,8 +367,10 @@ class SanchoMiddleware:
             return await call_next(ctx)
         rec = self._recorder
         call: _Call | None = None
+        token: Any = None
         try:
             call = self._begin(ctx)
+            token = _set_current_event(call.event_id)
         except Exception as exc:
             rec.client.log.debug(f"begin failed: {exc!r}")
         try:
@@ -361,6 +382,8 @@ class SanchoMiddleware:
                 except Exception as inner:
                     rec.client.log.debug(f"finish failed: {inner!r}")
             raise
+        finally:
+            _reset_current_event(token)
         if call is not None:
             try:
                 rec.finish_result(call, result)
@@ -414,6 +437,8 @@ class SanchoMiddleware:
             session_key=session_key,
             transport=transport,
             user_agent=_user_agent(headers),
+            fallback_capabilities=ev.get(session, "client_capabilities")
+            or ev.get(client_params, "capabilities"),
         )
 
 
@@ -459,8 +484,10 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
         message: Any, req: Any, session: Any, lifespan_context: Any, raise_exceptions: bool
     ) -> Any:
         call: _Call | None = None
+        token: Any = None
         try:
             call = _begin_v1(recorder, message, req, session)
+            token = _set_current_event(call.event_id)
             original_respond = message.respond
 
             async def respond(response: Any) -> Any:
@@ -482,6 +509,7 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
                     recorder.finish_exception(call, exc)
             raise
         finally:
+            _reset_current_event(token)
             if call is not None and not call.done and getattr(message, "cancelled", False):
                 recorder.finish_cancelled(call)
 
@@ -510,6 +538,7 @@ def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
         session_key=session_key,
         transport=transport,
         user_agent=_user_agent(headers),
+        fallback_capabilities=ev.get(client_params, "capabilities"),
     )
 
 

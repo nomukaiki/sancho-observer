@@ -63,8 +63,9 @@ func (c *Client) Middleware() mcp.Middleware {
 				return next(ctx, method, req)
 			}
 			start := time.Now()
-			res, err := next(ctx, method, req)
-			c.observe(ctx, method, req, res, err, start, time.Since(start))
+			id := newUUID()
+			res, err := next(context.WithValue(ctx, eventIDKey{}, id), method, req)
+			c.observe(ctx, id, method, req, res, err, start, time.Since(start))
 			return res, err
 		}
 	}
@@ -112,9 +113,9 @@ const (
 	responseEnvelope = len(`{"jsonrpc":"2.0","id":1,"result":}`)
 )
 
-func (c *Client) observe(ctx context.Context, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration) {
+func (c *Client) observe(ctx context.Context, eventID, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration) {
 	defer c.recoverPanic("middleware")
-	e := Event{StartTime: start, Duration: d, Method: method, Transport: c.cfg.transport}
+	e := Event{EventID: eventID, StartTime: start, Duration: d, Method: method, Transport: c.cfg.transport}
 
 	var params mcp.Params
 	if req != nil && !isNil(req.GetParams()) {
@@ -139,6 +140,8 @@ func (c *Client) observe(ctx context.Context, method string, req mcp.Request, re
 			e.Client = ClientInfo{Name: init.ClientInfo.Name, Version: init.ClientInfo.Version, Title: init.ClientInfo.Title}
 		}
 	}
+
+	e.ClientCapabilities = clientCapabilities(req, params, meta)
 
 	if tp, ok := meta["traceparent"].(string); ok {
 		e.TraceID, e.ParentSpanID = parseTraceparent(tp)
@@ -246,6 +249,29 @@ func (c *Client) observe(ctx context.Context, method string, req mcp.Request, re
 		e.Payload = &Payload{ArgumentsJSON: string(args), ResultJSON: string(resultJSON)}
 	}
 	c.Record(e)
+}
+
+// clientCapabilities returns the request's client capability keys: from _meta
+// (2026-07-28), else the session's initialize (via the go-sdk), else nil (unknown).
+func clientCapabilities(req mcp.Request, params mcp.Params, meta map[string]any) []string {
+	if raw, ok := meta[metaClientCaps].(map[string]any); ok {
+		keys := CapabilityKeys(raw)
+		if keys == nil {
+			keys = []string{}
+		}
+		return keys
+	}
+	if cc, ok := req.(interface {
+		ClientCapabilities() *mcp.ClientCapabilities
+	}); ok && !isNil(req) {
+		if caps := cc.ClientCapabilities(); caps != nil {
+			return typedCapabilityKeys(caps)
+		}
+	}
+	if init, ok := params.(*mcp.InitializeParams); ok && init.Capabilities != nil {
+		return typedCapabilityKeys(init.Capabilities)
+	}
+	return nil
 }
 
 func contentText(content []mcp.Content) string {

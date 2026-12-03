@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/monitor/v1/analytics.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+// What clients support and how server authors' users rate the results (ADR 0015). Answered
+// from raw events and the feedback table, so ranges are bounded by raw-event retention.
+service SignalsService {
+  // Share of calls from clients that declared each capability (elicitation, sampling, roots,
+  // MCP Apps UI, tasks, ...).
+  rpc GetClientCapabilities(GetClientCapabilitiesRequest) returns (GetClientCapabilitiesResponse) {}
+  // Feedback rate and positive share per tool / prompt / resource.
+  rpc GetFeedbackSummary(GetFeedbackSummaryRequest) returns (GetFeedbackSummaryResponse) {}
+  // Individual feedback, newest first.
+  rpc ListFeedback(ListFeedbackRequest) returns (ListFeedbackResponse) {}
+}
+
+message GetClientCapabilitiesRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Same filters as the analytics RPCs (e.g. only tools/call, only one client).
+  repeated Filter filters = 3;
+  // Max capability keys returned, most common first. Default 100.
+  uint32 limit = 4;
+}
+
+message ClientCapabilityRow {
+  // Capability key, e.g. "elicitation", "elicitation.url", "extensions.io.modelcontextprotocol/ui".
+  string capability = 1;
+  // Calls from clients that declared the capability.
+  uint64 calls = 2;
+  // calls / known_calls, 0..1.
+  double share = 3;
+  // Distinct client names that declared it.
+  uint64 clients = 4;
+  // Most frequent client names that declared it (at most 5).
+  repeated string top_clients = 5;
+}
+
+message GetClientCapabilitiesResponse {
+  // All calls in the range (after filters).
+  uint64 total_calls = 1;
+  // Calls whose client capabilities are known; the denominator of every share.
+  uint64 known_calls = 2;
+  repeated ClientCapabilityRow rows = 3;
+}
+
+message GetFeedbackSummaryRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only these targets (tool / prompt / resource names); empty = all.
+  repeated string targets = 3;
+  // Max rows, most feedback first. Default 50.
+  uint32 limit = 4;
+}
+
+message FeedbackSummaryRow {
+  // Tool / prompt / resource name; empty for feedback that names neither a target nor a
+  // known event.
+  string target = 1;
+  uint64 feedback = 2;
+  uint64 positive = 3;
+  uint64 negative = 4;
+  // Distinct events that received feedback.
+  uint64 rated_calls = 5;
+  // Calls of this target in the range.
+  uint64 calls = 6;
+  // rated_calls / calls, 0..1 (0 when calls is 0).
+  double feedback_rate = 7;
+  // positive / (positive + negative), 0..1.
+  double positive_share = 8;
+}
+
+message GetFeedbackSummaryResponse {
+  // Totals over all feedback (also beyond `limit`); `calls` counts the calls of every target
+  // (tools, prompts, resources) in the range, or of `targets` when given.
+  FeedbackSummaryRow total = 1;
+  repeated FeedbackSummaryRow rows = 2;
+}
+
+message ListFeedbackRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only this target; empty = all.
+  string target = 3;
+  // "positive" or "negative"; empty = both.
+  string rating = 4;
+  // Default 50, max 500.
+  uint32 page_size = 5;
+  // From a previous response.
+  string page_token = 6;
+}
+
+message FeedbackItem {
+  string feedback_id = 1;
+  google.protobuf.Timestamp time = 2;
+  // "positive" or "negative".
+  string rating = 3;
+  string reason = 4;
+  string target = 5;
+  // Rated event, empty when the feedback is not linked to one.
+  string event_id = 6;
+  string session_key = 7;
+  map<string, string> attributes = 8;
+}
+
+message ListFeedbackResponse {
+  repeated FeedbackItem feedback = 1;
+  string next_page_token = 2;
+}

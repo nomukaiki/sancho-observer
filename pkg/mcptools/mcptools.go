@@ -49,6 +49,7 @@ type Options struct {
 const Instructions = `Sancho shows how AI agents use MCP servers: tool calls, clients, errors, latency, unused tools and call sequences.
 Start with list_servers to get server ids, or get_health_report (it picks the most recently active server) to check whether a server works and what changed; investigate_errors and compare_periods dig deeper.
 To show analytics to the person, call show_live_dashboard or show_tool_details: hosts with MCP Apps render a small live view in the chat, so answer in a sentence or two instead of repeating it. Times are UTC. Ranges are given as "last" (for example "1h", "24h", "7d") or as RFC 3339 start/end.
+get_client_capabilities shows which optional features (elicitation, sampling, MCP Apps UI, ...) clients support; get_feedback shows how the server's users rated results.
 Dimensions: tool (tool, prompt or resource name), method, status, client, client_version, protocol_version, transport, server_version.
 Dashboards are what people see in the Sancho web app: use the dashboard tools to build or change them and share the returned url.
 To connect an MCP server to Sancho, check list_servers, then call register_server (or create_ingest_token for a server already registered) and put the returned env variables in the MCP server's environment.`
@@ -56,6 +57,7 @@ To connect an MCP server to Sancho, check list_servers, then call register_serve
 type tools struct {
 	servers    monitorv1connect.ServerServiceClient
 	analytics  monitorv1connect.AnalyticsServiceClient
+	signals    monitorv1connect.SignalsServiceClient
 	dashboards monitorv1connect.DashboardServiceClient
 	publicURL  string
 	// collectorURL is SANCHO_ENDPOINT for new tokens.
@@ -69,13 +71,14 @@ func Tools(o Options) []mcp.Tool {
 	t := &tools{
 		servers:    monitorv1connect.NewServerServiceClient(hc, base),
 		analytics:  monitorv1connect.NewAnalyticsServiceClient(hc, base),
+		signals:    monitorv1connect.NewSignalsServiceClient(hc, base),
 		dashboards: monitorv1connect.NewDashboardServiceClient(hc, base),
 		publicURL:  strings.TrimSuffix(o.PublicURL, "/"),
 
 		collectorURL: strings.TrimSuffix(o.CollectorURL, "/"),
 	}
 	var out []mcp.Tool
-	for _, ts := range [][]mcp.Tool{t.analyticsTools(), t.insightTools(), t.appTools(), t.dashboardTools(), t.serverTools()} {
+	for _, ts := range [][]mcp.Tool{t.analyticsTools(), t.signalTools(), t.insightTools(), t.appTools(), t.dashboardTools(), t.serverTools()} {
 		out = append(out, ts...)
 	}
 	return out

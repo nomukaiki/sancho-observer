@@ -169,3 +169,78 @@ def test_streamable_http(collector: FakeCollector) -> None:
     assert call["userAgent"].startswith("python-httpx")
     assert call["sessionKey"]
     assert by_method(events, "tools/list")[0]["sessionKey"] == call["sessionKey"]
+
+
+CAPS_KEY = "io.modelcontextprotocol/clientCapabilities"
+UI_CAPS = {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}
+
+
+async def _elicit(ctx: Any, params: Any) -> Any:
+    return None
+
+
+def test_client_capabilities(collector: FakeCollector) -> None:
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> None:
+        async with create_connected_server_and_client_session(
+            mcp._mcp_server, elicitation_callback=_elicit
+        ) as s:
+            await s.call_tool("search_issues", {"query": "a"})  # from initialize
+            await s.call_tool("search_issues", {"query": "b"}, meta={CAPS_KEY: UI_CAPS})  # _meta wins
+        async with create_connected_server_and_client_session(mcp._mcp_server) as s:
+            await s.call_tool("search_issues", {"query": "c"})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    from_init, from_meta, none_declared = by_method(collector.events(), "tools/call")
+    assert from_init["clientCapabilities"][0] == "elicitation"
+    assert "elicitation.form" in from_init["clientCapabilities"]
+    assert from_init["clientCapabilitiesKnown"] is True
+    assert from_meta["clientCapabilities"] == ["extensions", "extensions.io.modelcontextprotocol/ui"]
+    assert none_declared["clientCapabilitiesKnown"] is True
+    assert not [k for k in none_declared.get("clientCapabilities", []) if k.startswith("elicitation")]
+
+
+def test_current_event_id_and_feedback(collector: FakeCollector) -> None:
+    mcp = FastMCP("rated")
+
+    @mcp.tool()
+    def answer() -> str:
+        return str(sancho_observer.current_event_id())
+
+    @mcp.tool()
+    async def async_answer() -> str:
+        return str(sancho_observer.current_event_id())
+
+    @mcp.tool()
+    def rate_result(event_id: str, helpful: bool) -> str:
+        return str(sancho_observer.feedback(event_id=event_id, rating="positive" if helpful else "negative"))
+
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+
+    async def main() -> tuple[str, str, str]:
+        async with create_connected_server_and_client_session(mcp._mcp_server) as s:
+            first = await s.call_tool("answer", {})
+            second = await s.call_tool("async_answer", {})
+            event_id = first.content[0].text  # type: ignore[union-attr]
+            rated = await s.call_tool("rate_result", {"event_id": event_id, "helpful": True})
+            return event_id, second.content[0].text, rated.content[0].text  # type: ignore[union-attr]
+
+    event_id, async_id, feedback_id = anyio.run(main)
+    assert sancho_observer.current_event_id() is None
+    assert client.flush(5)
+    client.shutdown()
+    calls = {e["target"]: e for e in by_method(collector.events(), "tools/call")}
+    assert calls["answer"]["eventId"] == event_id
+    assert calls["async_answer"]["eventId"] == async_id
+    (item,) = collector.feedback()
+    assert item["feedbackId"] == feedback_id
+    assert (item["eventId"], item["target"], item["rating"]) == (
+        event_id,
+        "answer",
+        "FEEDBACK_RATING_POSITIVE",
+    )
+    assert item["sessionKey"] == calls["answer"]["sessionKey"]

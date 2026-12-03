@@ -14,12 +14,23 @@ Without a token the SDK does nothing at all.
 
 from __future__ import annotations
 
-from ._client import Client, _shutdown_all
+from ._client import Client, _shutdown_all, current_event_id, feedback
 from ._config import Options
+from ._events import capability_keys
 from ._instrument import SanchoMiddleware, instrument
 from ._version import __version__
 
-__all__ = ["Client", "Options", "SanchoMiddleware", "__version__", "instrument", "shutdown"]
+__all__ = [
+    "Client",
+    "Options",
+    "SanchoMiddleware",
+    "__version__",
+    "capability_keys",
+    "current_event_id",
+    "feedback",
+    "instrument",
+    "shutdown",
+]
 
 
 def shutdown() -> None:

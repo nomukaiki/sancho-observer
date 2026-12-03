@@ -1,11 +1,11 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { ExportRequest } from '../src/types.js';
+import type { ExportFeedbackRequest, ExportRequest } from '../src/types.js';
 
 export interface Received {
   headers: IncomingMessage['headers'];
   url: string;
-  body: ExportRequest;
+  body: ExportRequest & Partial<ExportFeedbackRequest>;
 }
 
 export type Responder = (req: Received, n: number) => { status: number; body?: unknown; headers?: Record<string, string> };
@@ -13,7 +13,10 @@ export type Responder = (req: Received, n: number) => { status: number; body?: u
 /** A fake collector that records Export requests and answers with `respond` (default: 200). */
 export class FakeCollector {
   readonly requests: Received[] = [];
-  respond: Responder = (req) => ({ status: 200, body: { acceptedEvents: req.body.events.length } });
+  respond: Responder = (req) =>
+    req.url.endsWith('/ExportFeedback')
+      ? { status: 200, body: { acceptedFeedback: req.body.feedback?.length ?? 0 } }
+      : { status: 200, body: { acceptedEvents: req.body.events.length } };
   private server: Server;
   private waiters: (() => void)[] = [];
   endpoint = '';
@@ -46,6 +49,10 @@ export class FakeCollector {
 
   get events() {
     return this.requests.flatMap((r) => r.body.events ?? []);
+  }
+
+  get feedback() {
+    return this.requests.flatMap((r) => r.body.feedback ?? []);
   }
 
   get catalogs() {

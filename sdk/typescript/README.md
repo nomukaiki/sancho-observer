@@ -118,6 +118,40 @@ process.on('SIGTERM', async () => {
 });
 ```
 
+### Feedback
+
+Latency and errors say whether a tool worked, not whether its result helped. Report outcome
+signals from your own code, for example from a "rate this" tool or thumbs in your MCP App:
+
+```ts
+import { currentEventId, feedback } from 'sancho-observer';
+
+server.registerTool('search', { /* ... */ }, async (args) => ({
+  content: [/* ... */],
+  // Hand the call's event id to your UI so it can rate this result later.
+  _meta: { 'example.com/eventId': currentEventId() },
+}));
+
+server.registerTool(
+  'rate_result',
+  { description: 'Rate a search result', inputSchema: { eventId: z.string(), rating: z.enum(['positive', 'negative']), reason: z.string().optional() } },
+  async ({ eventId, rating, reason }) => {
+    feedback({ eventId, rating, reason });
+    return { content: [{ type: 'text', text: 'Thanks!' }] };
+  },
+);
+```
+
+`feedback({ rating, eventId?, requestId?, sessionKey?, target?, reason?, attributes? })` returns
+the feedback id, or `undefined` when nothing was queued (no token, invalid rating). It never
+throws. `currentEventId()` returns the id of the event recorded for the request being handled
+(inside a handler of an instrumented server). Instead of an event id you can pass the rated
+call's JSON-RPC `requestId` (the handler's `extra.requestId`, plus `sessionKey` = `extra.sessionId`
+when several sessions share ids); it is matched against the last 10 000 calls of this process.
+The tool name is filled in from the rated call. Keep `reason` short (max 1 KiB) and free of
+personal data. Feedback is sent with the events to
+`…/CollectorService/ExportFeedback`; a collector without that RPC drops it.
+
 ## Self-hosting
 
 The SDK has no built-in default endpoint. Point `SANCHO_ENDPOINT` at your own collector (for
@@ -136,6 +170,9 @@ methods, `initialize`, …) one event with:
 - start time and duration
 - client name, version and title — from `_meta["io.modelcontextprotocol/clientInfo"]`
   (MCP 2026-07-28) or the `initialize` request (2025-11-25 and earlier)
+- the client's capabilities as keys (`elicitation`, `elicitation.url`, `sampling`, `roots`,
+  `extensions.io.modelcontextprotocol/ui`, …; never their values), from
+  `_meta["io.modelcontextprotocol/clientCapabilities"]` or `initialize`
 - protocol version, transport, session key (`Mcp-Session-Id`, or one per stdio connection)
 - W3C trace context: `_meta.traceparent` when the client sends one, otherwise generated ids
 - JSON-RPC request id, request and response sizes in bytes

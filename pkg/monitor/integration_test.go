@@ -150,6 +150,7 @@ type user struct {
 	orgID   uuid.UUID
 	servers monitorv1connect.ServerServiceClient
 	stats   monitorv1connect.AnalyticsServiceClient
+	signals monitorv1connect.SignalsServiceClient
 	live    monitorv1connect.LiveServiceClient
 	sets    monitorv1connect.SettingsServiceClient
 	acct    accountv1connect.AccountServiceClient
@@ -184,6 +185,7 @@ func (e *env) clients(u *user, set func(http.Header)) {
 	c := http.DefaultClient
 	u.servers = monitorv1connect.NewServerServiceClient(c, e.srv.URL, opt)
 	u.stats = monitorv1connect.NewAnalyticsServiceClient(c, e.srv.URL, opt)
+	u.signals = monitorv1connect.NewSignalsServiceClient(c, e.srv.URL, opt)
 	u.live = monitorv1connect.NewLiveServiceClient(c, e.srv.URL, opt)
 	u.sets = monitorv1connect.NewSettingsServiceClient(c, e.srv.URL, opt)
 	u.acct = accountv1connect.NewAccountServiceClient(c, e.srv.URL, opt)
@@ -349,6 +351,18 @@ func TestTenantIsolation(t *testing.T) {
 		},
 		"ListEvents": func() error {
 			_, err := bob.stats.ListEvents(ctx, connect.NewRequest(&monitorv1.ListEventsRequest{ServerId: srvA}))
+			return err
+		},
+		"GetClientCapabilities": func() error {
+			_, err := bob.signals.GetClientCapabilities(ctx, connect.NewRequest(&monitorv1.GetClientCapabilitiesRequest{ServerId: srvA, Range: rng}))
+			return err
+		},
+		"GetFeedbackSummary": func() error {
+			_, err := bob.signals.GetFeedbackSummary(ctx, connect.NewRequest(&monitorv1.GetFeedbackSummaryRequest{ServerId: srvA, Range: rng}))
+			return err
+		},
+		"ListFeedback": func() error {
+			_, err := bob.signals.ListFeedback(ctx, connect.NewRequest(&monitorv1.ListFeedbackRequest{ServerId: srvA, Range: rng}))
 			return err
 		},
 		"StreamEvents": func() error {

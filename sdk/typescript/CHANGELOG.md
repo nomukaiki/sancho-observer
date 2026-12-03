@@ -5,6 +5,13 @@ All notable changes to the `sancho-observer` npm package. Versions follow
 
 ## 0.1.0 — unreleased
 
+- Client capabilities on every event (`clientCapabilities`, `clientCapabilitiesKnown`): the
+  capability keys from `_meta["io.modelcontextprotocol/clientCapabilities"]` (2026-07-28) or
+  `initialize` (ADR 0015). `capabilityKeys()` is exported.
+- `feedback({ eventId | requestId, rating, reason?, attributes? })` and `SanchoClient.feedback()`
+  report outcome feedback through `CollectorService/ExportFeedback`; `currentEventId()` gives the
+  event id of the request being handled.
+
 - `instrument(server)` for `McpServer` and the low-level `Server` from `@modelcontextprotocol/sdk`
   (1.24 or later), on stdio and streamable HTTP, before or after `connect()`.
 - One event per request: method, target, status (OK, tool error, protocol error + code,
