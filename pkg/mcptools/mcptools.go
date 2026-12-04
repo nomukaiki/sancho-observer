@@ -49,7 +49,7 @@ type Options struct {
 const Instructions = `Sancho shows how AI agents use MCP servers: tool calls, clients, errors, latency, unused tools and call sequences.
 Start with list_servers to get server ids, or get_health_report (it picks the most recently active server) to check whether a server works and what changed; investigate_errors and compare_periods dig deeper; get_tool_usability shows which tools agents misunderstand (invalid params, retries, result size) and whether description changes helped.
 To show analytics to the person, call show_live_dashboard or show_tool_details: hosts with MCP Apps render a small live view in the chat, so answer in a sentence or two instead of repeating it. Times are UTC. Ranges are given as "last" (for example "1h", "24h", "7d") or as RFC 3339 start/end.
-Dimensions: tool (tool, prompt or resource name), method, status, client, client_version, protocol_version, transport, server_version.
+Dimensions: tool (tool, prompt or resource name), method, status, client, client_version, protocol_version, transport, server_version, user, account (pseudonymous ids the server author sets, usually hashed; filters and splits by them cover raw-event retention only).
 Dashboards are what people see in the Sancho web app: use the dashboard tools to build or change them and share the returned url.
 To connect an MCP server to Sancho, check list_servers, then call register_server (or create_ingest_token for a server already registered) and put the returned env variables in the MCP server's environment.`
 
@@ -127,6 +127,8 @@ var dimensionNames = map[string]monitorv1.Dimension{
 	"protocol_version": monitorv1.Dimension_DIMENSION_PROTOCOL_VERSION,
 	"transport":        monitorv1.Dimension_DIMENSION_TRANSPORT,
 	"server_version":   monitorv1.Dimension_DIMENSION_SERVER_VERSION,
+	"user":             monitorv1.Dimension_DIMENSION_USER,
+	"account":          monitorv1.Dimension_DIMENSION_ACCOUNT,
 }
 
 func dimensionList() []string { return sortedKeys(dimensionNames) }
@@ -242,6 +244,11 @@ func statsJSON(s *monitorv1.Stats) map[string]float64 {
 	out := make(map[string]float64, len(seriesMetrics))
 	for _, m := range seriesMetrics {
 		out[m] = statValue(s, m)
+	}
+	// Distinct users / accounts (ADR 0012); only when the server sends them.
+	if s.GetActiveUsers() > 0 || s.GetActiveAccounts() > 0 {
+		out["active_users"] = float64(s.GetActiveUsers())
+		out["active_accounts"] = float64(s.GetActiveAccounts())
 	}
 	return out
 }

@@ -55,7 +55,9 @@ request ──► Options.Middleware ──► Principal{user, org, role} in the
    durable, while ClickHouse merges small batches into larger parts.
 3. A **materialized view** aggregates every insert into `events_1m` (per minute × method,
    target, status, client name/version, protocol, transport, server version): counts, errors,
-   duration sum, t-digest latency state, byte sums.
+   duration sum, t-digest latency state, byte sums, and distinct-count (`uniq`) states of
+   user and account ids ([ADR 0012](adr/0012-user-and-account-context.md)). Filters and
+   splits by user or account are not in the rollup; those queries pre-aggregate raw events.
 4. The **monitor** answers dashboards from `events_1m`, event lists / tool sequences / tool
    usability ([ADR 0013](adr/0013-tool-usability-metrics.md)) from `events`, and the live stream by polling `events` on `ingested_at` every second.
 5. The **exporter** copies each organization's events (only its servers) to that

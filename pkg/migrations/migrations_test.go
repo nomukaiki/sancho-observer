@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -66,5 +67,27 @@ func TestSetNamespaceValidation(t *testing.T) {
 	}
 	if err := (Set{Namespace: "cloud"}).validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestRollupViewKeepsColumns guards against a later migration recreating events_1m_mv from an
+// older definition and silently dropping rollup columns (ADR 0012: users, accounts).
+func TestRollupViewKeepsColumns(t *testing.T) {
+	ch, err := load(engineFS("clickhouse"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var last string
+	for _, m := range ch {
+		for _, stmt := range SplitStatements(m.sql) {
+			if strings.Contains(stmt, "CREATE MATERIALIZED VIEW IF NOT EXISTS events_1m_mv") {
+				last = stmt
+			}
+		}
+	}
+	for _, col := range []string{"AS retention_days", "AS users", "AS accounts"} {
+		if !strings.Contains(last, col) {
+			t.Errorf("latest events_1m_mv definition lacks %q", col)
+		}
 	}
 }

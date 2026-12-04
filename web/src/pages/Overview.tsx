@@ -90,6 +90,9 @@ export function Overview({ serverId }: { serverId: string }) {
         <StatTile label="Latency p95" value={st ? ms(st.p95Ms) : "…"} foot={st ? `p50 ${ms(st.p50Ms)}` : undefined} />
         <StatTile label="Clients" value={o ? num(o.distinctClients) : "…"} foot="distinct agents" />
         <StatTile label="Tools & targets" value={o ? num(o.distinctTargets) : "…"} foot={unused.length ? `${unused.length} never called` : "used in range"} />
+        {st && (st.activeUsers > 0n || st.activeAccounts > 0n) && (
+          <StatTile label="Active users" value={num(st.activeUsers)} foot={`${num(st.activeAccounts)} accounts · set by the server`} />
+        )}
         <StatTile label="Input required" value={o ? num(o.inputRequired) : "…"} foot="elicitation round-trips" />
       </div>
 

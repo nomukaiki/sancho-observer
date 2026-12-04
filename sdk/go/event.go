@@ -84,6 +84,13 @@ type Event struct {
 	// UserAgent is the HTTP User-Agent of the request (HTTP transports only). The collector
 	// uses it to identify the client when Client is empty.
 	UserAgent string
+
+	// UserID, AccountID and Traits are the end user and account behind the request (see
+	// [Identity]). [Client.Record] hashes the ids unless Options.HashIdentities is false, so
+	// pass them as you know them.
+	UserID    string
+	AccountID string
+	Traits    map[string]string
 }
 
 // wireEvent is the Connect JSON form of sancho.collector.v1.McpEvent: 64-bit integers are
@@ -110,6 +117,9 @@ type wireEvent struct {
 	Attributes        map[string]string `json:"attributes,omitempty"`
 	Payload           *wirePayload      `json:"payload,omitempty"`
 	UserAgent         string            `json:"userAgent,omitempty"`
+	UserID            string            `json:"userId,omitempty"`
+	AccountID         string            `json:"accountId,omitempty"`
+	Traits            map[string]string `json:"traits,omitempty"`
 }
 
 type wirePayload struct {

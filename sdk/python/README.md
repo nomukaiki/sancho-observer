@@ -68,12 +68,66 @@ sancho_observer.instrument(
 | `SANCHO_SERVER_VERSION` | `server_version` | the server's own version | Version shown in Sancho. |
 | `SANCHO_CAPTURE_PAYLOADS` | `capture_payloads` | off | Also record tool arguments and results (redacted, truncated). |
 | `SANCHO_DEBUG` | `debug` | off | Diagnostic logs on stderr. |
+| `SANCHO_IDENTITY_SALT` | `identity_salt` | – | Secret key for hashing user/account ids (see [User and account context](#user-and-account-context)). |
+| | `identify` | – | `fn(IdentifyContext) -> Identity \| None`: the user/account behind a request. |
+| | `hash_identities` | `True` | `False` sends user/account ids unhashed (code only, no env variable). |
 | | `attributes` | `{}` | Low-cardinality labels sent with every batch. |
 | | `redact` | – | `fn(kind, value) -> value`, applied to captured payloads after the built-in redaction. |
 | | `transport` | detected | Force `"stdio"`, `"streamable-http"`, `"sse"` or `"other"`. |
 
 Batching knobs (`flush_interval`, `batch_size`, `max_queue_size`, `request_timeout`,
 `max_attempts`) are available on `sancho_observer.Options` and as keyword arguments.
+
+### User and account context
+
+MCP carries no user identity, so Sancho never sends one on its own: only what your resolver
+returns or what you pass to `set_identity` is sent (auth info and headers are handed to the
+resolver, never sent). To see which of *your*
+users and customer accounts use a tool, attach a user id, an account id (tenant, workspace,
+organization) and a few low-cardinality traits yourself, either with a resolver called once
+per request or from inside a handler.
+
+```python
+import sancho_observer
+from sancho_observer import Identity, IdentifyContext
+
+
+def identify(ctx: IdentifyContext) -> Identity | None:
+    # ctx: method, target, params, headers, session_id, auth_info (the mcp AccessToken when
+    # the server uses the mcp package's OAuth support), request_context, http_request.
+    if ctx.auth_info is None:
+        return None
+    claims = ctx.auth_info.claims or {}
+    return Identity(user_id=ctx.auth_info.subject, account_id=claims.get("org_id"), traits={"plan": "pro"})
+
+
+sancho_observer.instrument(mcp, identify=identify)
+
+
+@mcp.tool()
+def search_issues(query: str, workspace: str) -> str:
+    # Attach (or override) identity for the request being handled.
+    sancho_observer.set_identity(account_id=workspace, traits={"plan": plan_of(workspace)})
+    ...
+```
+
+- `set_identity(user_id=..., account_id=..., traits=...)` overrides the resolver field by field
+  (`traits` are merged, the setter wins; `None` leaves a field unchanged). It works in sync and
+  async tool, prompt and resource handlers on mcp 1.x and 2.x. Outside a request, or when the SDK
+  is disabled, it does nothing.
+- The resolver runs once per observed request, and never without `SANCHO_TOKEN`. If it raises,
+  the event is sent without its identity (logged on stderr with `SANCHO_DEBUG`).
+- **Pseudonymous by default.** `user_id` and `account_id` are trimmed and hashed in the process,
+  before the event is queued: the first 32 hex characters of HMAC-SHA256 with `identity_salt` /
+  `SANCHO_IDENTITY_SALT` as the key, or of plain SHA-256 without a salt. **Set a salt**: an
+  unsalted hash of an email address can be reversed by guessing. Keep the salt secret and stable
+  (changing it re-keys every user); use the same salt in all Sancho SDKs to get the same hashes.
+  `sancho_observer.hash_identity(id, salt)` computes the same value, e.g. to look a user up.
+- `hash_identities=False` sends ids as given (trimmed, at most 128 bytes). Only do this for ids
+  that are already opaque.
+- Traits are sent as-is, never hashed: keep them low-cardinality (`plan`, `region`, `tier`) and
+  never put personal data in them. At most 8 traits; keys up to 64 bytes, values up to 128
+  bytes; numbers and booleans become strings; empty keys or values and other types are dropped.
 
 ### Low-level client
 
@@ -111,6 +165,9 @@ Per request (one event once the response is sent):
 - Transport, W3C trace context (`_meta.traceparent` when the client sent one, otherwise new
   ids), and a session key (`Mcp-Session-Id` on HTTP; on stdio, where one process serves one
   client, the process instance id).
+
+When you provide them (see [User and account context](#user-and-account-context)): a hashed user
+id, a hashed account id and up to 8 traits.
 
 Per process: SDK name/version, server name/version, a random instance id, your `attributes`,
 and a snapshot of the tool/prompt/resource catalog (names, descriptions, schemas) whenever it

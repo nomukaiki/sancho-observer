@@ -88,3 +88,47 @@ func TestTruncation(t *testing.T) {
 		t.Fatalf("attributes not bounded: %d", len(r.Attributes))
 	}
 }
+
+func TestToRowIdentity(t *testing.T) {
+	now := time.Now()
+	e := validEvent(now)
+	e.UserId = "  fcdec6df4d44dbc637c7c5b58efface5\n"
+	e.AccountId = strings.Repeat("a", 200) + "\x00"
+	e.Traits = map[string]string{" plan ": " pro ", "": "dropped"}
+	for i := range 20 {
+		e.Traits["k"+strings.Repeat("x", i)] = strings.Repeat("v", 300)
+	}
+	r, err := ToRow(e, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.UserID != "fcdec6df4d44dbc637c7c5b58efface5" {
+		t.Fatalf("user id not normalized: %q", r.UserID)
+	}
+	if len(r.AccountID) != maxIdentityLen || strings.ContainsRune(r.AccountID, 0) {
+		t.Fatalf("account id not bounded: %d bytes", len(r.AccountID))
+	}
+	if len(r.Traits) != maxTraits || r.Traits["plan"] != "pro" {
+		t.Fatalf("traits not bounded/normalized: %v", r.Traits)
+	}
+	if _, ok := r.Traits[""]; ok {
+		t.Fatal("empty trait key kept")
+	}
+	for k, v := range r.Traits {
+		if len(k) > maxTraitKeyLen || len(v) > maxTraitValLen {
+			t.Fatalf("trait %q too long", k)
+		}
+	}
+	// Same input, same kept subset (deterministic, not map-order dependent).
+	r2, _ := ToRow(e, now)
+	for k := range r.Traits {
+		if _, ok := r2.Traits[k]; !ok {
+			t.Fatalf("trait subset differs between runs: %v vs %v", r.Traits, r2.Traits)
+		}
+	}
+
+	empty, err := ToRow(validEvent(now), now)
+	if err != nil || empty.UserID != "" || empty.AccountID != "" || empty.Traits == nil || len(empty.Traits) != 0 {
+		t.Fatalf("event without identity: %+v %v", empty, err)
+	}
+}

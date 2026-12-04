@@ -119,6 +119,19 @@ message McpEvent {
   // collector to identify the client when `client` is empty: with stateless HTTP and
   // pre-2026-07-28 clients, only the `initialize` request carries clientInfo.
   string user_agent = 21;
+
+  // End-user and customer-account context set by the MCP server author through the SDK's
+  // identify API (ADR 0012). MCP carries no user identity, so SDKs never fill these in on
+  // their own. SDKs hash both ids by default (HMAC-SHA256 with an optional salt, 32 hex chars);
+  // raw ids are sent only after an explicit opt-out. Max 128 bytes each.
+  //
+  // Pseudonymous id of the end user who made the request.
+  string user_id = 22;
+  // Pseudonymous id of the customer account (tenant, workspace, organization) of the user.
+  string account_id = 23;
+  // Low-cardinality traits of the user or account, e.g. plan=pro. Not hashed; must not hold
+  // personal data. Max 8 entries, keys 64 bytes, values 128 bytes.
+  map<string, string> traits = 24;
 }
 
 message Payload {
