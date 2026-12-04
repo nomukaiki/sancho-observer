@@ -378,7 +378,13 @@ func (s *AnalyticsService) ListEvents(ctx context.Context, req *connect.Request[
 		res.Events = append(res.Events, ev)
 		lastTS = ts
 	}
-	return connect.NewResponse(res), rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := attachFeedback(ctx, s.ch, m.GetServerId(), res.Events); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
 }
 
 func encodePageToken(ts time.Time, id string) string {

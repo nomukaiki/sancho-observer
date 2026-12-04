@@ -6,8 +6,8 @@ gRPC-Web. Generated code: Go in `gen/go`, TypeScript in `web/src/gen`.
 
 | Package | Direction | Services |
 |---|---|---|
-| `sancho.collector.v1` | SDK → collector | `CollectorService.Export` |
-| `sancho.monitor.v1` | UI → monitor | `ServerService`, `AnalyticsService`, `LiveService`, `SettingsService` |
+| `sancho.collector.v1` | SDK → collector | `CollectorService.Export`, `CollectorService.ExportFeedback` |
+| `sancho.monitor.v1` | UI → monitor | `ServerService`, `AnalyticsService`, `SignalsService`, `LiveService`, `SettingsService` |
 | `sancho.account.v1` | UI → monitor | `AccountService`: current user, organization, members, audit log |
 | `sancho.mcp.v1` | shared | `CallStatus`, `Transport`, `ClientInfo` |
 
@@ -52,12 +52,14 @@ has a protobuf runtime. 64-bit integers are strings in JSON; enums are their nam
 | Event per request | One `McpEvent` per completed request (request + response). Notifications optional. |
 | Client identity | `_meta["io.modelcontextprotocol/clientInfo"]` on each request (2026-07-28); `initialize.clientInfo` for older sessions. SDKs also send the request's HTTP `User-Agent` (`user_agent`); when a request has no client (stateless HTTP), the collector infers it from that and marks the event `client_inferred` (ADR 0011). |
 | User context | Only what the server author sets (identify resolver / per-request setter): `userId`, `accountId` (hashed by default: first 32 hex chars of HMAC-SHA256 keyed with `SANCHO_IDENTITY_SALT`, else SHA-256; raw only after an explicit opt-out), up to 8 low-cardinality `traits`. Never captured automatically (ADR 0012). |
+| Client capabilities | `client_capabilities`: the keys of the client's capabilities object one level deep (`elicitation`, `elicitation.url`, `sampling`, `extensions.io.modelcontextprotocol/ui`, …; never values), from `_meta["io.modelcontextprotocol/clientCapabilities"]` or `initialize`; `client_capabilities_known: true` when a capabilities object was seen (ADR 0015). |
 | Tracing | Use `_meta.traceparent` when present, else generate trace/span ids. |
 | Session key | `Mcp-Session-Id` (pre-2026-07-28), task handle, or an SDK heuristic; may be empty. |
 | Status | `isError: true` → `TOOL_ERROR`; JSON-RPC error → `PROTOCOL_ERROR` + `errorCode`; `resultType: "input_required"` → `INPUT_REQUIRED`. |
 | Batching | Flush every ~2–5 s or 100 events, max 1000 per request; bounded queue, drop oldest. |
 | Retries | `unavailable` / `resource_exhausted` / network errors: retry the same batch (same `eventId`s) with exponential backoff, honour `backoffMs`. `unauthenticated`: stop sending, log once to stderr. `invalid_argument`: drop the batch. |
 | Catalog | Send a `CatalogSnapshot` (tools/prompts/resources + a stable hash) at start-up and when it changes. |
+| Feedback (optional) | A `feedback()` call queues a `Feedback` (rating, event id or JSON-RPC id, reason ≤ 1 KiB, attributes); send it in the same flush cycle via `ExportFeedback` (max 1000 per request, same retry rules). `unimplemented`/404 (older collector): drop. Expose the current request's event id to handlers so authors can name the call (ADR 0015). |
 | Payloads | Only with explicit opt-in; redact, truncate (64 KiB each). |
 | Safety | Never throw into the host, never write to stdout, flush on shutdown best-effort. |
 
@@ -87,7 +89,9 @@ curl -X POST http://localhost:8080/api/sancho.monitor.v1.AnalyticsService/GetBre
 | `AnalyticsService.GetBreakdown` | Top values of a dimension with stats |
 | `AnalyticsService.GetCatalogUsage` | Latest catalog with usage, incl. never-called and not-in-catalog items |
 | `AnalyticsService.GetToolTransitions` | Tool → next tool counts within a session/trace |
-| `AnalyticsService.ListEvents` | Raw events, newest first, cursor pagination |
+| `AnalyticsService.ListEvents` | Raw events, newest first, cursor pagination (with client capabilities and feedback) |
+| `SignalsService.GetClientCapabilities` | Share of requests whose client declared each capability, with known/total counts |
+| `SignalsService.GetFeedbackSummary` / `ListFeedback` | Feedback rate and positive share per tool; individual feedback with reasons |
 | `AnalyticsService.GetSessionOutcomes` | Sessions classified as clean / struggling / abandoned / ongoing: mix over time, per client, per tool ([ADR 0014](adr/0014-session-outcomes.md)) |
 | `AnalyticsService.ListSessions` | Classified sessions, most recent first, filterable by outcome and tool |
 | `AnalyticsService.ListSessionEvents` | All requests of one session, oldest first |

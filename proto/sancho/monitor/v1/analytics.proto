@@ -348,6 +348,23 @@ message Event {
   string user_id = 24;
   string account_id = 25;
   map<string, string> traits = 26;
+
+  // Client capability keys of the request, sorted (ADR 0015).
+  repeated string client_capabilities = 28;
+  // True when the SDK saw the client's capabilities for this request.
+  bool client_capabilities_known = 29;
+  // Feedback reported for this event, newest first (at most 10). Filled by ListEvents only.
+  repeated EventFeedback feedback = 30;
+}
+
+// Feedback on one event (ADR 0015).
+message EventFeedback {
+  string feedback_id = 1;
+  google.protobuf.Timestamp time = 2;
+  // "positive" or "negative".
+  string rating = 3;
+  string reason = 4;
+  map<string, string> attributes = 5;
 }
 
 // Sessions (ADR 0014).

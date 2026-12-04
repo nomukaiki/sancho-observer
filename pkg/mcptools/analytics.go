@@ -365,6 +365,17 @@ func (t *tools) listEvents(ctx context.Context, args json.RawMessage) (any, erro
 		if e.GetClientInferred() {
 			ev["client_inferred"] = true // the request did not identify its client; guessed from the User-Agent
 		}
+		if e.GetClientCapabilitiesKnown() {
+			ev["client_capabilities"] = append([]string{}, e.GetClientCapabilities()...)
+		}
+		for _, f := range e.GetFeedback() {
+			fb, _ := ev["feedback"].([]map[string]any)
+			item := map[string]any{"rating": f.GetRating()}
+			if f.GetReason() != "" {
+				item["reason"] = f.GetReason()
+			}
+			ev["feedback"] = append(fb, item)
+		}
 		events = append(events, ev)
 	}
 	out := map[string]any{"range": shown, "events": events}

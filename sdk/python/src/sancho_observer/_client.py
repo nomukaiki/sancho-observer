@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import contextvars
 import json
 import random
 import threading
@@ -16,14 +17,16 @@ import urllib.error
 import urllib.request
 import uuid
 import weakref
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Mapping
 from typing import Any
 
 from ._config import Logger, Options, Resolved, resolve
+from ._events import truncate_utf8
 from ._version import __version__
 
 EXPORT_PATH = "/sancho.collector.v1.CollectorService/Export"
+EXPORT_FEEDBACK_PATH = "/sancho.collector.v1.CollectorService/ExportFeedback"
 SDK_NAME = "sancho-python"
 SDK_LANGUAGE = "python"
 
@@ -33,15 +36,67 @@ _MAX_CATALOGS_PER_BATCH = 5
 _BACKOFF_BASE = 0.5
 _BACKOFF_MAX = 30.0
 
+# Feedback (ADR 0015).
+_MAX_FEEDBACK_QUEUE = 1000
+_MAX_FEEDBACK_PER_BATCH = 1000
+_MAX_RECENT_EVENTS = 10_000
+_MAX_REASON_BYTES = 1024
+_MAX_TARGET_BYTES = 512
+_MAX_SHORT_BYTES = 256
+_MAX_ATTRIBUTES = 32
+_MAX_ATTR_KEY_BYTES = 64
+_MAX_ATTR_VALUE_BYTES = 256
+_RATINGS = {
+    "positive": "FEEDBACK_RATING_POSITIVE",
+    "negative": "FEEDBACK_RATING_NEGATIVE",
+    "feedback_rating_positive": "FEEDBACK_RATING_POSITIVE",
+    "feedback_rating_negative": "FEEDBACK_RATING_NEGATIVE",
+}
+
+_current_event: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "sancho_observer_event_id", default=None
+)
+
+
+def current_event_id() -> str | None:
+    """The ``eventId`` Sancho records for the MCP request being handled, or None outside of an
+    instrumented request (or when the SDK is disabled). Pass it to :func:`feedback`, or return
+    it to your UI (e.g. in a tool result's ``_meta``) so it can be rated later."""
+    return _current_event.get()
+
+
+def _set_current_event(event_id: str) -> contextvars.Token[str | None]:
+    return _current_event.set(event_id)
+
+
+def _reset_current_event(token: contextvars.Token[str | None] | None) -> None:
+    if token is not None:
+        with contextlib.suppress(Exception):  # reset from another context: ValueError
+            _current_event.reset(token)
+
 
 class _Result:
-    __slots__ = ("backoff", "kind", "message")
+    __slots__ = ("backoff", "kind", "message", "unimplemented")
 
-    def __init__(self, kind: str, backoff: float = 0.0, message: str = "") -> None:
+    def __init__(
+        self, kind: str, backoff: float = 0.0, message: str = "", unimplemented: bool = False
+    ) -> None:
         # kind: ok | retry | drop | stop
         self.kind = kind
         self.backoff = backoff
         self.message = message
+        self.unimplemented = unimplemented
+
+
+class _Recent:
+    """What feedback needs to know about a recorded event."""
+
+    __slots__ = ("request_id", "session_key", "target")
+
+    def __init__(self, target: str, session_key: str, request_id: str) -> None:
+        self.target = target
+        self.session_key = session_key
+        self.request_id = request_id
 
 
 class Client:
@@ -63,6 +118,10 @@ class Client:
         self._server_version = self.config.server_version or ""
         self._events: deque[dict[str, Any]] = deque(maxlen=self.config.max_queue_size)
         self._catalogs: deque[dict[str, Any]] = deque(maxlen=_MAX_CATALOGS_PER_BATCH)
+        self._feedback: deque[dict[str, Any]] = deque(maxlen=_MAX_FEEDBACK_QUEUE)
+        self._recent: OrderedDict[str, _Recent] = OrderedDict()
+        self._recent_by_request: dict[str, list[str]] = {}
+        self._recent_lock = threading.Lock()
         self._cond = threading.Condition()
         self._thread: threading.Thread | None = None
         self._stopped = False  # unauthenticated or shut down: drop everything
@@ -77,6 +136,7 @@ class Client:
             )
         if self.enabled:
             self.log.debug(f"enabled, endpoint={self.config.endpoint}")
+            _enabled_clients.add(self)
 
     # ----------------------------------------------------------------- identity
 
@@ -114,6 +174,13 @@ class Client:
             for key in ("startTimeUnixNano", "durationUs"):
                 if key in ev:
                     ev[key] = str(int(ev[key]))
+            request_id = ev.get("jsonrpcRequestId")
+            self._remember(
+                str(ev["eventId"]),
+                str(ev.get("target") or ""),
+                str(ev.get("sessionKey") or ""),
+                request_id,
+            )
             with self._cond:
                 if len(self._events) == self._events.maxlen:
                     self._dropped += 1
@@ -135,6 +202,120 @@ class Client:
                 self._cond.notify_all()
         except Exception as exc:  # pragma: no cover - defensive
             self.log.debug(f"record_catalog failed: {exc!r}")
+
+    # ---------------------------------------------------------------- feedback
+
+    def feedback(
+        self,
+        *,
+        rating: str,
+        event_id: str | None = None,
+        request_id: str | int | None = None,
+        session_key: str | None = None,
+        target: str | None = None,
+        reason: str | None = None,
+        attributes: Mapping[str, str] | None = None,
+    ) -> str | None:
+        """Queue outcome feedback for a request (ADR 0015) and return its feedback id.
+
+        ``rating`` is ``"positive"`` or ``"negative"``. Name the rated request by ``event_id``
+        (see :func:`current_event_id`) or by its JSON-RPC ``request_id`` (optionally with
+        ``session_key``); ``target``, ``session_key`` are filled from the recorded event when
+        known. Do not put personal data in ``reason``. Never raises; returns None when the
+        feedback is dropped (SDK disabled, invalid rating, ...)."""
+        if not self.enabled or self._stopped or self._closing:
+            return None
+        try:
+            wire_rating = _rating(rating)
+            if wire_rating is None:
+                self.log.debug(f"feedback dropped: invalid rating {rating!r}")
+                return None
+            feedback_id = str(uuid.uuid4())
+            item: dict[str, Any] = {"feedbackId": feedback_id, "timeUnixNano": str(time.time_ns())}
+            target_s = _short(target, _MAX_TARGET_BYTES)
+            session_s = _short(session_key, _MAX_SHORT_BYTES)
+            request_s = _short(request_id, _MAX_SHORT_BYTES)
+            event_s = str(event_id).strip() if event_id is not None else ""
+            with self._recent_lock:
+                if event_s:
+                    known = self._recent.get(event_s)
+                elif request_s:
+                    event_s, known = self._find_by_request(request_s, session_s)
+                else:
+                    known = None
+            if known is not None:
+                target_s = target_s or known.target
+                session_s = session_s or known.session_key
+            if event_s:
+                item["eventId"] = event_s
+            if request_s:
+                item["jsonrpcRequestId"] = request_s
+            if session_s:
+                item["sessionKey"] = session_s
+            if target_s:
+                item["target"] = target_s
+            item["rating"] = wire_rating
+            if reason is not None:
+                text = truncate_utf8(str(reason).strip(), _MAX_REASON_BYTES)[0]
+                if text:
+                    item["reason"] = text
+            attrs = _attributes(attributes)
+            if attrs:
+                item["attributes"] = attrs
+            with self._cond:
+                if self._stopped or self._closing:
+                    return None
+                if len(self._feedback) == self._feedback.maxlen:
+                    self.log.debug("feedback queue full; dropped the oldest")
+                self._feedback.append(item)
+                self._ensure_thread()
+            return feedback_id
+        except Exception as exc:  # pragma: no cover - defensive
+            self.log.debug(f"feedback failed: {exc!r}")
+            return None
+
+    def _remember(self, event_id: str, target: str, session_key: str, request_id: Any) -> None:
+        """Index a recorded event for feedback (bounded: the most recent 10,000)."""
+        if not self.enabled or not event_id:
+            return
+        try:
+            rid = "" if request_id is None else str(request_id)
+            with self._recent_lock:
+                old = self._recent.pop(event_id, None)
+                if old is not None:
+                    self._forget_request(event_id, old)
+                self._recent[event_id] = _Recent(target, session_key, rid)
+                if rid:
+                    self._recent_by_request.setdefault(rid, []).append(event_id)
+                while len(self._recent) > _MAX_RECENT_EVENTS:
+                    evicted_id, evicted = self._recent.popitem(last=False)
+                    self._forget_request(evicted_id, evicted)
+            _remember_event_client(event_id, self)
+        except Exception as exc:  # pragma: no cover - defensive
+            self.log.debug(f"remember failed: {exc!r}")
+
+    def _forget_request(self, event_id: str, entry: _Recent) -> None:
+        # Caller holds self._recent_lock.
+        ids = self._recent_by_request.get(entry.request_id)
+        if ids is None:
+            return
+        with contextlib.suppress(ValueError):
+            ids.remove(event_id)
+        if not ids:
+            del self._recent_by_request[entry.request_id]
+
+    def _find_by_request(self, request_id: str, session_key: str) -> tuple[str, _Recent | None]:
+        # Caller holds self._recent_lock.
+        ids = self._recent_by_request.get(request_id, [])
+        if session_key:
+            for event_id in reversed(ids):
+                entry = self._recent[event_id]
+                if entry.session_key == session_key:
+                    return event_id, entry
+            return "", None
+        if len(ids) == 1:
+            return ids[0], self._recent[ids[0]]
+        return "", None  # unknown or ambiguous: sent unlinked
 
     # ------------------------------------------------------------ flush / stop
 
@@ -180,7 +361,7 @@ class Client:
     # --------------------------------------------------------------- internals
 
     def _pending(self) -> bool:
-        return bool(self._events or self._catalogs or self._inflight)
+        return bool(self._events or self._catalogs or self._feedback or self._inflight)
 
     def _ensure_thread(self) -> None:
         # Caller holds self._cond.
@@ -205,6 +386,13 @@ class Client:
             body["catalogs"] = catalogs
         return body
 
+    def _take_feedback(self) -> dict[str, Any] | None:
+        # Caller holds self._cond.
+        if not self._feedback:
+            return None
+        n = min(len(self._feedback), _MAX_FEEDBACK_PER_BATCH)
+        return {"resource": self.resource(), "feedback": [self._feedback.popleft() for _ in range(n)]}
+
     def _run(self) -> None:
         cfg = self.config
         next_flush = time.monotonic() + cfg.flush_interval
@@ -215,19 +403,22 @@ class Client:
                         self._closing
                         or self._stopped
                         or self._catalogs
-                        or (self._flush_waiters and self._events)
+                        or (self._flush_waiters and (self._events or self._feedback))
                         or len(self._events) >= cfg.batch_size
-                        or (self._events and time.monotonic() >= next_flush)
+                        or ((self._events or self._feedback) and time.monotonic() >= next_flush)
                     ):
-                        wait = next_flush - time.monotonic() if self._events else cfg.flush_interval
+                        queued = self._events or self._feedback
+                        wait = next_flush - time.monotonic() if queued else cfg.flush_interval
                         self._cond.wait(max(0.01, wait))
                     if self._stopped:
                         self._events.clear()
                         self._catalogs.clear()
+                        self._feedback.clear()
                         self._cond.notify_all()
                         return
                     batch = self._take_batch()
-                    if batch is None:
+                    feedback = self._take_feedback()
+                    if batch is None and feedback is None:
                         self._cond.notify_all()
                         if self._closing:
                             return
@@ -235,7 +426,9 @@ class Client:
                         continue
                     self._inflight = True
                 try:
-                    pause = self._deliver(batch)
+                    pause = self._deliver(batch) if batch is not None else 0.0
+                    if feedback is not None and not self._stopped:
+                        pause = max(pause, self._deliver_feedback(feedback))
                 finally:
                     with self._cond:
                         self._inflight = False
@@ -262,25 +455,43 @@ class Client:
     def _deliver(self, batch: dict[str, Any]) -> float:
         """Send one batch, retrying it (same eventIds) on transient failures.
         Returns the pause the server asked for before the next export."""
-        body = json.dumps(batch, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         n = len(batch.get("events", ()))
+        return self._send(
+            EXPORT_PATH,
+            batch,
+            "rejectedEvents",
+            f"{n} events, {len(batch.get('catalogs', ()))} catalogs",
+            f"batch of {n} events",
+        )
+
+    def _deliver_feedback(self, batch: dict[str, Any]) -> float:
+        """Send one ExportFeedback request (same feedbackIds on retry)."""
+        n = len(batch.get("feedback", ()))
+        return self._send(EXPORT_FEEDBACK_PATH, batch, "rejectedFeedback", f"{n} feedback", f"{n} feedback")
+
+    def _send(self, path: str, batch: dict[str, Any], rejected_key: str, done: str, what: str) -> float:
+        body = json.dumps(batch, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         for attempt in range(1, self.config.max_attempts + 1):
-            result = self._post(body)
+            result = self._post(path, body, rejected_key)
             if result.kind == "ok":
-                self.log.debug(f"exported {n} events, {len(batch.get('catalogs', ()))} catalogs")
+                self.log.debug(f"exported {done}")
                 return result.backoff
             if result.kind == "stop":
                 with self._cond:
                     self._stopped = True
                     self._events.clear()
                     self._catalogs.clear()
+                    self._feedback.clear()
                 self.log.warn_once(
                     "unauthenticated",
                     "collector rejected SANCHO_TOKEN (unauthenticated); telemetry stopped for this process",
                 )
                 return 0.0
             if result.kind == "drop":
-                self.log.debug(f"dropped batch of {n} events: {result.message}")
+                if result.unimplemented and path == EXPORT_FEEDBACK_PATH:
+                    self.log.debug(f"collector does not support ExportFeedback; dropped {what}")
+                else:
+                    self.log.debug(f"dropped {what}: {result.message}")
                 return 0.0
             if self._closing or attempt == self.config.max_attempts:
                 break
@@ -290,13 +501,13 @@ class Client:
             self._sleep(delay)
             if self._stopped:
                 return 0.0
-        self.log.debug(f"gave up on batch of {n} events")
+        self.log.debug(f"gave up on {what}")
         return 0.0
 
-    def _post(self, body: bytes) -> _Result:
+    def _post(self, path: str, body: bytes, rejected_key: str = "rejectedEvents") -> _Result:
         endpoint = self.config.endpoint or ""
         req = urllib.request.Request(
-            endpoint + EXPORT_PATH,
+            endpoint + path,
             data=body,
             method="POST",
             headers={
@@ -311,9 +522,9 @@ class Client:
                 raw = resp.read()
             data = _json(raw)
             backoff = _as_float(data.get("backoffMs")) / 1000.0
-            rejected = data.get("rejectedEvents") or []
+            rejected = data.get(rejected_key) or []
             if rejected:
-                self.log.debug(f"collector rejected {len(rejected)} events: {rejected[:3]}")
+                self.log.debug(f"collector rejected {len(rejected)} items: {rejected[:3]}")
             return _Result("ok", backoff=backoff)
         except urllib.error.HTTPError as err:
             try:
@@ -328,9 +539,36 @@ class Client:
                 return _Result("stop", message=message)
             if code in _RETRYABLE_CODES or (not code and err.code in _RETRYABLE_HTTP):
                 return _Result("retry", backoff=retry_after, message=message)
-            return _Result("drop", message=message)
+            unimplemented = code == "unimplemented" or err.code == 404
+            return _Result("drop", message=message, unimplemented=unimplemented)
         except Exception as err:  # network errors, timeouts, bad URLs
             return _Result("retry", message=repr(err))
+
+
+def _rating(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    return _RATINGS.get(value.strip().lower())
+
+
+def _short(value: Any, limit: int) -> str:
+    if value is None:
+        return ""
+    return truncate_utf8(str(value).strip(), limit)[0]
+
+
+def _attributes(value: Any) -> dict[str, str]:
+    """Free-form labels with the collector's bounds: at most 32, keys <= 64 and values <= 256 bytes."""
+    if not isinstance(value, Mapping):
+        return {}
+    out: dict[str, str] = {}
+    for k, v in value.items():
+        if len(out) >= _MAX_ATTRIBUTES:
+            break
+        if not isinstance(k, str) or not k or v is None:
+            continue
+        out[truncate_utf8(k, _MAX_ATTR_KEY_BYTES)[0]] = truncate_utf8(str(v), _MAX_ATTR_VALUE_BYTES)[0]
+    return out
 
 
 def _json(raw: bytes) -> dict[str, Any]:
@@ -373,3 +611,57 @@ def _shutdown_all() -> None:
     for client in list(_live):
         with contextlib.suppress(Exception):
             client.shutdown(timeout=1.5)
+
+
+# Which client recorded an event, for the module-level feedback() (bounded, weak references).
+_enabled_clients: weakref.WeakSet[Client] = weakref.WeakSet()
+_event_clients: OrderedDict[str, weakref.ref[Client]] = OrderedDict()
+_event_clients_lock = threading.Lock()
+
+
+def _remember_event_client(event_id: str, client: Client) -> None:
+    with _event_clients_lock:
+        _event_clients[event_id] = weakref.ref(client)
+        _event_clients.move_to_end(event_id)
+        while len(_event_clients) > _MAX_RECENT_EVENTS:
+            _event_clients.popitem(last=False)
+
+
+def _client_for_event(event_id: str) -> Client | None:
+    with _event_clients_lock:
+        ref = _event_clients.get(event_id)
+    return ref() if ref is not None else None
+
+
+def feedback(
+    *,
+    rating: str,
+    event_id: str | None = None,
+    request_id: str | int | None = None,
+    session_key: str | None = None,
+    target: str | None = None,
+    reason: str | None = None,
+    attributes: Mapping[str, str] | None = None,
+) -> str | None:
+    """Report outcome feedback for an MCP request; see :meth:`Client.feedback`.
+
+    Uses the client that recorded the event, else the only live client in this process.
+    Never raises; returns the feedback id, or None when the feedback was dropped."""
+    try:
+        client = _client_for_event(str(event_id).strip()) if event_id else None
+        if client is None:
+            live = [c for c in list(_enabled_clients) if c.enabled and not c._closing and not c._stopped]
+            if len(live) != 1:
+                return None
+            client = live[0]
+        return client.feedback(
+            rating=rating,
+            event_id=event_id,
+            request_id=request_id,
+            session_key=session_key,
+            target=target,
+            reason=reason,
+            attributes=attributes,
+        )
+    except Exception:  # pragma: no cover - defensive
+        return None

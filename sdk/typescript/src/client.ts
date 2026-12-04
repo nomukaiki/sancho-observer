@@ -6,12 +6,25 @@ import {
   type ClientOptions,
   type ResolvedConfig,
 } from './config.js';
+import { buildFeedback, RecentEvents, type FeedbackInput } from './feedback.js';
 import { identityFields, type Identity, type IdentityFields } from './identity.js';
 import { createLogger, type Logger } from './log.js';
-import type { CatalogSnapshot, ExportRequest, ExportResponse, McpEvent, Resource } from './types.js';
+import type {
+  CatalogSnapshot,
+  ExportFeedbackRequest,
+  ExportFeedbackResponse,
+  ExportRequest,
+  ExportResponse,
+  Feedback,
+  McpEvent,
+  Resource,
+} from './types.js';
 import { SDK_LANGUAGE, SDK_NAME, SDK_VERSION } from './version.js';
 
 const EXPORT_PATH = '/sancho.collector.v1.CollectorService/Export';
+const EXPORT_FEEDBACK_PATH = '/sancho.collector.v1.CollectorService/ExportFeedback';
+/** Collector limit and queue bound for feedback. */
+const MAX_FEEDBACK = 1000;
 const MAX_ATTEMPTS = 10;
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30_000;
@@ -20,6 +33,8 @@ const EXIT_TIMEOUT_MS = 5000;
 interface Batch {
   events: McpEvent[];
   catalogs: CatalogSnapshot[];
+  /** Feedback goes in its own request (ExportFeedback); a batch holds either feedback or events/catalogs. */
+  feedback: Feedback[];
   attempt: number;
 }
 
@@ -49,6 +64,8 @@ export class SanchoClient {
   private readonly serverVersionFromConfig: boolean;
   private queue: McpEvent[] = [];
   private catalogs: CatalogSnapshot[] = [];
+  private feedbackQueue: Feedback[] = [];
+  private readonly recent = new RecentEvents();
   private lastCatalogHash: string | undefined;
   private retry: Batch | undefined;
   private inflight: Promise<void> | undefined;
@@ -112,6 +129,7 @@ export class SanchoClient {
     if (!this.enabled) return;
     try {
       this.queue.push(event);
+      this.recent.add(event.eventId, { target: event.target, sessionKey: event.sessionKey, requestId: event.jsonrpcRequestId });
       const overflow = this.queue.length - this.config.maxQueueSize;
       if (overflow > 0) {
         this.queue.splice(0, overflow);
@@ -137,6 +155,40 @@ export class SanchoClient {
     } catch (err) {
       this.log.debug(`recordCatalog failed: ${String(err)}`);
     }
+  }
+
+  /**
+   * Queues outcome feedback on a call (ADR 0015) and returns its id, or undefined when the
+   * client is disabled or the input is invalid. Name the call with `eventId` (see
+   * `currentEventId()`) or with `requestId` (+ `sessionKey`) of a call this process recorded
+   * recently. Never throws.
+   */
+  feedback(input: FeedbackInput): string | undefined {
+    if (!this.enabled) return undefined;
+    try {
+      const fb = buildFeedback(input, this.recent);
+      if (!fb) {
+        this.log.debug('feedback(): rating must be "positive" or "negative"; ignored');
+        return undefined;
+      }
+      this.feedbackQueue.push(fb);
+      if (this.feedbackQueue.length > MAX_FEEDBACK) {
+        this.feedbackQueue.shift();
+        this.log.debug('feedback queue full; dropped the oldest');
+      }
+      this.schedule(Date.now() + this.config.flushIntervalMs);
+      return fb.feedbackId;
+    } catch (err) {
+      this.log.debug(`feedback failed: ${String(err)}`);
+      return undefined;
+    }
+  }
+
+  /** @internal True when this client recently recorded the call that `input` names. */
+  knows(input: FeedbackInput): boolean {
+    if (typeof input?.eventId === 'string') return this.recent.get(input.eventId) !== undefined;
+    if (input?.requestId === undefined || input.requestId === null) return false;
+    return this.recent.findByRequest(String(input.requestId), input.sessionKey) !== undefined;
   }
 
   /** Sends everything queued now. Resolves when done or when the collector is unreachable; never rejects. */
@@ -166,6 +218,7 @@ export class SanchoClient {
     this.stopped = true;
     this.queue = [];
     this.catalogs = [];
+    this.feedbackQueue = [];
     this.retry = undefined;
   }
 
@@ -173,7 +226,7 @@ export class SanchoClient {
   flushOnExit(): void {
     // beforeExit fires again after async work completes; flush only once to avoid a loop.
     if (this.exitFlushed || !this.enabled) return;
-    if (this.queue.length === 0 && this.catalogs.length === 0 && !this.retry) return;
+    if (this.queue.length === 0 && this.catalogs.length === 0 && this.feedbackQueue.length === 0 && !this.retry) return;
     this.exitFlushed = true;
     this.clearTimer();
     void this.pump(true, EXIT_TIMEOUT_MS);
@@ -227,12 +280,13 @@ export class SanchoClient {
           if (outcome.backoffMs > 0) this.notBefore = Date.now() + outcome.backoffMs;
           break;
         case 'drop':
-          this.log.debug(`dropping batch of ${batch.events.length} event(s): ${outcome.reason}`);
+          this.log.debug(`dropping batch of ${describe(batch)}: ${outcome.reason}`);
           break;
         case 'unauthenticated':
           this.stopped = true;
           this.queue = [];
           this.catalogs = [];
+          this.feedbackQueue = [];
           this.clearTimer();
           exitHook.delete(this);
           this.log.warn(`the collector rejected SANCHO_TOKEN (${outcome.reason}); telemetry is stopped`);
@@ -240,7 +294,7 @@ export class SanchoClient {
         case 'retry': {
           const attempt = batch.attempt + 1;
           if (attempt >= MAX_ATTEMPTS) {
-            this.log.debug(`giving up on batch of ${batch.events.length} event(s) after ${attempt} attempts: ${outcome.reason}`);
+            this.log.debug(`giving up on batch of ${describe(batch)} after ${attempt} attempts: ${outcome.reason}`);
             break;
           }
           this.retry = { ...batch, attempt };
@@ -252,7 +306,7 @@ export class SanchoClient {
         }
       }
       // Keep going only while there is a full batch, or when flushing on request.
-      if (!force && this.queue.length < this.config.maxBatchSize && this.catalogs.length === 0) {
+      if (!force && this.queue.length < this.config.maxBatchSize && this.catalogs.length === 0 && this.feedbackQueue.length === 0) {
         if (this.queue.length > 0) this.schedule(Date.now() + this.config.flushIntervalMs);
         return;
       }
@@ -260,18 +314,26 @@ export class SanchoClient {
   }
 
   private take(): Batch | undefined {
-    if (this.queue.length === 0 && this.catalogs.length === 0) return undefined;
-    const events = this.queue.splice(0, MAX_EVENTS_PER_REQUEST);
-    const catalogs = this.catalogs.splice(0, MAX_CATALOGS_PER_REQUEST);
-    return { events, catalogs, attempt: 0 };
+    if (this.queue.length > 0 || this.catalogs.length > 0) {
+      const events = this.queue.splice(0, MAX_EVENTS_PER_REQUEST);
+      const catalogs = this.catalogs.splice(0, MAX_CATALOGS_PER_REQUEST);
+      return { events, catalogs, feedback: [], attempt: 0 };
+    }
+    if (this.feedbackQueue.length > 0) {
+      return { events: [], catalogs: [], feedback: this.feedbackQueue.splice(0, MAX_FEEDBACK), attempt: 0 };
+    }
+    return undefined;
   }
 
   private async send(batch: Batch, timeoutMs: number): Promise<Outcome> {
-    const body: ExportRequest = { resource: this.resource, events: batch.events, catalogs: batch.catalogs };
+    const isFeedback = batch.feedback.length > 0;
+    const body: ExportRequest | ExportFeedbackRequest = isFeedback
+      ? { resource: this.resource, feedback: batch.feedback }
+      : { resource: this.resource, events: batch.events, catalogs: batch.catalogs };
     const doFetch = this.config.fetch ?? globalThis.fetch;
     let res: Response;
     try {
-      res = await doFetch(this.config.endpoint + EXPORT_PATH, {
+      res = await doFetch(this.config.endpoint + (isFeedback ? EXPORT_FEEDBACK_PATH : EXPORT_PATH), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -290,6 +352,12 @@ export class SanchoClient {
     } catch {
       json = undefined;
     }
+    if (res.ok && isFeedback) {
+      const r = (json ?? {}) as ExportFeedbackResponse;
+      this.log.debug(`exported ${r.acceptedFeedback ?? 0} feedback item(s)`);
+      for (const rej of r.rejectedFeedback ?? []) this.log.debug(`feedback ${rej.eventId} rejected: ${rej.reason}`);
+      return { kind: 'ok', backoffMs: toNumber(r.backoffMs) };
+    }
     if (res.ok) {
       const r = (json ?? {}) as ExportResponse;
       this.log.debug(`exported ${r.acceptedEvents ?? 0} event(s), ${batch.catalogs.length} catalog(s)`);
@@ -301,6 +369,8 @@ export class SanchoClient {
     const reason = `HTTP ${res.status}${code ? ` ${code}` : ''}${message ? `: ${message}` : ''}`;
     const retryAfter = retryAfterMs(res.headers.get('retry-after'));
     if (code === 'unauthenticated' || (!code && res.status === 401)) return { kind: 'unauthenticated', reason };
+    // A collector without ExportFeedback (older than ADR 0015).
+    if (code === 'unimplemented' || res.status === 404) return { kind: 'drop', reason };
     if (code === 'unavailable' || code === 'resource_exhausted' || [429, 502, 503, 504].includes(res.status)) {
       return { kind: 'retry', backoffMs: retryAfter, reason };
     }
@@ -326,6 +396,10 @@ const exitHook = {
     this.clients.delete(c);
   },
 };
+
+function describe(batch: Batch): string {
+  return batch.feedback.length > 0 ? `${batch.feedback.length} feedback item(s)` : `${batch.events.length} event(s)`;
+}
 
 function backoffDelay(attempt: number): number {
   const base = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** (attempt - 1));

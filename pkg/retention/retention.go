@@ -56,6 +56,8 @@ func Restamp(ctx context.Context, ch driver.Conn, serverIDs []uuid.UUID, eventDa
 			[]any{rollupDays, ids, rollupDays}},
 		{`ALTER TABLE catalog_versions UPDATE retention_days = ? WHERE has(arrayMap(x -> toUUID(x), ?), server_id) AND retention_days != ?`,
 			[]any{rollupDays, ids, rollupDays}},
+		{`ALTER TABLE feedback UPDATE retention_days = ? WHERE has(arrayMap(x -> toUUID(x), ?), server_id) AND retention_days != ?`,
+			[]any{eventDays, ids, eventDays}},
 	}
 	for _, s := range stmts {
 		if err := ch.Exec(ctx, s.sql, s.args...); err != nil {

@@ -5,6 +5,7 @@ import { Card, ErrorNotice, StatusBadge } from "../components/ui";
 import { FilterChips, RangePicker, withFilter, type FilterInit } from "../filters";
 import { bytes, dateTime, ms, transportLabel } from "../format";
 import { ClientName } from "../clients";
+import { CapabilityList, EventFeedbackList } from "../capabilities";
 
 export function Events({ serverId }: { serverId: string }) {
   const [rangeSecs, setRangeSecs] = useState(86400);
@@ -131,6 +132,8 @@ function EventDetail({ ev, onFilter }: { ev: Event; onFilter: (d: Dimension, v: 
   }
   if (Object.keys(ev.traits).length) rows.push(["Traits", <code>{JSON.stringify(ev.traits)}</code>]);
   if (Object.keys(ev.attributes).length) rows.push(["Attributes", <code>{JSON.stringify(ev.attributes)}</code>]);
+  rows.push(["Client capabilities", <CapabilityList keys={ev.clientCapabilities} known={ev.clientCapabilitiesKnown} />]);
+  if (ev.feedback.length) rows.push(["Feedback", <EventFeedbackList items={ev.feedback} />]);
   return (
     <div className="stack" style={{ gap: 8 }}>
       <table>

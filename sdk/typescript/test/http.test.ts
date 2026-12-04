@@ -7,12 +7,15 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { instrument, SanchoClient } from '../src/index.js';
+import { currentEventId, instrument, SanchoClient } from '../src/index.js';
 import { FakeCollector } from './helpers.js';
 
 function mcpServer(sancho: SanchoClient) {
   const server = new McpServer({ name: 'http-fixture', version: '2.0.0' });
-  server.registerTool('ping', { description: 'Ping' }, async () => ({ content: [{ type: 'text', text: 'pong' }] }));
+  server.registerTool('ping', { description: 'Ping' }, async () => ({
+    content: [{ type: 'text', text: 'pong' }],
+    _meta: { eventId: currentEventId() },
+  }));
   return instrument(server, { client: sancho });
 }
 
@@ -88,8 +91,14 @@ describe('streamable HTTP transport', () => {
     await client.connect(
       new StreamableHTTPClientTransport(url, { requestInit: { headers: { 'User-Agent': 'stateless-agent/1.0 (test)' } } }),
     );
-    for (let i = 0; i < 3; i++) await client.callTool({ name: 'ping', arguments: {} });
+    const ids: unknown[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await client.callTool({ name: 'ping', arguments: {} }))._meta?.eventId);
     await collector.waitFor(() => collector.events.filter((e) => e.method === 'tools/call').length === 3);
+    // currentEventId() in the handler names the recorded event.
+    assert.deepEqual(
+      ids.sort(),
+      collector.events.filter((ev) => ev.method === 'tools/call').map((ev) => ev.eventId).sort(),
+    );
     for (const e of collector.events.filter((ev) => ev.method === 'tools/call')) {
       assert.equal(e.transport, 'TRANSPORT_STREAMABLE_HTTP');
       assert.equal(e.status, 'CALL_STATUS_OK');
