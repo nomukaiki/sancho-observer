@@ -4,6 +4,8 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - User and account context (ADR 0012): `Options.Identify` (resolver called per request, e.g.
