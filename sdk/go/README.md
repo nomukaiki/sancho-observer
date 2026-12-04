@@ -65,10 +65,48 @@ Every variable has a matching `sancho.Options` field; values set in code win.
 | `SANCHO_SERVER_VERSION` | `Implementation.Version` | Server version. |
 | `SANCHO_CAPTURE_PAYLOADS` | `false` | Also send arguments and results (redacted, 64 KiB max each). |
 | `SANCHO_DEBUG` | `false` | Log diagnostics to stderr. |
+| `SANCHO_IDENTITY_SALT` | — | Key for hashing user and account ids (see below). Recommended when you set them. |
 
 Options only available in code: `Attributes` (labels such as environment or region),
 `RedactKey`, `Transport`, `DisableCatalog`, `HTTPClient`, `FlushInterval`, `FlushAt`,
-`MaxQueue`.
+`MaxQueue`, `Identify`, `HashIdentities`.
+
+### User and account context
+
+MCP does not say who the end user is, but your server often knows it (from its own OAuth, an
+API key, a session). Tell Sancho, and it shows active users and accounts and lets you filter
+and split every chart by user or account
+([ADR 0012](../../docs/adr/0012-user-and-account-context.md)). The SDK never collects this on
+its own: only what you pass is sent.
+
+```go
+sancho.Instrument(server, &sancho.Options{
+	// Called once per request; req.GetExtra().TokenInfo is set by auth.RequireBearerToken.
+	Identify: func(ctx context.Context, req mcp.Request) sancho.Identity {
+		ti := req.GetExtra().TokenInfo
+		if ti == nil {
+			return sancho.Identity{}
+		}
+		org, _ := ti.Extra["org_id"].(string)
+		return sancho.Identity{UserID: ti.UserID, AccountID: org, Traits: map[string]string{"plan": planOf(org)}}
+	},
+})
+
+// Or from inside a handler, for the request it is handling (wins over Identify, traits merge):
+sancho.SetIdentity(ctx, sancho.Identity{AccountID: workspace.ID})
+```
+
+- **Hashed by default.** `UserID` and `AccountID` leave the process as `sancho.HashIdentity(id, salt)`:
+  the first 32 hex characters of HMAC-SHA256 keyed with `SANCHO_IDENTITY_SALT` (or SHA-256
+  without a salt). Set a salt: an unsalted hash of an e-mail address or a small number can be
+  recovered by guessing. Keep it secret and stable, and use the same salt in every SDK of one
+  server (all Sancho SDKs hash the same way). To send ids as they are, set
+  `HashIdentities: sancho.Bool(false)`.
+- **Traits** are sent as given: at most 8, keys up to 64 bytes, values up to 128 bytes. Keep
+  them low-cardinality (`plan`, `region`, `role`) and free of personal data.
+- Raw ids (with hashing off) are cut to 128 bytes. A panic in `Identify` is recovered and the
+  event is sent without identity. Without a token, `Identify` is never called.
+- `Client.Record` hashes `Event.UserID` / `Event.AccountID` the same way.
 
 ### Self-hosting
 
@@ -93,6 +131,7 @@ One event per MCP request, sent when the response is ready:
 - transport (stdio or streamable HTTP) and session key (`Mcp-Session-Id`; the process for
   stdio)
 - W3C trace context from `_meta.traceparent`, or generated ids
+- user id, account id and traits **only** when your code sets them (hashed ids by default)
 - approximate request and response sizes (re-encoded JSON)
 - arguments and results **only** with `SANCHO_CAPTURE_PAYLOADS=true`: values of keys that
   look like secrets (containing password, secret, credential, API key, private key or cookie,

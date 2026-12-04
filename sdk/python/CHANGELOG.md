@@ -9,6 +9,13 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
 ### Added
 
 - Events carry the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
+- User and account context (ADR 0012): an `identify` option (`fn(IdentifyContext) -> Identity | None`,
+  called once per request with its method, target, params, headers, session id and the mcp
+  `AccessToken` when present) and `set_identity(user_id=, account_id=, traits=)` for use inside
+  handlers fill the new `userId`, `accountId` and `traits` event fields. Ids are hashed by
+  default (first 32 hex chars of HMAC-SHA256 with `identity_salt` / `SANCHO_IDENTITY_SALT`, or
+  SHA-256 without a salt; opt out with `hash_identities=False`); traits are limited to 8 entries.
+  `hash_identity(id, salt)` exposes the same hash. Nothing is captured unless you provide it.
 - Events carry the client's capability keys (`clientCapabilities`, `clientCapabilitiesKnown`),
   from the request's `_meta` (2026-07-28) or the session's `initialize` (ADR 0015). New
   `capability_keys()` helper.

@@ -341,6 +341,10 @@ func TestTenantIsolation(t *testing.T) {
 			_, err := bob.stats.GetBreakdown(ctx, connect.NewRequest(&monitorv1.GetBreakdownRequest{ServerId: srvA, Dimension: monitorv1.Dimension_DIMENSION_TARGET}))
 			return err
 		},
+		"GetBreakdown by user": func() error {
+			_, err := bob.stats.GetBreakdown(ctx, connect.NewRequest(&monitorv1.GetBreakdownRequest{ServerId: srvA, Dimension: monitorv1.Dimension_DIMENSION_USER}))
+			return err
+		},
 		"GetCatalogUsage": func() error {
 			_, err := bob.stats.GetCatalogUsage(ctx, connect.NewRequest(&monitorv1.GetCatalogUsageRequest{ServerId: srvA}))
 			return err

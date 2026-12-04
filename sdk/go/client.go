@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Version is the version of this SDK, sent as the resource's sdkVersion.
@@ -62,6 +64,20 @@ type Options struct {
 	// DisableCatalog turns off catalog snapshots in [Instrument] and [Client.Attach].
 	DisableCatalog bool
 
+	// Identify returns the end user and account behind a request (ADR 0012), for example
+	// from req.GetExtra().TokenInfo set by your OAuth middleware. It is called once per
+	// recorded request; fields set with [SetIdentity] in the handler win. Nothing is
+	// captured without it or SetIdentity. A panic is recovered and the event is sent
+	// without identity.
+	Identify func(ctx context.Context, req mcp.Request) Identity
+	// HashIdentities (default true) sends user and account ids as [HashIdentity] instead of
+	// as given. Set it to Bool(false) only if the raw ids are fine to store in Sancho.
+	HashIdentities *bool
+	// IdentitySalt (SANCHO_IDENTITY_SALT) keys the id hash (HMAC-SHA256). Recommended: without
+	// it, ids that can be guessed (e-mail addresses, small numbers) can be recovered from their
+	// hashes. Keep it secret and stable; use the same salt in every SDK of one server.
+	IdentitySalt string
+
 	// HTTPClient sends the batches. Defaults to a client with a 10 s timeout.
 	HTTPClient *http.Client
 	// FlushInterval is the maximum time an event waits before it is sent (default 2 s).
@@ -83,6 +99,9 @@ type config struct {
 	transport                 Transport
 	attributes                map[string]string
 	disableCatalog            bool
+	identify                  func(context.Context, mcp.Request) Identity
+	hashIdentities            bool
+	identitySalt              string
 	httpClient                *http.Client
 	flushInterval             time.Duration
 	flushAt, maxQueue         int
@@ -119,10 +138,16 @@ func resolveConfig(o *Options) config {
 		transport:      o.Transport,
 		attributes:     o.Attributes,
 		disableCatalog: o.DisableCatalog,
+		identify:       o.Identify,
+		hashIdentities: o.HashIdentities == nil || *o.HashIdentities,
+		identitySalt:   o.IdentitySalt,
 		httpClient:     o.HTTPClient,
 		flushInterval:  o.FlushInterval,
 		flushAt:        o.FlushAt,
 		maxQueue:       o.MaxQueue,
+	}
+	if c.identitySalt == "" {
+		c.identitySalt = os.Getenv("SANCHO_IDENTITY_SALT") // not trimmed: it is a key
 	}
 	if c.redactKey == nil {
 		c.redactKey = DefaultRedactKey
@@ -231,6 +256,7 @@ func (c *Client) Record(e Event) {
 	}
 	defer c.recoverPanic("Record")
 	w := e.toWire(c.cfg.capture, c.cfg.redactKey)
+	w.UserID, w.AccountID, w.Traits = wireIdentity(e.UserID, e.AccountID, e.Traits, c.cfg.hashIdentities, c.cfg.identitySalt)
 	c.enqueue(w)
 }
 

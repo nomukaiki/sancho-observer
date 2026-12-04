@@ -124,6 +124,13 @@ function EventDetail({ ev, onFilter }: { ev: Event; onFilter: (d: Dimension, v: 
     ["Received", dateTime(toDate(ev.ingestTime))],
   ];
   if (ev.errorMessage || ev.errorCode !== undefined) rows.push(["Error", `${ev.errorCode ?? ""} ${ev.errorMessage}`]);
+  if (ev.userId || ev.accountId) {
+    rows.push(["User / account", <>
+      <code>{ev.userId || "–"}</code> {ev.userId && <button className="link small" onClick={() => onFilter(Dimension.USER, ev.userId)}>filter</button>}
+      {" · "}<code>{ev.accountId || "–"}</code> {ev.accountId && <button className="link small" onClick={() => onFilter(Dimension.ACCOUNT, ev.accountId)}>filter</button>}
+    </>]);
+  }
+  if (Object.keys(ev.traits).length) rows.push(["Traits", <code>{JSON.stringify(ev.traits)}</code>]);
   if (Object.keys(ev.attributes).length) rows.push(["Attributes", <code>{JSON.stringify(ev.attributes)}</code>]);
   rows.push(["Client capabilities", <CapabilityList keys={ev.clientCapabilities} known={ev.clientCapabilitiesKnown} />]);
   if (ev.feedback.length) rows.push(["Feedback", <EventFeedbackList items={ev.feedback} />]);

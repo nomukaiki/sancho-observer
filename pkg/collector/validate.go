@@ -3,8 +3,10 @@ package collector
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -25,6 +27,10 @@ const (
 	maxAttrKeyLen       = 64
 	maxAttrValLen       = 256
 	maxPayloadLen       = 64 * 1024
+	maxIdentityLen      = 128
+	maxTraits           = 8
+	maxTraitKeyLen      = 64
+	maxTraitValLen      = 128
 	maxPast             = 7 * 24 * time.Hour
 	maxFuture           = time.Hour
 )
@@ -58,6 +64,10 @@ type Row struct {
 	UserAgent        string
 	// ClientInferred is set when the collector filled in the client from the User-Agent.
 	ClientInferred bool
+	// User and account context set by the server author (ADR 0012).
+	UserID    string
+	AccountID string
+	Traits    map[string]string
 	// ClientCapabilities are normalized capability keys (ADR 0015); ClientCapabilitiesKnown
 	// is false when the SDK could not see the client's capabilities.
 	ClientCapabilities      []string
@@ -104,6 +114,9 @@ func ToRow(e *collectorv1.McpEvent, now time.Time) (Row, error) {
 		ResponseBytes:    e.GetResponseBytes(),
 		Attributes:       Attributes(e.GetAttributes()),
 		UserAgent:        trunc(strings.TrimSpace(e.GetUserAgent()), maxShortLen),
+		UserID:           identity(e.GetUserId()),
+		AccountID:        identity(e.GetAccountId()),
+		Traits:           Traits(e.GetTraits()),
 	}
 	r.ClientCapabilities, r.ClientCapabilitiesKnown = Capabilities(e.GetClientCapabilities(), e.GetClientCapabilitiesKnown())
 	if e.ErrorCode != nil {
@@ -130,6 +143,43 @@ func Attributes(in map[string]string) map[string]string {
 			continue
 		}
 		out[trunc(k, maxAttrKeyLen)] = trunc(v, maxAttrValLen)
+	}
+	return out
+}
+
+// identity normalizes a user or account id: trimmed, without control characters, bounded.
+func identity(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.IndexFunc(s, unicode.IsControl) >= 0 {
+		s = strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	return trunc(s, maxIdentityLen)
+}
+
+// Traits bounds the user/account traits (ADR 0012). Entries are taken in key order so the
+// kept subset does not depend on map iteration order.
+func Traits(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return map[string]string{}
+	}
+	keys := make([]string, 0, len(in))
+	for k := range in {
+		if strings.TrimSpace(k) != "" {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	out := make(map[string]string, min(len(keys), maxTraits))
+	for _, k := range keys {
+		if len(out) >= maxTraits {
+			break
+		}
+		out[trunc(strings.TrimSpace(k), maxTraitKeyLen)] = trunc(strings.TrimSpace(in[k]), maxTraitValLen)
 	}
 	return out
 }

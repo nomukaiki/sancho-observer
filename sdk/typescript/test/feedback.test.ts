@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { capabilityKeys, currentEventId, defaultClient, feedback, instrument, SanchoClient, shutdown } from '../src/index.js';
+import { capabilityKeys, currentEventId, defaultClient, feedback, instrument, SanchoClient, setIdentity, shutdown } from '../src/index.js';
 import { FakeCollector, sleep } from './helpers.js';
 
 const UI = 'io.modelcontextprotocol/ui';
@@ -146,6 +146,24 @@ describe('client capabilities and feedback', () => {
     await collector.waitFor(() => collector.feedback.length === 2);
     assert.equal(collector.feedback[1]!.eventId, eventId);
     assert.equal(collector.feedback[1]!.rating, 'FEEDBACK_RATING_POSITIVE');
+    await client.close();
+  });
+
+  test('setIdentity() and currentEventId() work together in one handler', async () => {
+    const s = make();
+    const server = new McpServer({ name: 'both', version: '1.0.0' });
+    server.registerTool('whoami', { description: 'x' }, async () => {
+      setIdentity({ userId: 'u-1', traits: { plan: 'pro' } });
+      await new Promise((r) => setTimeout(r, 5));
+      return { content: [{ type: 'text', text: 'ok' }], _meta: { eventId: currentEventId() } };
+    });
+    const client = await connect(instrument(server, { client: s }));
+    const res = await client.callTool({ name: 'whoami', arguments: {} });
+    await collector.waitFor(() => collector.events.some((e) => e.method === 'tools/call'));
+    const e = collector.events.find((ev) => ev.method === 'tools/call')!;
+    assert.equal(e.eventId, (res._meta as Record<string, string>).eventId);
+    assert.match(e.userId ?? '', /^[0-9a-f]{32}$/, 'set by setIdentity(), hashed by default');
+    assert.deepEqual(e.traits, { plan: 'pro' });
     await client.close();
   });
 

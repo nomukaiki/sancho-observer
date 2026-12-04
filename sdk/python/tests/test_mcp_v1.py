@@ -171,6 +171,129 @@ def test_streamable_http(collector: FakeCollector) -> None:
     assert by_method(events, "tools/list")[0]["sessionKey"] == call["sessionKey"]
 
 
+# ------------------------------------------------------ user and account context
+
+
+def build_identity_server() -> FastMCP:
+    mcp = FastMCP("identity")
+
+    @mcp.tool()
+    def sync_tool(user: str) -> str:
+        """Sync handler."""
+        sancho_observer.set_identity(user_id=user, traits={"plan": "pro"})
+        return "ok"
+
+    @mcp.tool()
+    async def async_tool(account: str) -> str:
+        """Async handler."""
+        sancho_observer.set_identity(account_id=account)
+        return "ok"
+
+    @mcp.prompt()
+    def greet() -> str:
+        """Prompt handler."""
+        sancho_observer.set_identity(traits={"source": "prompt"})
+        return "hi"
+
+    return mcp
+
+
+def test_identity_resolver_and_setter(collector: FakeCollector) -> None:
+    mcp = build_identity_server()
+    contexts: list[sancho_observer.IdentifyContext] = []
+
+    def identify(ctx: sancho_observer.IdentifyContext) -> sancho_observer.Identity:
+        contexts.append(ctx)
+        return sancho_observer.Identity(user_id="resolver-user", account_id="acct-9", traits={"plan": "free"})
+
+    client = sancho_observer.instrument(
+        mcp, token="t", endpoint=collector.url, flush_interval=60, identify=identify, identity_salt="pepper"
+    )
+
+    async def main() -> None:
+        async with create_connected_server_and_client_session(mcp._mcp_server, client_info=CLIENT) as s:
+            await s.call_tool("sync_tool", {"user": "user-123"})
+            await s.call_tool("async_tool", {"account": "other"})
+            await s.get_prompt("greet", {})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    events = collector.events()
+    (sync_call,) = [e for e in events if e.get("target") == "sync_tool"]
+    assert sync_call["userId"] == "b2960a128fd2b0ea78f70f2f435c5279"
+    assert sync_call["accountId"] == "6106b707a4a05b17b8baff47bc6af9b3"
+    assert sync_call["traits"] == {"plan": "pro"}
+    (async_call,) = [e for e in events if e.get("target") == "async_tool"]
+    assert async_call["userId"] == sancho_observer.hash_identity("resolver-user", "pepper")
+    assert async_call["accountId"] == sancho_observer.hash_identity("other", "pepper")
+    (prompt,) = by_method(events, "prompts/get")
+    assert prompt["traits"] == {"plan": "free", "source": "prompt"}
+    tool_ctx = next(c for c in contexts if c.target == "sync_tool")
+    assert tool_ctx.method == "tools/call"
+    assert tool_ctx.params["arguments"] == {"user": "user-123"}
+    assert len(contexts) == len(events)
+
+
+def test_identity_over_http_headers(collector: FakeCollector) -> None:
+    mcp = build_identity_server()
+
+    def identify(ctx: sancho_observer.IdentifyContext) -> sancho_observer.Identity | None:
+        tenant = ctx.headers.get("x-tenant") if ctx.headers else None
+        return sancho_observer.Identity(account_id=tenant, traits={"has_session": bool(ctx.session_id)})
+
+    client = sancho_observer.instrument(
+        mcp, token="t", endpoint=collector.url, flush_interval=60, identify=identify, hash_identities=False
+    )
+    port = _free_port()
+    server = uvicorn.Server(
+        uvicorn.Config(mcp.streamable_http_app(), host="127.0.0.1", port=port, log_level="error")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+    async def main() -> None:
+        async with (
+            streamablehttp_client(f"http://127.0.0.1:{port}/mcp", headers={"X-Tenant": "acme"}) as (
+                read,
+                write,
+                _,
+            ),
+            ClientSession(read, write, client_info=CLIENT) as s,
+        ):
+            await s.initialize()
+            await s.call_tool("sync_tool", {"user": "u1"})
+
+    try:
+        anyio.run(main)
+        assert client.flush(5)
+    finally:
+        server.should_exit = True
+        thread.join(5)
+        client.shutdown()
+    (call,) = [e for e in collector.events() if e.get("target") == "sync_tool"]
+    assert call["accountId"] == "acme"
+    assert call["userId"] == "u1"
+    assert call["traits"] == {"has_session": "true", "plan": "pro"}
+
+
+def test_identity_no_token_never_calls_resolver() -> None:
+    mcp = build_identity_server()
+    calls: list[Any] = []
+    client = sancho_observer.instrument(mcp, identify=calls.append)
+    assert not client.enabled
+
+    async def main() -> None:
+        async with create_connected_server_and_client_session(mcp._mcp_server) as s:
+            await s.call_tool("sync_tool", {"user": "u"})
+
+    anyio.run(main)
+    assert calls == []
+
+
 CAPS_KEY = "io.modelcontextprotocol/clientCapabilities"
 UI_CAPS = {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}
 

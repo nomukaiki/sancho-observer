@@ -1,5 +1,5 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { currentRequestScope } from './identity.js';
 import { truncateUtf8 } from './payload.js';
 import type { Feedback, FeedbackRating } from './types.js';
 import { nowUnixNano } from './util.js';
@@ -115,19 +115,13 @@ function nonEmpty(v: unknown): string | undefined {
 }
 
 /**
- * Per incoming message, `instrument()` runs the transport's whole dispatch in a fresh box;
- * the observer puts the event id in it once it knows it.
- */
-export const currentEvent = new AsyncLocalStorage<{ id?: string }>();
-
-/**
  * The id of the event Sancho records for the request being handled, inside a request handler
  * of an instrumented server; undefined elsewhere. Return it to your UI (for example in the
  * result's `_meta`) so feedback on this call can name it.
  */
 export function currentEventId(): string | undefined {
   try {
-    return currentEvent.getStore()?.id;
+    return currentRequestScope()?.eventId;
   } catch {
     return undefined;
   }

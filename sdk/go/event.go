@@ -85,6 +85,13 @@ type Event struct {
 	// uses it to identify the client when Client is empty.
 	UserAgent string
 
+	// UserID, AccountID and Traits are the end user and account behind the request (see
+	// [Identity]). [Client.Record] hashes the ids unless Options.HashIdentities is false, so
+	// pass them as you know them.
+	UserID    string
+	AccountID string
+	Traits    map[string]string
+
 	// ClientCapabilities are the client's capability keys (see [CapabilityKeys]), e.g.
 	// "elicitation", "sampling", "extensions.io.modelcontextprotocol/ui". A non-nil (even
 	// empty) slice means the capabilities were known for this request; nil means unknown.
@@ -115,6 +122,9 @@ type wireEvent struct {
 	Attributes        map[string]string `json:"attributes,omitempty"`
 	Payload           *wirePayload      `json:"payload,omitempty"`
 	UserAgent         string            `json:"userAgent,omitempty"`
+	UserID            string            `json:"userId,omitempty"`
+	AccountID         string            `json:"accountId,omitempty"`
+	Traits            map[string]string `json:"traits,omitempty"`
 	// ADR 0015
 	ClientCapabilities      []string `json:"clientCapabilities,omitempty"`
 	ClientCapabilitiesKnown bool     `json:"clientCapabilitiesKnown,omitempty"`

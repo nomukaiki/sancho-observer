@@ -28,6 +28,7 @@ const insertEvents = `INSERT INTO events (
 	sdk_name, sdk_version, sdk_language, server_name, server_version, instance_id,
 	attributes, resource_attributes, arguments_json, result_json, payload_truncated,
 	retention_days, rollup_retention_days, user_agent, client_inferred,
+	user_id, account_id, traits,
 	client_capabilities, client_capabilities_known)`
 
 const insertCatalog = `INSERT INTO catalog_snapshots (server_id, hash, time, tools_json, prompts_json, resources_json, retention_days)`
@@ -142,6 +143,7 @@ func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Ide
 			trunc(res.GetServerName(), maxShortLen), trunc(res.GetServerVersion(), maxShortLen), trunc(res.GetInstanceId(), maxShortLen),
 			r.Attributes, resAttrs, r.ArgumentsJSON, r.ResultJSON, r.PayloadTruncated,
 			ident.EventRetentionDays, ident.RollupRetentionDays, r.UserAgent, r.ClientInferred,
+			r.UserID, r.AccountID, r.Traits,
 			r.ClientCapabilities, r.ClientCapabilitiesKnown,
 		); err != nil {
 			_ = batch.Abort()

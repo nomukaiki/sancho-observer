@@ -17,10 +17,11 @@ import contextlib
 import threading
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from . import _events as ev
+from . import _identity as ident
 from ._client import Client, _reset_current_event, _set_current_event
 from ._config import Options
 
@@ -43,6 +44,8 @@ class _Call:
         "client",
         "done",
         "event_id",
+        "identity",
+        "identity_slot",
         "method",
         "parent_span_id",
         "perf_start",
@@ -60,6 +63,8 @@ class _Call:
 
     def __init__(self) -> None:
         self.done = False
+        self.identity: Any = None
+        self.identity_slot = ident._Slot()
         self.arguments: Any = None
         self.capabilities: list[str] | None = None  # None: not visible for this request
         self.client: dict[str, str] | None = None
@@ -104,6 +109,10 @@ class _Recorder:
         transport: str,
         user_agent: str = "",
         fallback_capabilities: Any = None,
+        headers: Mapping[str, str] | None = None,
+        session_id: str | None = None,
+        request_context: Any = None,
+        http_request: Any = None,
     ) -> _Call:
         call = _Call()
         call.event_id = str(uuid.uuid4())
@@ -145,8 +154,47 @@ class _Recorder:
         call.request_bytes = ev.message_size(request_id, body)
         if self.client.config.capture_payloads:
             call.arguments = ev.payload_arguments(method, params)
+        identify = self.client.config.identify
+        if identify is not None:
+            try:
+                call.identity = identify(
+                    ident.IdentifyContext(
+                        method=method,
+                        target=call.target,
+                        params=ev.to_jsonable(params) if params is not None else None,
+                        headers=headers,
+                        session_id=session_id or None,
+                        auth_info=ident.auth_info(http_request),
+                        request_context=request_context,
+                        http_request=http_request,
+                    )
+                )
+                if asyncio.iscoroutine(call.identity):
+                    call.identity.close()
+                    call.identity = None
+                    self.client.log.debug("identify must be a plain function, not async; ignored")
+            except Exception as exc:
+                self.client.log.debug(f"identify failed: {exc!r}")
         self.client._remember(call.event_id, call.target, call.session_key, request_id)
         return call
+
+    @contextlib.contextmanager
+    def handling(self, call: _Call | None) -> Iterator[None]:
+        """Make ``call`` the target of :func:`set_identity` while the handler runs."""
+        if call is None:
+            yield
+            return
+        token = None
+        try:
+            token = ident._current.set(call.identity_slot)
+        except Exception as exc:
+            self.client.log.debug(f"identity context failed: {exc!r}")
+        try:
+            yield
+        finally:
+            if token is not None:
+                with contextlib.suppress(Exception):
+                    ident._current.reset(token)
 
     def finish_result(self, call: _Call, result: Any) -> None:
         if call.done:
@@ -236,6 +284,15 @@ class _Recorder:
             event["requestBytes"] = min(call.request_bytes, 2**32 - 1)
         if response_bytes:
             event["responseBytes"] = min(response_bytes, 2**32 - 1)
+        # Hashed here, when the event is built: nothing raw is queued.
+        call.identity_slot.closed = True
+        cfg = self.client.config
+        try:
+            event.update(
+                ident.wire_fields(call.identity, call.identity_slot, cfg.hash_identities, cfg.identity_salt)
+            )
+        except Exception as exc:
+            self.client.log.debug(f"identity failed: {exc!r}")
         if self.client.config.capture_payloads:
             try:
                 event["payload"] = ev.build_payload(call.arguments, response, self.client.config.redact)
@@ -374,7 +431,8 @@ class SanchoMiddleware:
         except Exception as exc:
             rec.client.log.debug(f"begin failed: {exc!r}")
         try:
-            result = await call_next(ctx)
+            with rec.handling(call):
+                result = await call_next(ctx)
         except BaseException as exc:
             if call is not None:
                 try:
@@ -423,6 +481,7 @@ class SanchoMiddleware:
             session_key = str(headers.get("mcp-session-id") or "")
         if not session_key:
             session_key = str(ev.get(connection, "session_id") or "")
+        session_id = session_key
         protocol_version = str(getattr(ctx, "protocol_version", "") or "")
         if not session_key and transport == ev.TRANSPORT_STDIO:
             session_key = rec.stdio_session_key()
@@ -439,6 +498,10 @@ class SanchoMiddleware:
             user_agent=_user_agent(headers),
             fallback_capabilities=ev.get(session, "client_capabilities")
             or ev.get(client_params, "capabilities"),
+            headers=headers,
+            session_id=session_id,
+            request_context=ctx,
+            http_request=request,
         )
 
 
@@ -502,7 +565,8 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
         except Exception as exc:
             recorder.client.log.debug(f"begin failed: {exc!r}")
         try:
-            return await original(message, req, session, lifespan_context, raise_exceptions)
+            with recorder.handling(call):
+                return await original(message, req, session, lifespan_context, raise_exceptions)
         except BaseException as exc:
             if call is not None and not call.done:
                 with contextlib.suppress(Exception):
@@ -520,9 +584,10 @@ def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
     metadata = getattr(message, "message_metadata", None)
     request = ev.get(metadata, "request_context")
     headers = _headers(request)
+    session_id = ""
     if request is not None and headers is not None:
         transport = _http_transport(request)
-        session_key = str(headers.get("mcp-session-id") or "")
+        session_key = session_id = str(headers.get("mcp-session-id") or "")
     else:
         transport = ev.TRANSPORT_STDIO
         session_key = rec.stdio_session_key()
@@ -539,6 +604,9 @@ def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
         transport=transport,
         user_agent=_user_agent(headers),
         fallback_capabilities=ev.get(client_params, "capabilities"),
+        headers=headers,
+        session_id=session_id,
+        http_request=request,
     )
 
 

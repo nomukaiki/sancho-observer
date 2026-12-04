@@ -3,6 +3,16 @@
 All notable changes to the `sancho-observer` npm package. Versions follow
 [Semantic Versioning](https://semver.org/); releases are tagged `sdk/typescript/vX.Y.Z`.
 
+## Unreleased
+
+- User and account context (ADR 0012): `identify` option (resolver called once per request with
+  method, target, params, `authInfo`, HTTP headers and session id) and `setIdentity()` for
+  handlers (per request via `AsyncLocalStorage`; overrides the resolver field by field).
+  Sends `userId`, `accountId` and up to 8 `traits`; ids are hashed by default
+  (HMAC-SHA256 with `identitySalt` / `SANCHO_IDENTITY_SALT`, else SHA-256; first 32 hex chars),
+  `hashIdentities: false` sends them raw. Hashing runs before `beforeSend`. New exports:
+  `setIdentity`, `hashIdentity`, `Identity`, `IdentifyContext`; `SanchoClient.identityFields()`.
+
 ## 0.1.0 — unreleased
 
 - Client capabilities on every event (`clientCapabilities`, `clientCapabilitiesKnown`): the

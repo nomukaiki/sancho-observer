@@ -3,7 +3,16 @@ import { capabilityKeys } from './capabilities.js';
 import { buildCatalog } from './catalog.js';
 import { SanchoClient } from './client.js';
 import { resolveConfig, type ClientOptions } from './config.js';
-import { currentEvent, type FeedbackInput } from './feedback.js';
+import { type FeedbackInput } from './feedback.js';
+import {
+  mergeIdentity,
+  requestScope,
+  runInRequestScope,
+  type IdentifyAuthInfo,
+  type IdentifyContext,
+  type Identity,
+  type RequestScope,
+} from './identity.js';
 import { createLogger, type Logger } from './log.js';
 import { buildPayload, MAX_ERROR_MESSAGE_BYTES, truncateUtf8 } from './payload.js';
 import type { CallStatus, ClientInfo, McpEvent, Transport } from './types.js';
@@ -18,6 +27,12 @@ export interface InstrumentOptions extends ClientOptions {
   eventAttributes?: Record<string, string>;
   /** Inspect or change an event before it is queued; return `null` to drop it. */
   beforeSend?: (event: McpEvent) => McpEvent | null | undefined;
+  /**
+   * Resolves the user/account context of a request; called once per request (synchronously,
+   * when it arrives). Return `null`/`undefined` for none. Errors are caught and logged with
+   * `debug`. `setIdentity()` in a handler overrides its fields. Never called without a token.
+   */
+  identify?: (ctx: IdentifyContext) => Identity | null | undefined;
 }
 
 const INSTRUMENTED = Symbol.for('sancho-observer.instrumented');
@@ -43,6 +58,8 @@ interface JsonRpcMessage {
 }
 interface MessageExtra {
   requestInfo?: { headers?: Record<string, string | string[] | undefined> };
+  authInfo?: IdentifyAuthInfo;
+  sessionId?: string;
 }
 interface TransportLike {
   onmessage?: (message: unknown, extra?: unknown) => void;
@@ -78,6 +95,10 @@ interface Pending {
   requestBytes: number;
   userAgent: string | undefined;
   capabilities: string[] | undefined;
+  /** Identity returned by the `identify` resolver. */
+  identity: Identity | undefined;
+  /** Per-request scope that `setIdentity()` writes into. */
+  scope: RequestScope | undefined;
 }
 interface Session {
   transport: TransportLike;
@@ -121,16 +142,14 @@ export function instrument<T extends object>(server: T, options: InstrumentOptio
     const connect = low.connect;
     low.connect = function (this: LowLevelServer, transport: TransportLike) {
       inst.attach(transport);
-      // Protocol.connect chains its dispatch after our observer synchronously, before its
-      // first await; scope the whole chain from outside it.
       const result = connect.call(this, transport);
-      scopeEvents(transport);
+      // connect() replaced transport.onmessage synchronously with the SDK's dispatcher; run it in
+      // the per-request scope so handlers can call setIdentity().
+      inst.scopeDispatch(transport);
       return result;
     };
-    if (low.transport) {
-      inst.attach(low.transport);
-      scopeEvents(low.transport);
-    }
+    // attach() wraps an already connected transport's dispatch from outside, in the request scope.
+    if (low.transport) inst.attach(low.transport);
   } catch (err) {
     log?.debug(`instrument() failed: ${String(err)}`);
   }
@@ -140,7 +159,17 @@ export function instrument<T extends object>(server: T, options: InstrumentOptio
 /** The process-wide client used by `instrument()` for these options (created on first use). */
 export function defaultClient(options: ClientOptions = {}): SanchoClient {
   const c = resolveConfig(options);
-  const key = JSON.stringify([c.token, c.endpoint, c.serverName, c.serverVersion, c.capturePayloads, c.debug, c.attributes]);
+  const key = JSON.stringify([
+    c.token,
+    c.endpoint,
+    c.serverName,
+    c.serverVersion,
+    c.capturePayloads,
+    c.debug,
+    c.attributes,
+    c.hashIdentities,
+    c.identitySalt,
+  ]);
   let client = defaultClients.get(key);
   if (!client) {
     client = new SanchoClient(options);
@@ -231,14 +260,11 @@ class Instrumentation {
       };
 
       const prevMessage = transport.onmessage;
-      transport.onmessage = (message: unknown, extra?: unknown) => {
-        this.safe(() => {
-          const p = this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined);
-          const box = currentEvent.getStore();
-          if (p && box) box.id = p.eventId;
+      transport.onmessage = (message: unknown, extra?: unknown) =>
+        runInRequestScope(message, () => {
+          this.safe(() => this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined));
+          prevMessage?.call(transport, message, extra);
         });
-        prevMessage?.call(transport, message, extra);
-      };
 
       const inst = this;
       const send = transport.send;
@@ -256,6 +282,18 @@ class Instrumentation {
       this.scheduleCatalog(false);
     } catch (err) {
       this.log.debug(`attach failed: ${String(err)}`);
+    }
+  }
+
+  /** Wraps the transport's current message handler (the SDK's dispatcher) in the per-request scope. */
+  scopeDispatch(transport: TransportLike): void {
+    try {
+      const dispatch = transport.onmessage;
+      if (typeof dispatch !== 'function') return;
+      transport.onmessage = (message: unknown, extra?: unknown) =>
+        runInRequestScope(message, () => dispatch.call(transport, message, extra));
+    } catch (err) {
+      this.log.debug(`scopeDispatch failed: ${String(err)}`);
     }
   }
 
@@ -323,7 +361,21 @@ class Instrumentation {
       // Lets the collector identify the client when the request does not (stateless HTTP).
       userAgent: userAgent(headers),
       capabilities,
+      identity: undefined,
+      scope: requestScope(msg),
     };
+    // currentEventId() in the handler reads it from the request scope.
+    if (pending.scope) pending.scope.eventId = pending.eventId;
+    if (this.options.identify) {
+      pending.identity = this.resolveIdentity({
+        method: msg.method,
+        target: pending.target,
+        params,
+        authInfo: isObject(extra?.authInfo) ? extra.authInfo : undefined,
+        headers,
+        sessionId: session.transport.sessionId ?? extra?.sessionId ?? header(headers, 'mcp-session-id'),
+      });
+    }
     const key = idKey(msg.id);
     session.pending.set(key, pending);
     if (session.pending.size > MAX_PENDING) {
@@ -331,6 +383,20 @@ class Instrumentation {
       if (oldest) this.finish(session, oldest, undefined, 'CALL_STATUS_TIMEOUT');
     }
     return pending;
+  }
+
+  private resolveIdentity(ctx: IdentifyContext): Identity | undefined {
+    try {
+      const r = this.options.identify!(ctx);
+      if (r && typeof (r as { then?: unknown }).then === 'function') {
+        this.log.debug('identify() returned a promise; it must return the identity synchronously');
+        return undefined;
+      }
+      return isObject(r) ? (r as Identity) : undefined;
+    } catch (err) {
+      this.log.debug(`identify() threw: ${String(err)}`);
+      return undefined;
+    }
   }
 
   private onOutgoing(session: Session, msg: JsonRpcMessage): void {
@@ -410,6 +476,10 @@ class Instrumentation {
       const out = response ? (response.error ? response.error.data : response.result) : undefined;
       event.payload = buildPayload(args, out);
     }
+    if (p.identity || p.scope?.identity) {
+      // Hashed and limited before beforeSend, which can still scrub the fields.
+      Object.assign(event, this.client.identityFields(mergeIdentity(p.identity, p.scope?.identity)));
+    }
     if (this.options.beforeSend) {
       try {
         event = this.options.beforeSend(event);
@@ -488,24 +558,6 @@ class Instrumentation {
     } catch (err) {
       this.log.debug(`instrumentation error: ${String(err)}`);
     }
-  }
-}
-
-const SCOPED = Symbol.for('sancho-observer.scoped');
-
-/**
- * Wraps the transport's (fully chained) onmessage so each message is dispatched in its own
- * async context: `currentEventId()` then works in the request's handler and nothing leaks
- * into the caller or the next message.
- */
-function scopeEvents(transport: TransportLike & { [SCOPED]?: boolean }): void {
-  try {
-    if (!transport || transport[SCOPED]) return;
-    transport[SCOPED] = true;
-    const inner = transport.onmessage;
-    transport.onmessage = (message: unknown, extra?: unknown) => currentEvent.run({}, () => inner?.call(transport, message, extra));
-  } catch {
-    // never break the host
   }
 }
 

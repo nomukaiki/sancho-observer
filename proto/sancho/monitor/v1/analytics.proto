@@ -40,6 +40,12 @@ enum Dimension {
   DIMENSION_PROTOCOL_VERSION = 6;
   DIMENSION_TRANSPORT = 7;
   DIMENSION_SERVER_VERSION = 8;
+  // Pseudonymous end-user id set by the server author (ADR 0012). Not in the per-minute
+  // rollup: filters and splits by user or account read raw events, so they cover the
+  // organization's raw-event retention only.
+  DIMENSION_USER = 9;
+  // Pseudonymous customer-account id set by the server author (ADR 0012).
+  DIMENSION_ACCOUNT = 10;
 }
 
 // Equality filter; all filters are ANDed. Multiple values for one filter are ORed.
@@ -63,6 +69,10 @@ message Stats {
   double avg_ms = 7;
   uint64 request_bytes = 8;
   uint64 response_bytes = 9;
+  // Distinct non-empty user / account ids (ADR 0012), approximate (ClickHouse uniq).
+  // Not additive across rows or points.
+  uint64 active_users = 24;
+  uint64 active_accounts = 25;
 }
 
 message GetOverviewRequest {
@@ -215,6 +225,11 @@ message Event {
   // True when the request did not identify its client and `client` was inferred by the
   // collector from the User-Agent.
   bool client_inferred = 23;
+  // User and account context set by the server author through the SDK (ADR 0012); ids are
+  // usually hashed by the SDK.
+  string user_id = 24;
+  string account_id = 25;
+  map<string, string> traits = 26;
 
   // Client capability keys of the request, sorted (ADR 0015).
   repeated string client_capabilities = 28;

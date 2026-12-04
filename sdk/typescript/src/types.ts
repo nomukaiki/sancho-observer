@@ -55,6 +55,12 @@ export interface McpEvent {
   payload?: Payload;
   /** HTTP User-Agent of the request (HTTP transports only). */
   userAgent?: string;
+  /** Pseudonymous end-user id (hashed by default), set by the server author. */
+  userId?: string;
+  /** Customer account / tenant / workspace id (hashed by default), set by the server author. */
+  accountId?: string;
+  /** Low-cardinality traits of the user or account (max 8), set by the server author. */
+  traits?: Record<string, string>;
   /** Client capability keys, e.g. `elicitation`, `sampling`, `extensions.io.modelcontextprotocol/ui`. */
   clientCapabilities?: string[];
   /** True when the client's capabilities were visible for this request. */
