@@ -19,6 +19,10 @@ service AnalyticsService {
   rpc GetCatalogUsage(GetCatalogUsageRequest) returns (GetCatalogUsageResponse) {}
   // Which tool is called after which, within the same session/trace.
   rpc GetToolTransitions(GetToolTransitionsRequest) returns (GetToolTransitionsResponse) {}
+  // How well agents understand each tool: invalid params, retries and hops to other tools
+  // after failures, input_required, result size, and catalog changes with before/after
+  // metrics (ADR 0013).
+  rpc GetToolUsability(GetToolUsabilityRequest) returns (GetToolUsabilityResponse) {}
   // Raw events, newest first.
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
   // Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
@@ -186,6 +190,113 @@ message ToolTransition {
 
 message GetToolTransitionsResponse {
   repeated ToolTransition transitions = 1;
+}
+
+// Tool usability (ADR 0013): how well agents understand each tool, from the events Sancho
+// already stores. Served by AnalyticsService.GetToolUsability.
+
+message GetToolUsabilityRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only these tools. Empty means all tools called in the range.
+  repeated string tools = 3;
+  // Seconds from the end of a failed call to the start of the next call in the same session
+  // within which that call counts as a retry (same tool) or a hop (another tool).
+  // 0 = default 60; at most 3600.
+  uint32 follow_up_seconds = 4;
+  // Max tools, by calls. Default 100, max 500.
+  uint32 limit = 5;
+}
+
+// A finding about one tool, with fixed thresholds documented in ADR 0013.
+message UsabilityFlag {
+  // "invalid_params", "retries", "wrong_tool_hops", "input_required" or "large_results".
+  string kind = 1;
+  // "critical", "warning" or "info".
+  string severity = 2;
+}
+
+// Usability metrics of one tool (tools/call only) in a time range.
+message ToolUsability {
+  // Tool name; empty for the total over all tools.
+  string tool = 1;
+  uint64 calls = 2;
+  // tool_error + protocol_error + timeout.
+  uint64 errors = 3;
+  // Protocol errors with JSON-RPC code -32602 (invalid params).
+  uint64 invalid_params = 4;
+  // Calls that ended with status input_required.
+  uint64 input_required = 5;
+  // Calls with a session_key or trace_id; only these can be followed by a retry or a hop.
+  uint64 calls_in_sessions = 6;
+  // Failed calls (errors) with a session_key or trace_id.
+  uint64 failed_in_sessions = 7;
+  // Failed calls followed, within follow_up_seconds, by a call of the same tool in the same
+  // session.
+  uint64 retries = 8;
+  // Retries that succeeded (status ok).
+  uint64 retries_recovered = 9;
+  // Failed calls followed, within follow_up_seconds, by a call of another tool in the same
+  // session.
+  uint64 hops = 10;
+  // invalid_params / calls.
+  double invalid_params_rate = 11;
+  // input_required / calls.
+  double input_required_rate = 12;
+  // retries / failed_in_sessions.
+  double retry_rate = 13;
+  // hops / failed_in_sessions.
+  double hop_rate = 14;
+  // Response size of successful calls (status ok), in bytes.
+  double response_bytes_p50 = 15;
+  double response_bytes_p95 = 16;
+  // Approximate tokens of successful results: response bytes / 4.
+  double response_tokens_p50 = 17;
+  double response_tokens_p95 = 18;
+  repeated UsabilityFlag flags = 19;
+}
+
+// Calls of tool `to` right after a failed call of tool `from` in the same session.
+message ToolHop {
+  string from = 1;
+  string to = 2;
+  uint64 count = 3;
+}
+
+// A new version of a tool's definition, from the server's catalog snapshots.
+message ToolChange {
+  string tool = 1;
+  // When the catalog with the new version was first seen.
+  google.protobuf.Timestamp time = 2;
+  // What changed: "added", "removed", "title", "description", "input_schema", "output_schema".
+  repeated string changed = 3;
+  string catalog_hash = 4;
+  // Empty for the first catalog Sancho received.
+  string previous_catalog_hash = 5;
+  string description_before = 6;
+  string description_after = 7;
+  // JSON, as the SDK sent it.
+  string input_schema_before = 8;
+  string input_schema_after = 9;
+  // The tool's metrics in windows of equal length before and after the change (up to 7 days
+  // each, never crossing the tool's previous change or now). Unset when the change is too
+  // recent (< 10 minutes) or not among the 10 most recent changes in the response.
+  TimeRange before_range = 10;
+  TimeRange after_range = 11;
+  ToolUsability before = 12;
+  ToolUsability after = 13;
+}
+
+message GetToolUsabilityResponse {
+  // Most calls first.
+  repeated ToolUsability tools = 1;
+  // All tool calls in the range (tool is empty; not limited by `tools`' limit).
+  ToolUsability total = 2;
+  // Hops after errors, most frequent first (at most 50).
+  repeated ToolHop hops = 3;
+  // Changes of tool definitions within the range, newest first (at most 50).
+  repeated ToolChange changes = 4;
+  uint32 follow_up_seconds = 5;
 }
 
 message ListEventsRequest {

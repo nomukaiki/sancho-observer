@@ -39,6 +39,7 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `get_health_report` | `analytics:read` | For agents: status, headline numbers vs the previous period, ranked findings, next calls |
 | `compare_periods` | `analytics:read` | For agents: per-tool (or any dimension) before/after with flags; judges a release |
 | `investigate_errors` | `analytics:read` | For agents: failed requests grouped into problems (tool, status, code, message pattern) |
+| `get_tool_usability` | `analytics:read` | For agents: how well agents understand each tool (invalid params, retries/hops after errors, input_required, result tokens) and description/schema changes with before/after metrics |
 | `get_session_outcomes` | `analytics:read` | For agents: how sessions end (clean, struggling, abandoned), per client and tool, example sessions with links |
 | `show_live_dashboard` | `analytics:read` | Inline live dashboard of a server (MCP Apps), text summary for the model |
 | `show_tool_details` | `analytics:read` | Inline live view of one tool: latency, errors, clients, before/after tools |
@@ -73,6 +74,14 @@ raise alarms: a tool fails when ≥ 10 % of its calls fail (critical from 25 %),
 its p95 is ≥ 1.5× and ≥ 100 ms above the baseline. `investigate_errors` reads up to 1,000 failed
 requests (newest first) and groups messages after replacing ids, numbers and quoted values.
 
+`get_tool_usability` ([ADR 0013](adr/0013-tool-usability-metrics.md)) tells a server owner which
+tools agents misunderstand: the share of calls rejected as invalid params (-32602), how often
+agents call the same tool again (retry) or another tool (hop) within 60 s of a failure in the
+same session, the input_required rate, and result size as p50/p95 tokens (bytes ÷ 4). It lists
+when a tool's description or schema changed, with the same metrics in equal windows before and
+after, so an agent can check whether a rewrite helped. Default range: 7 days. Flags need 20
+calls (or 10 failures in sessions); `get_health_report` repeats them as `usability_*` findings
+with severity `info`, which never change the server's status.
 `get_session_outcomes` classifies agent sessions ([ADR 0014](adr/0014-session-outcomes.md)):
 calls grouped by session key, else trace id, else stdio server instance, split after 30 idle
 minutes (`idle_minutes`). A session is *abandoned* when it ends right after a failure, timeout
