@@ -92,6 +92,9 @@ curl -X POST http://localhost:8080/api/sancho.monitor.v1.AnalyticsService/GetBre
 | `AnalyticsService.ListEvents` | Raw events, newest first, cursor pagination (with client capabilities and feedback) |
 | `SignalsService.GetClientCapabilities` | Share of requests whose client declared each capability, with known/total counts |
 | `SignalsService.GetFeedbackSummary` / `ListFeedback` | Feedback rate and positive share per tool; individual feedback with reasons |
+| `AnalyticsService.GetSessionOutcomes` | Sessions classified as clean / struggling / abandoned / ongoing: mix over time, per client, per tool ([ADR 0014](adr/0014-session-outcomes.md)) |
+| `AnalyticsService.ListSessions` | Classified sessions, most recent first, filterable by outcome and tool |
+| `AnalyticsService.ListSessionEvents` | All requests of one session, oldest first |
 | `LiveService.StreamEvents` | Server stream: new events + a throughput tick |
 | `SettingsService.*` | The organization's retention; BigQuery export config (key is write-only) and status. Updates: owners only |
 | `AccountService.GetCurrentUser` | User (unset for the operator), active organization, role, memberships, usage |

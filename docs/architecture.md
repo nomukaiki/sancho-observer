@@ -58,8 +58,8 @@ request ──► Options.Middleware ──► Principal{user, org, role} in the
    duration sum, t-digest latency state, byte sums, and distinct-count (`uniq`) states of
    user and account ids ([ADR 0012](adr/0012-user-and-account-context.md)). Filters and
    splits by user or account are not in the rollup; those queries pre-aggregate raw events.
-4. The **monitor** answers dashboards from `events_1m`, event lists / tool sequences from
-   `events`, and the live stream by polling `events` on `ingested_at` every second.
+4. The **monitor** answers dashboards from `events_1m`, event lists / tool sequences / tool
+   usability ([ADR 0013](adr/0013-tool-usability-metrics.md)) from `events`, and the live stream by polling `events` on `ingested_at` every second.
 5. The **exporter** copies each organization's events (only its servers) to that
    organization's BigQuery table in `ingested_at` windows, with a checkpoint per organization.
 
@@ -97,6 +97,7 @@ over the analytics RPCs, edited from the UI and from MCP tools.
 | `events` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, event_id)`, monthly partitions | TTL = row's `retention_days` (org setting, default 30 d) |
 | `events_1m` | AggregatingMergeTree | `(server_id, minute, dims…)` | TTL = row's `retention_days` (org rollup setting, default 400 d) |
 | `catalog_snapshots` | ReplacingMergeTree(time) | `(server_id, hash)` | TTL = row's `retention_days` (rollup setting) |
+| `catalog_versions` | AggregatingMergeTree (min/max time, MV from `catalog_snapshots`) | `(server_id, hash)` | TTL = row's `retention_days` (rollup setting) |
 | `feedback` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, feedback_id)` | TTL = row's `retention_days` (event setting); [ADR 0015](adr/0015-client-capabilities-and-feedback.md) |
 
 Retention is per organization ([ADR 0007](adr/0007-per-org-retention.md)): the collector
@@ -122,7 +123,9 @@ One row per completed request. Status values: `ok`, `tool_error` (`isError: true
 
 Sessions: MCP 2026-07-28 has no protocol sessions, so tool sequences group calls by the
 SDK-provided `session_key` (old `Mcp-Session-Id`, task handle, or SDK heuristic), else by
-`trace_id` (from `_meta.traceparent`).
+`trace_id` (from `_meta.traceparent`). Session outcomes ([ADR 0014](adr/0014-session-outcomes.md)) also
+group stdio calls without either key by server instance, split groups after an idle gap (30 min
+by default) and classify each session as clean, struggling, abandoned or ongoing at query time.
 
 ## Security notes
 

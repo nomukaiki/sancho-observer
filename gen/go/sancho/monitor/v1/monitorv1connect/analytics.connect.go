@@ -48,9 +48,21 @@ const (
 	// AnalyticsServiceGetToolTransitionsProcedure is the fully-qualified name of the AnalyticsService's
 	// GetToolTransitions RPC.
 	AnalyticsServiceGetToolTransitionsProcedure = "/sancho.monitor.v1.AnalyticsService/GetToolTransitions"
+	// AnalyticsServiceGetToolUsabilityProcedure is the fully-qualified name of the AnalyticsService's
+	// GetToolUsability RPC.
+	AnalyticsServiceGetToolUsabilityProcedure = "/sancho.monitor.v1.AnalyticsService/GetToolUsability"
 	// AnalyticsServiceListEventsProcedure is the fully-qualified name of the AnalyticsService's
 	// ListEvents RPC.
 	AnalyticsServiceListEventsProcedure = "/sancho.monitor.v1.AnalyticsService/ListEvents"
+	// AnalyticsServiceGetSessionOutcomesProcedure is the fully-qualified name of the AnalyticsService's
+	// GetSessionOutcomes RPC.
+	AnalyticsServiceGetSessionOutcomesProcedure = "/sancho.monitor.v1.AnalyticsService/GetSessionOutcomes"
+	// AnalyticsServiceListSessionsProcedure is the fully-qualified name of the AnalyticsService's
+	// ListSessions RPC.
+	AnalyticsServiceListSessionsProcedure = "/sancho.monitor.v1.AnalyticsService/ListSessions"
+	// AnalyticsServiceListSessionEventsProcedure is the fully-qualified name of the AnalyticsService's
+	// ListSessionEvents RPC.
+	AnalyticsServiceListSessionEventsProcedure = "/sancho.monitor.v1.AnalyticsService/ListSessionEvents"
 )
 
 // AnalyticsServiceClient is a client for the sancho.monitor.v1.AnalyticsService service.
@@ -65,8 +77,19 @@ type AnalyticsServiceClient interface {
 	GetCatalogUsage(context.Context, *connect.Request[v1.GetCatalogUsageRequest]) (*connect.Response[v1.GetCatalogUsageResponse], error)
 	// Which tool is called after which, within the same session/trace.
 	GetToolTransitions(context.Context, *connect.Request[v1.GetToolTransitionsRequest]) (*connect.Response[v1.GetToolTransitionsResponse], error)
+	// How well agents understand each tool: invalid params, retries and hops to other tools
+	// after failures, input_required, result size, and catalog changes with before/after
+	// metrics (ADR 0013).
+	GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error)
 	// Raw events, newest first.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
+	// Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
+	// time, per client and per tool (ADR 0014).
+	GetSessionOutcomes(context.Context, *connect.Request[v1.GetSessionOutcomesRequest]) (*connect.Response[v1.GetSessionOutcomesResponse], error)
+	// Individual classified sessions, most recently active first.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// The events of one session (from ListSessions), oldest first.
+	ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error)
 }
 
 // NewAnalyticsServiceClient constructs a client for the sancho.monitor.v1.AnalyticsService service.
@@ -110,10 +133,34 @@ func NewAnalyticsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(analyticsServiceMethods.ByName("GetToolTransitions")),
 			connect.WithClientOptions(opts...),
 		),
+		getToolUsability: connect.NewClient[v1.GetToolUsabilityRequest, v1.GetToolUsabilityResponse](
+			httpClient,
+			baseURL+AnalyticsServiceGetToolUsabilityProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("GetToolUsability")),
+			connect.WithClientOptions(opts...),
+		),
 		listEvents: connect.NewClient[v1.ListEventsRequest, v1.ListEventsResponse](
 			httpClient,
 			baseURL+AnalyticsServiceListEventsProcedure,
 			connect.WithSchema(analyticsServiceMethods.ByName("ListEvents")),
+			connect.WithClientOptions(opts...),
+		),
+		getSessionOutcomes: connect.NewClient[v1.GetSessionOutcomesRequest, v1.GetSessionOutcomesResponse](
+			httpClient,
+			baseURL+AnalyticsServiceGetSessionOutcomesProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("GetSessionOutcomes")),
+			connect.WithClientOptions(opts...),
+		),
+		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
+			httpClient,
+			baseURL+AnalyticsServiceListSessionsProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("ListSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		listSessionEvents: connect.NewClient[v1.ListSessionEventsRequest, v1.ListSessionEventsResponse](
+			httpClient,
+			baseURL+AnalyticsServiceListSessionEventsProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("ListSessionEvents")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -126,7 +173,11 @@ type analyticsServiceClient struct {
 	getBreakdown       *connect.Client[v1.GetBreakdownRequest, v1.GetBreakdownResponse]
 	getCatalogUsage    *connect.Client[v1.GetCatalogUsageRequest, v1.GetCatalogUsageResponse]
 	getToolTransitions *connect.Client[v1.GetToolTransitionsRequest, v1.GetToolTransitionsResponse]
+	getToolUsability   *connect.Client[v1.GetToolUsabilityRequest, v1.GetToolUsabilityResponse]
 	listEvents         *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
+	getSessionOutcomes *connect.Client[v1.GetSessionOutcomesRequest, v1.GetSessionOutcomesResponse]
+	listSessions       *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	listSessionEvents  *connect.Client[v1.ListSessionEventsRequest, v1.ListSessionEventsResponse]
 }
 
 // GetOverview calls sancho.monitor.v1.AnalyticsService.GetOverview.
@@ -154,9 +205,29 @@ func (c *analyticsServiceClient) GetToolTransitions(ctx context.Context, req *co
 	return c.getToolTransitions.CallUnary(ctx, req)
 }
 
+// GetToolUsability calls sancho.monitor.v1.AnalyticsService.GetToolUsability.
+func (c *analyticsServiceClient) GetToolUsability(ctx context.Context, req *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error) {
+	return c.getToolUsability.CallUnary(ctx, req)
+}
+
 // ListEvents calls sancho.monitor.v1.AnalyticsService.ListEvents.
 func (c *analyticsServiceClient) ListEvents(ctx context.Context, req *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
 	return c.listEvents.CallUnary(ctx, req)
+}
+
+// GetSessionOutcomes calls sancho.monitor.v1.AnalyticsService.GetSessionOutcomes.
+func (c *analyticsServiceClient) GetSessionOutcomes(ctx context.Context, req *connect.Request[v1.GetSessionOutcomesRequest]) (*connect.Response[v1.GetSessionOutcomesResponse], error) {
+	return c.getSessionOutcomes.CallUnary(ctx, req)
+}
+
+// ListSessions calls sancho.monitor.v1.AnalyticsService.ListSessions.
+func (c *analyticsServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// ListSessionEvents calls sancho.monitor.v1.AnalyticsService.ListSessionEvents.
+func (c *analyticsServiceClient) ListSessionEvents(ctx context.Context, req *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error) {
+	return c.listSessionEvents.CallUnary(ctx, req)
 }
 
 // AnalyticsServiceHandler is an implementation of the sancho.monitor.v1.AnalyticsService service.
@@ -171,8 +242,19 @@ type AnalyticsServiceHandler interface {
 	GetCatalogUsage(context.Context, *connect.Request[v1.GetCatalogUsageRequest]) (*connect.Response[v1.GetCatalogUsageResponse], error)
 	// Which tool is called after which, within the same session/trace.
 	GetToolTransitions(context.Context, *connect.Request[v1.GetToolTransitionsRequest]) (*connect.Response[v1.GetToolTransitionsResponse], error)
+	// How well agents understand each tool: invalid params, retries and hops to other tools
+	// after failures, input_required, result size, and catalog changes with before/after
+	// metrics (ADR 0013).
+	GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error)
 	// Raw events, newest first.
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
+	// Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
+	// time, per client and per tool (ADR 0014).
+	GetSessionOutcomes(context.Context, *connect.Request[v1.GetSessionOutcomesRequest]) (*connect.Response[v1.GetSessionOutcomesResponse], error)
+	// Individual classified sessions, most recently active first.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// The events of one session (from ListSessions), oldest first.
+	ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error)
 }
 
 // NewAnalyticsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -212,10 +294,34 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 		connect.WithSchema(analyticsServiceMethods.ByName("GetToolTransitions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	analyticsServiceGetToolUsabilityHandler := connect.NewUnaryHandler(
+		AnalyticsServiceGetToolUsabilityProcedure,
+		svc.GetToolUsability,
+		connect.WithSchema(analyticsServiceMethods.ByName("GetToolUsability")),
+		connect.WithHandlerOptions(opts...),
+	)
 	analyticsServiceListEventsHandler := connect.NewUnaryHandler(
 		AnalyticsServiceListEventsProcedure,
 		svc.ListEvents,
 		connect.WithSchema(analyticsServiceMethods.ByName("ListEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	analyticsServiceGetSessionOutcomesHandler := connect.NewUnaryHandler(
+		AnalyticsServiceGetSessionOutcomesProcedure,
+		svc.GetSessionOutcomes,
+		connect.WithSchema(analyticsServiceMethods.ByName("GetSessionOutcomes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	analyticsServiceListSessionsHandler := connect.NewUnaryHandler(
+		AnalyticsServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(analyticsServiceMethods.ByName("ListSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	analyticsServiceListSessionEventsHandler := connect.NewUnaryHandler(
+		AnalyticsServiceListSessionEventsProcedure,
+		svc.ListSessionEvents,
+		connect.WithSchema(analyticsServiceMethods.ByName("ListSessionEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/sancho.monitor.v1.AnalyticsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -230,8 +336,16 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 			analyticsServiceGetCatalogUsageHandler.ServeHTTP(w, r)
 		case AnalyticsServiceGetToolTransitionsProcedure:
 			analyticsServiceGetToolTransitionsHandler.ServeHTTP(w, r)
+		case AnalyticsServiceGetToolUsabilityProcedure:
+			analyticsServiceGetToolUsabilityHandler.ServeHTTP(w, r)
 		case AnalyticsServiceListEventsProcedure:
 			analyticsServiceListEventsHandler.ServeHTTP(w, r)
+		case AnalyticsServiceGetSessionOutcomesProcedure:
+			analyticsServiceGetSessionOutcomesHandler.ServeHTTP(w, r)
+		case AnalyticsServiceListSessionsProcedure:
+			analyticsServiceListSessionsHandler.ServeHTTP(w, r)
+		case AnalyticsServiceListSessionEventsProcedure:
+			analyticsServiceListSessionEventsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -261,6 +375,22 @@ func (UnimplementedAnalyticsServiceHandler) GetToolTransitions(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.GetToolTransitions is not implemented"))
 }
 
+func (UnimplementedAnalyticsServiceHandler) GetToolUsability(context.Context, *connect.Request[v1.GetToolUsabilityRequest]) (*connect.Response[v1.GetToolUsabilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.GetToolUsability is not implemented"))
+}
+
 func (UnimplementedAnalyticsServiceHandler) ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.ListEvents is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) GetSessionOutcomes(context.Context, *connect.Request[v1.GetSessionOutcomesRequest]) (*connect.Response[v1.GetSessionOutcomesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.GetSessionOutcomes is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.ListSessions is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.AnalyticsService.ListSessionEvents is not implemented"))
 }

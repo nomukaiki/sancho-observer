@@ -19,8 +19,19 @@ service AnalyticsService {
   rpc GetCatalogUsage(GetCatalogUsageRequest) returns (GetCatalogUsageResponse) {}
   // Which tool is called after which, within the same session/trace.
   rpc GetToolTransitions(GetToolTransitionsRequest) returns (GetToolTransitionsResponse) {}
+  // How well agents understand each tool: invalid params, retries and hops to other tools
+  // after failures, input_required, result size, and catalog changes with before/after
+  // metrics (ADR 0013).
+  rpc GetToolUsability(GetToolUsabilityRequest) returns (GetToolUsabilityResponse) {}
   // Raw events, newest first.
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
+  // Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
+  // time, per client and per tool (ADR 0014).
+  rpc GetSessionOutcomes(GetSessionOutcomesRequest) returns (GetSessionOutcomesResponse) {}
+  // Individual classified sessions, most recently active first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {}
+  // The events of one session (from ListSessions), oldest first.
+  rpc ListSessionEvents(ListSessionEventsRequest) returns (ListSessionEventsResponse) {}
 }
 
 message TimeRange {
@@ -181,6 +192,113 @@ message GetToolTransitionsResponse {
   repeated ToolTransition transitions = 1;
 }
 
+// Tool usability (ADR 0013): how well agents understand each tool, from the events Sancho
+// already stores. Served by AnalyticsService.GetToolUsability.
+
+message GetToolUsabilityRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only these tools. Empty means all tools called in the range.
+  repeated string tools = 3;
+  // Seconds from the end of a failed call to the start of the next call in the same session
+  // within which that call counts as a retry (same tool) or a hop (another tool).
+  // 0 = default 60; at most 3600.
+  uint32 follow_up_seconds = 4;
+  // Max tools, by calls. Default 100, max 500.
+  uint32 limit = 5;
+}
+
+// A finding about one tool, with fixed thresholds documented in ADR 0013.
+message UsabilityFlag {
+  // "invalid_params", "retries", "wrong_tool_hops", "input_required" or "large_results".
+  string kind = 1;
+  // "critical", "warning" or "info".
+  string severity = 2;
+}
+
+// Usability metrics of one tool (tools/call only) in a time range.
+message ToolUsability {
+  // Tool name; empty for the total over all tools.
+  string tool = 1;
+  uint64 calls = 2;
+  // tool_error + protocol_error + timeout.
+  uint64 errors = 3;
+  // Protocol errors with JSON-RPC code -32602 (invalid params).
+  uint64 invalid_params = 4;
+  // Calls that ended with status input_required.
+  uint64 input_required = 5;
+  // Calls with a session_key or trace_id; only these can be followed by a retry or a hop.
+  uint64 calls_in_sessions = 6;
+  // Failed calls (errors) with a session_key or trace_id.
+  uint64 failed_in_sessions = 7;
+  // Failed calls followed, within follow_up_seconds, by a call of the same tool in the same
+  // session.
+  uint64 retries = 8;
+  // Retries that succeeded (status ok).
+  uint64 retries_recovered = 9;
+  // Failed calls followed, within follow_up_seconds, by a call of another tool in the same
+  // session.
+  uint64 hops = 10;
+  // invalid_params / calls.
+  double invalid_params_rate = 11;
+  // input_required / calls.
+  double input_required_rate = 12;
+  // retries / failed_in_sessions.
+  double retry_rate = 13;
+  // hops / failed_in_sessions.
+  double hop_rate = 14;
+  // Response size of successful calls (status ok), in bytes.
+  double response_bytes_p50 = 15;
+  double response_bytes_p95 = 16;
+  // Approximate tokens of successful results: response bytes / 4.
+  double response_tokens_p50 = 17;
+  double response_tokens_p95 = 18;
+  repeated UsabilityFlag flags = 19;
+}
+
+// Calls of tool `to` right after a failed call of tool `from` in the same session.
+message ToolHop {
+  string from = 1;
+  string to = 2;
+  uint64 count = 3;
+}
+
+// A new version of a tool's definition, from the server's catalog snapshots.
+message ToolChange {
+  string tool = 1;
+  // When the catalog with the new version was first seen.
+  google.protobuf.Timestamp time = 2;
+  // What changed: "added", "removed", "title", "description", "input_schema", "output_schema".
+  repeated string changed = 3;
+  string catalog_hash = 4;
+  // Empty for the first catalog Sancho received.
+  string previous_catalog_hash = 5;
+  string description_before = 6;
+  string description_after = 7;
+  // JSON, as the SDK sent it.
+  string input_schema_before = 8;
+  string input_schema_after = 9;
+  // The tool's metrics in windows of equal length before and after the change (up to 7 days
+  // each, never crossing the tool's previous change or now). Unset when the change is too
+  // recent (< 10 minutes) or not among the 10 most recent changes in the response.
+  TimeRange before_range = 10;
+  TimeRange after_range = 11;
+  ToolUsability before = 12;
+  ToolUsability after = 13;
+}
+
+message GetToolUsabilityResponse {
+  // Most calls first.
+  repeated ToolUsability tools = 1;
+  // All tool calls in the range (tool is empty; not limited by `tools`' limit).
+  ToolUsability total = 2;
+  // Hops after errors, most frequent first (at most 50).
+  repeated ToolHop hops = 3;
+  // Changes of tool definitions within the range, newest first (at most 50).
+  repeated ToolChange changes = 4;
+  uint32 follow_up_seconds = 5;
+}
+
 message ListEventsRequest {
   string server_id = 1;
   TimeRange range = 2;
@@ -247,4 +365,183 @@ message EventFeedback {
   string rating = 3;
   string reason = 4;
   map<string, string> attributes = 5;
+}
+
+// Sessions (ADR 0014).
+//
+// Calls (tools/call, prompts/get, resources/read) are grouped by session_key, else trace_id,
+// else (stdio only) the server instance, and split where no call arrived for the idle window.
+
+// Outcome of a session, a proxy for whether the agent got what it needed.
+enum SessionOutcome {
+  SESSION_OUTCOME_UNSPECIFIED = 0;
+  // No failures, or failures the agent recovered from without struggling.
+  SESSION_OUTCOME_CLEAN = 1;
+  // Repeated failures of a tool, loops or many calls for few tools; did not end on a failure.
+  SESSION_OUTCOME_STRUGGLING = 2;
+  // The last call failed, timed out or was cancelled, and no call followed within the idle window.
+  SESSION_OUTCOME_ABANDONED = 3;
+  // The idle window had not passed after the last call by the end of the range: not classified yet.
+  SESSION_OUTCOME_ONGOING = 4;
+}
+
+// Why a session was classified as it was; several can hold.
+enum SessionSignal {
+  SESSION_SIGNAL_UNSPECIFIED = 0;
+  // One tool failed at least 3 times.
+  SESSION_SIGNAL_REPEATED_FAILURES = 1;
+  // The same tool was called at least 8 times in a row.
+  SESSION_SIGNAL_LOOP = 2;
+  // At least 20 calls for at most 2 distinct tools.
+  SESSION_SIGNAL_LOW_DIVERSITY = 3;
+  // A failure was followed by a successful call.
+  SESSION_SIGNAL_RECOVERED = 4;
+  // The last call failed, timed out or was cancelled.
+  SESSION_SIGNAL_ENDED_ON_FAILURE = 5;
+}
+
+// What grouped the calls of a session.
+enum SessionKeyKind {
+  SESSION_KEY_KIND_UNSPECIFIED = 0;
+  // The SDK's session_key (old Mcp-Session-Id, task handle or SDK heuristic).
+  SESSION_KEY_KIND_SESSION_KEY = 1;
+  // The trace id from _meta.traceparent (calls without a session_key).
+  SESSION_KEY_KIND_TRACE = 2;
+  // The server instance of a stdio server, which serves exactly one client (calls with
+  // neither session_key nor trace_id).
+  SESSION_KEY_KIND_INSTANCE = 3;
+}
+
+// Identifies a session: its key and the times of its first and last call.
+message SessionRef {
+  SessionKeyKind kind = 1;
+  string key = 2;
+  google.protobuf.Timestamp start = 3;
+  google.protobuf.Timestamp end = 4;
+}
+
+message SessionOutcomeCounts {
+  uint64 sessions = 1;
+  uint64 clean = 2;
+  uint64 struggling = 3;
+  uint64 abandoned = 4;
+  uint64 ongoing = 5;
+}
+
+message SessionStats {
+  SessionOutcomeCounts outcomes = 1;
+  // Calls in all sessions.
+  uint64 calls = 2;
+  double avg_calls = 3;
+  uint32 p50_calls = 4;
+  uint32 p95_calls = 5;
+  // From the start of the first call to the end of the last.
+  double avg_duration_ms = 6;
+  double p50_duration_ms = 7;
+  double p95_duration_ms = 8;
+}
+
+message GetSessionOutcomesRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only dimensions that are constant within a session: client name/version, protocol
+  // version, transport, server version.
+  repeated Filter filters = 3;
+  // Bucket size of the series in seconds. 0 = chosen automatically. Minimum 60.
+  uint32 step_seconds = 4;
+  // Rows per breakdown (clients, tools). Default 10, max 100.
+  uint32 limit = 5;
+  // Idle window in seconds. 0 = default (1800). Between 60 and 86400.
+  uint32 idle_seconds = 6;
+}
+
+message SessionOutcomeBucket {
+  // Sessions are counted in the bucket of their first call.
+  google.protobuf.Timestamp time = 1;
+  SessionOutcomeCounts outcomes = 2;
+}
+
+message SessionOutcomeRow {
+  string key = 1;
+  SessionStats stats = 2;
+}
+
+message SessionToolRow {
+  string tool = 1;
+  // Sessions that called the tool.
+  uint64 sessions = 2;
+  // Sessions whose last call was this tool, by outcome: "abandoned" counts the sessions
+  // the agent gave up on right after this tool failed.
+  SessionOutcomeCounts ended = 3;
+  // Struggling or abandoned sessions in which this tool failed repeatedly or looped.
+  uint64 struggled = 4;
+}
+
+message GetSessionOutcomesResponse {
+  SessionStats totals = 1;
+  uint32 step_seconds = 2;
+  repeated SessionOutcomeBucket series = 3;
+  repeated SessionOutcomeRow by_client = 4;
+  // Ordered by abandoned endings, then struggles, then sessions.
+  repeated SessionToolRow by_tool = 5;
+  uint32 idle_seconds = 6;
+  // Calls in the range that could not be grouped into sessions (no session_key, no trace_id,
+  // not stdio). They are not in any count above.
+  uint64 ungrouped_calls = 7;
+  // True when the range held more calls than are analysed in one request; the result
+  // covers part of the sessions.
+  bool truncated = 8;
+}
+
+message ListSessionsRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // As in GetSessionOutcomesRequest.
+  repeated Filter filters = 3;
+  // Only sessions with one of these outcomes. Empty = all.
+  repeated SessionOutcome outcomes = 4;
+  // Only sessions that called this tool (or prompt/resource).
+  string tool = 5;
+  // Default 50, max 500.
+  uint32 limit = 6;
+  uint32 idle_seconds = 7;
+}
+
+message SessionSummary {
+  SessionRef ref = 1;
+  SessionOutcome outcome = 2;
+  repeated SessionSignal signals = 3;
+  uint32 calls = 4;
+  uint32 failures = 5;
+  uint32 distinct_tools = 6;
+  double duration_ms = 7;
+  // Client of the first call.
+  sancho.mcp.v1.ClientInfo client = 8;
+  string first_tool = 9;
+  string last_tool = 10;
+  sancho.mcp.v1.CallStatus last_status = 11;
+  // The tool behind REPEATED_FAILURES or LOOP, if any.
+  string struggle_tool = 12;
+}
+
+message ListSessionsResponse {
+  repeated SessionSummary sessions = 1;
+  // Sessions matching the request before the limit.
+  uint64 total = 2;
+  bool truncated = 3;
+  uint32 idle_seconds = 4;
+}
+
+message ListSessionEventsRequest {
+  string server_id = 1;
+  SessionRef ref = 2;
+  // Default 500, max 1000.
+  uint32 limit = 3;
+}
+
+message ListSessionEventsResponse {
+  // All requests of the session's key between its first and last call (including methods
+  // that do not count as calls, such as tools/list), oldest first.
+  repeated Event events = 1;
+  bool truncated = 2;
 }
