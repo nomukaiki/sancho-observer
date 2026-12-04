@@ -6,6 +6,7 @@ import {
   type ClientOptions,
   type ResolvedConfig,
 } from './config.js';
+import { identityFields, type Identity, type IdentityFields } from './identity.js';
 import { createLogger, type Logger } from './log.js';
 import type { CatalogSnapshot, ExportRequest, ExportResponse, McpEvent, Resource } from './types.js';
 import { SDK_LANGUAGE, SDK_NAME, SDK_VERSION } from './version.js';
@@ -91,6 +92,19 @@ export class SanchoClient {
   setServerInfo(name: string | undefined, version: string | undefined): void {
     if (!this.serverNameFromConfig && name && !this.resource.serverName) this.resource.serverName = name;
     if (!this.serverVersionFromConfig && version && !this.resource.serverVersion) this.resource.serverVersion = version;
+  }
+
+  /**
+   * The `userId` / `accountId` / `traits` fields for an event recorded by hand: limits applied and
+   * ids hashed per `hashIdentities` / `identitySalt`. Spread the result into the event. Never throws.
+   */
+  identityFields(identity: Identity | null | undefined): IdentityFields {
+    try {
+      return identityFields(identity, this.config);
+    } catch (err) {
+      this.log.debug(`identityFields failed: ${String(err)}`);
+      return {};
+    }
   }
 
   /** Queues one event. Oldest events are dropped when the queue is full. */

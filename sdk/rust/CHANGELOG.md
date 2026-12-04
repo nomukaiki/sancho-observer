@@ -2,6 +2,12 @@
 
 All notable changes to the `sancho-observer` crate. Releases are tagged `sdk/rust/vX.Y.Z`.
 
+## Planned
+
+- User and account context (ADR 0012): an identify resolver and a per-request setter that
+  attach hashed user/account ids and traits (`userId`, `accountId`, `traits`), as in the
+  TypeScript, Go and Python SDKs. Until then, events from this SDK carry no user context.
+
 ## 0.1.0 (unreleased)
 
 First release.

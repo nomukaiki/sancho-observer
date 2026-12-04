@@ -50,7 +50,9 @@ Any client that implements MCP authorization discovers everything from the URL.
 Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RFC 3339
 `start`/`end`; `filters` such as `{"tool": ["search"], "status": ["tool_error"]}`. Dimensions:
 `tool`, `method`, `status`, `client`, `client_version`, `protocol_version`, `transport`,
-`server_version`.
+`server_version`, `user`, `account` (pseudonymous ids set by the server author, [ADR 0012](adr/0012-user-and-account-context.md);
+filters and splits by them read raw events). Stats include `active_users` / `active_accounts`
+when the server sends them.
 
 `server_id` is optional on the agent and inline-view tools: they default to the server that
 sent data most recently.
