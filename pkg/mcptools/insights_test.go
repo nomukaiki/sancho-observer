@@ -276,3 +276,85 @@ func TestAppTools(t *testing.T) {
 		t.Error("chartStep")
 	}
 }
+
+// Tool usability scenario: agents send invalid params to search and hop to fetch after it fails;
+// search's description changed and invalid params dropped afterwards.
+func (f *fakeAnalytics) GetToolUsability(_ context.Context, req *connect.Request[monitorv1.GetToolUsabilityRequest]) (*connect.Response[monitorv1.GetToolUsabilityResponse], error) {
+	warn := func(k string) *monitorv1.UsabilityFlag { return &monitorv1.UsabilityFlag{Kind: k, Severity: "warning"} }
+	search := &monitorv1.ToolUsability{Tool: "search", Calls: 100, Errors: 30, InvalidParams: 20, InvalidParamsRate: 0.2,
+		FailedInSessions: 30, Retries: 18, RetriesRecovered: 9, RetryRate: 0.6, Hops: 9, HopRate: 0.3,
+		ResponseBytesP50: 2000, ResponseBytesP95: 48000, ResponseTokensP50: 500, ResponseTokensP95: 12000,
+		Flags: []*monitorv1.UsabilityFlag{{Kind: "invalid_params", Severity: "critical"}, warn("retries"), {Kind: "wrong_tool_hops", Severity: "info"}, warn("large_results")}}
+	fetch := &monitorv1.ToolUsability{Tool: "fetch", Calls: 50, ResponseBytesP50: 400, ResponseTokensP50: 100}
+	at := time.Now().Add(-48 * time.Hour)
+	res := &monitorv1.GetToolUsabilityResponse{
+		FollowUpSeconds: max(req.Msg.GetFollowUpSeconds(), 60),
+		Total:           &monitorv1.ToolUsability{Calls: 150, InvalidParams: 20, InvalidParamsRate: 0.1333, FailedInSessions: 30, RetryRate: 0.6, HopRate: 0.3},
+		Tools:           []*monitorv1.ToolUsability{search, fetch},
+		Hops:            []*monitorv1.ToolHop{{From: "search", To: "fetch", Count: 9}},
+		Changes: []*monitorv1.ToolChange{{
+			Tool: "search", Time: timestamppb.New(at), Changed: []string{"description"},
+			DescriptionBefore: "Search.", DescriptionAfter: "Search the web. Quote exact phrases.",
+			BeforeRange: &monitorv1.TimeRange{Start: timestamppb.New(at.Add(-48 * time.Hour)), End: timestamppb.New(at)},
+			AfterRange:  &monitorv1.TimeRange{Start: timestamppb.New(at), End: timestamppb.New(at.Add(48 * time.Hour))},
+			Before:      &monitorv1.ToolUsability{Tool: "search", Calls: 80, InvalidParamsRate: 0.3, RetryRate: 0.7},
+			After:       &monitorv1.ToolUsability{Tool: "search", Calls: 100, InvalidParamsRate: 0.2, RetryRate: 0.6},
+		}},
+	}
+	if ts := req.Msg.GetTools(); len(ts) > 0 && ts[0] == "fetch" {
+		res.Tools, res.Hops, res.Changes = res.Tools[1:], nil, nil
+	}
+	return connect.NewResponse(res), nil
+}
+
+func TestToolUsabilityTool(t *testing.T) {
+	tools := scenario(t)
+	r, m := runResult(t, tools, "get_tool_usability", `{}`)
+	if m["range"] == nil || m["follow_up_seconds"] != float64(60) || len(asSlice(m["tools"])) != 2 || len(asSlice(m["hops_after_errors"])) != 1 {
+		t.Fatalf("result %v", m)
+	}
+	fs := asSlice(m["findings"])
+	if len(fs) != 4 || fs[0].(map[string]any)["kind"] != "usability_invalid_params" || fs[0].(map[string]any)["severity"] != "critical" {
+		t.Fatalf("findings %v", fs)
+	}
+	c := asSlice(m["changes"])[0].(map[string]any)
+	if c["before"].(map[string]any)["invalid_params_rate"] != 0.3 || c["description_after"] != "Search the web. Quote exact phrases." {
+		t.Errorf("change %v", c)
+	}
+	for _, s := range []string{
+		"Weather tool usability over the last 7d: 150 tool calls, 20 invalid params (13%)",
+		"search: 20% of 100 calls are rejected as invalid params (-32602)",
+		"switch to another tool in 30% of cases, most often fetch (9×)",
+		"large results, p95 ≈ 12,000 tokens (48,000 bytes)",
+		"search: description; invalid params 30% → 20%, retries 70% → 60%, calls 80 → 100",
+		"https://app.example.com/#/servers/" + serverID + "/usability",
+	} {
+		if !strings.Contains(r.Text, s) {
+			t.Errorf("summary lacks %q:\n%s", s, r.Text)
+		}
+	}
+	_, m = runResult(t, tools, "get_tool_usability", `{"server_id":"`+serverID+`","tools":["fetch"],"last":"24h","follow_up_seconds":120}`)
+	if len(asSlice(m["tools"])) != 1 || m["follow_up_seconds"] != float64(120) || len(asSlice(m["findings"])) != 0 {
+		t.Errorf("fetch only: %v", m)
+	}
+	if _, err := run(t, tools, "get_tool_usability", `{"follow_up_seconds":"x"}`); err == nil {
+		t.Error("bad argument accepted")
+	}
+
+	// The health report carries usability flags as info findings that do not change its status.
+	r, m = runResult(t, tools, "get_health_report", `{"last":"24h"}`)
+	n := 0
+	for _, f := range asSlice(m["findings"]) {
+		f := f.(map[string]any)
+		if strings.HasPrefix(f["kind"].(string), "usability_") {
+			n++
+			if f["severity"] != "info" {
+				t.Errorf("usability finding must be info: %v", f)
+			}
+		}
+	}
+	if n != 4 || m["status"] != "failing" || !strings.Contains(r.Text, "Usability (critical): search: 20% of 100 calls") ||
+		!strings.Contains(r.Text, `get_tool_usability {"server_id": "`+serverID+`"}`) {
+		t.Errorf("health report: %d usability findings, status %v\n%s", n, m["status"], r.Text)
+	}
+}

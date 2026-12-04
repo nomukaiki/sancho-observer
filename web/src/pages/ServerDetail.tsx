@@ -6,11 +6,13 @@ import { Overview } from "./Overview";
 import { Live } from "./Live";
 import { Events } from "./Events";
 import { Setup } from "./Setup";
+import { Usability } from "./Usability";
 
 const TABS = [
   ["overview", "Overview"],
   ["live", "Live"],
   ["events", "Events"],
+  ["usability", "Usability"],
   ["setup", "Setup & tokens"],
 ] as const;
 
@@ -42,6 +44,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
       {tab === "overview" && <Overview serverId={id} />}
       {tab === "live" && <Live serverId={id} />}
       {tab === "events" && <Events serverId={id} />}
+      {tab === "usability" && <Usability serverId={id} />}
       {tab === "setup" && s && <Setup server={s} onChanged={srv.reload} />}
     </main>
   );

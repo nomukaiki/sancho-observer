@@ -555,10 +555,20 @@ func (t *tools) getHealthReport(ctx context.Context, args json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	rep, err := t.health(ctx, srv, p, 50)
+	var rep *healthReport
+	var usab *monitorv1.GetToolUsabilityResponse
+	err = parallel(
+		func() (err error) { rep, err = t.health(ctx, srv, p, 50); return err },
+		func() error {
+			// Best effort: usability findings are informational and never block the report.
+			usab, _ = t.usability(ctx, srv.ID, p.cur, nil, 0, 50)
+			return nil
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
+	addUsabilityFindings(rep, usab)
 	if a.ServerID == "" {
 		rep.OtherServer = others
 	}
@@ -566,6 +576,24 @@ func (t *tools) getHealthReport(ctx context.Context, args json.RawMessage) (any,
 		rep.Tools = rep.Tools[:15]
 	}
 	return &mcp.Result{Text: rep.summary(), Structured: rep}, nil
+}
+
+// addUsabilityFindings adds the tool usability flags (ADR 0013) to a health report as info
+// findings: they say how well agents understand the tools, not whether the server works, so
+// they never change its status.
+func addUsabilityFindings(rep *healthReport, res *monitorv1.GetToolUsabilityResponse) {
+	fs := usabilityFindings(res)
+	if len(fs) == 0 {
+		return
+	}
+	for _, f := range fs {
+		f.Message = "Usability (" + f.Severity + "): " + f.Message
+		f.Severity = "info"
+		rep.Findings = append(rep.Findings, f)
+	}
+	if len(rep.NextSteps) < 4 {
+		rep.NextSteps = append(rep.NextSteps, fmt.Sprintf(`get_tool_usability {"server_id": %q}`, rep.Server.ID))
+	}
 }
 
 // compare_periods.

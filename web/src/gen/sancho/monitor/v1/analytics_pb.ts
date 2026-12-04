@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/monitor/v1/analytics.proto.
  */
 export const file_sancho_monitor_v1_analytics: GenFile = /*@__PURE__*/
-  fileDesc("CiFzYW5jaG8vbW9uaXRvci92MS9hbmFseXRpY3MucHJvdG8SEXNhbmNoby5tb25pdG9yLnYxIl8KCVRpbWVSYW5nZRIpCgVzdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoDZW5kGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJJCgZGaWx0ZXISLwoJZGltZW5zaW9uGAEgASgOMhwuc2FuY2hvLm1vbml0b3IudjEuRGltZW5zaW9uEg4KBnZhbHVlcxgCIAMoCSLYAQoFU3RhdHMSDQoFY2FsbHMYASABKAQSDgoGZXJyb3JzGAIgASgEEhIKCmVycm9yX3JhdGUYAyABKAESDgoGcDUwX21zGAQgASgBEg4KBnA5NV9tcxgFIAEoARIOCgZwOTlfbXMYBiABKAESDgoGYXZnX21zGAcgASgBEhUKDXJlcXVlc3RfYnl0ZXMYCCABKAQSFgoOcmVzcG9uc2VfYnl0ZXMYCSABKAQSFAoMYWN0aXZlX3VzZXJzGBggASgEEhcKD2FjdGl2ZV9hY2NvdW50cxgZIAEoBCKAAQoSR2V0T3ZlcnZpZXdSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyIp4BChNHZXRPdmVydmlld1Jlc3BvbnNlEicKBXN0YXRzGAEgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMSGAoQZGlzdGluY3RfY2xpZW50cxgCIAEoBBIYChBkaXN0aW5jdF90YXJnZXRzGAMgASgEEhIKCnRvb2xfY2FsbHMYBCABKAQSFgoOaW5wdXRfcmVxdWlyZWQYBSABKAQi1wEKFEdldFRpbWVTZXJpZXNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEhQKDHN0ZXBfc2Vjb25kcxgEIAEoDRIuCghncm91cF9ieRgFIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgGIAEoDSJkCg9UaW1lU2VyaWVzUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoFc3RhdHMYAiABKAsyGC5zYW5jaG8ubW9uaXRvci52MS5TdGF0cyJNCgpUaW1lU2VyaWVzEgsKA2tleRgBIAEoCRIyCgZwb2ludHMYAiADKAsyIi5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzUG9pbnQiXAoVR2V0VGltZVNlcmllc1Jlc3BvbnNlEhQKDHN0ZXBfc2Vjb25kcxgBIAEoDRItCgZzZXJpZXMYAiADKAsyHS5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzIsEBChNHZXRCcmVha2Rvd25SZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEi8KCWRpbWVuc2lvbhgEIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgFIAEoDSJECgxCcmVha2Rvd25Sb3cSCwoDa2V5GAEgASgJEicKBXN0YXRzGAIgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMiRQoUR2V0QnJlYWtkb3duUmVzcG9uc2USLQoEcm93cxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkJyZWFrZG93blJvdyJYChZHZXRDYXRhbG9nVXNhZ2VSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZSKkAQoQQ2F0YWxvZ0l0ZW1Vc2FnZRIwCgRraW5kGAEgASgOMiIuc2FuY2hvLm1vbml0b3IudjEuQ2F0YWxvZ0l0ZW1LaW5kEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKaW5fY2F0YWxvZxgEIAEoCBInCgVzdGF0cxgFIAEoCzIYLnNhbmNoby5tb25pdG9yLnYxLlN0YXRzIpUBChdHZXRDYXRhbG9nVXNhZ2VSZXNwb25zZRIwCgxjYXRhbG9nX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNhdGFsb2dfaGFzaBgCIAEoCRIyCgVpdGVtcxgDIAMoCzIjLnNhbmNoby5tb25pdG9yLnYxLkNhdGFsb2dJdGVtVXNhZ2UiagoZR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFbGltaXQYAyABKA0iOQoOVG9vbFRyYW5zaXRpb24SDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCJUChpHZXRUb29sVHJhbnNpdGlvbnNSZXNwb25zZRI2Cgt0cmFuc2l0aW9ucxgBIAMoCzIhLnNhbmNoby5tb25pdG9yLnYxLlRvb2xUcmFuc2l0aW9uIqYBChFMaXN0RXZlbnRzUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USKgoHZmlsdGVycxgDIAMoCzIZLnNhbmNoby5tb25pdG9yLnYxLkZpbHRlchIRCglwYWdlX3NpemUYBCABKA0SEgoKcGFnZV90b2tlbhgFIAEoCSJXChJMaXN0RXZlbnRzUmVzcG9uc2USKAoGZXZlbnRzGAEgAygLMhguc2FuY2hvLm1vbml0b3IudjEuRXZlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIt0GCgVFdmVudBIQCghldmVudF9pZBgBIAEoCRIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtpbmdlc3RfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZHVyYXRpb25fbXMYBCABKAESDgoGbWV0aG9kGAUgASgJEg4KBnRhcmdldBgGIAEoCRIpCgZzdGF0dXMYByABKA4yGS5zYW5jaG8ubWNwLnYxLkNhbGxTdGF0dXMSFwoKZXJyb3JfY29kZRgIIAEoBUgAiAEBEhUKDWVycm9yX21lc3NhZ2UYCSABKAkSKQoGY2xpZW50GAogASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhgKEHByb3RvY29sX3ZlcnNpb24YCyABKAkSKwoJdHJhbnNwb3J0GAwgASgOMhguc2FuY2hvLm1jcC52MS5UcmFuc3BvcnQSEAoIdHJhY2VfaWQYDSABKAkSEwoLc2Vzc2lvbl9rZXkYDiABKAkSFQoNcmVxdWVzdF9ieXRlcxgPIAEoDRIWCg5yZXNwb25zZV9ieXRlcxgQIAEoDRIWCg5zZXJ2ZXJfdmVyc2lvbhgRIAEoCRITCgtpbnN0YW5jZV9pZBgSIAEoCRI8CgphdHRyaWJ1dGVzGBMgAygLMiguc2FuY2hvLm1vbml0b3IudjEuRXZlbnQuQXR0cmlidXRlc0VudHJ5EhYKDmFyZ3VtZW50c19qc29uGBQgASgJEhMKC3Jlc3VsdF9qc29uGBUgASgJEhIKCnVzZXJfYWdlbnQYFiABKAkSFwoPY2xpZW50X2luZmVycmVkGBcgASgIEg8KB3VzZXJfaWQYGCABKAkSEgoKYWNjb3VudF9pZBgZIAEoCRI0CgZ0cmFpdHMYGiADKAsyJC5zYW5jaG8ubW9uaXRvci52MS5FdmVudC5UcmFpdHNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARotCgtUcmFpdHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg0KC19lcnJvcl9jb2RlKqMCCglEaW1lbnNpb24SGQoVRElNRU5TSU9OX1VOU1BFQ0lGSUVEEAASFAoQRElNRU5TSU9OX01FVEhPRBABEhQKEERJTUVOU0lPTl9UQVJHRVQQAhIUChBESU1FTlNJT05fU1RBVFVTEAMSGQoVRElNRU5TSU9OX0NMSUVOVF9OQU1FEAQSHAoYRElNRU5TSU9OX0NMSUVOVF9WRVJTSU9OEAUSHgoaRElNRU5TSU9OX1BST1RPQ09MX1ZFUlNJT04QBhIXChNESU1FTlNJT05fVFJBTlNQT1JUEAcSHAoYRElNRU5TSU9OX1NFUlZFUl9WRVJTSU9OEAgSEgoORElNRU5TSU9OX1VTRVIQCRIVChFESU1FTlNJT05fQUNDT1VOVBAKKo4BCg9DYXRhbG9nSXRlbUtpbmQSIQodQ0FUQUxPR19JVEVNX0tJTkRfVU5TUEVDSUZJRUQQABIaChZDQVRBTE9HX0lURU1fS0lORF9UT09MEAESHAoYQ0FUQUxPR19JVEVNX0tJTkRfUFJPTVBUEAISHgoaQ0FUQUxPR19JVEVNX0tJTkRfUkVTT1VSQ0UQAzL5BAoQQW5hbHl0aWNzU2VydmljZRJeCgtHZXRPdmVydmlldxIlLnNhbmNoby5tb25pdG9yLnYxLkdldE92ZXJ2aWV3UmVxdWVzdBomLnNhbmNoby5tb25pdG9yLnYxLkdldE92ZXJ2aWV3UmVzcG9uc2UiABJkCg1HZXRUaW1lU2VyaWVzEicuc2FuY2hvLm1vbml0b3IudjEuR2V0VGltZVNlcmllc1JlcXVlc3QaKC5zYW5jaG8ubW9uaXRvci52MS5HZXRUaW1lU2VyaWVzUmVzcG9uc2UiABJhCgxHZXRCcmVha2Rvd24SJi5zYW5jaG8ubW9uaXRvci52MS5HZXRCcmVha2Rvd25SZXF1ZXN0Gicuc2FuY2hvLm1vbml0b3IudjEuR2V0QnJlYWtkb3duUmVzcG9uc2UiABJqCg9HZXRDYXRhbG9nVXNhZ2USKS5zYW5jaG8ubW9uaXRvci52MS5HZXRDYXRhbG9nVXNhZ2VSZXF1ZXN0Giouc2FuY2hvLm1vbml0b3IudjEuR2V0Q2F0YWxvZ1VzYWdlUmVzcG9uc2UiABJzChJHZXRUb29sVHJhbnNpdGlvbnMSLC5zYW5jaG8ubW9uaXRvci52MS5HZXRUb29sVHJhbnNpdGlvbnNSZXF1ZXN0Gi0uc2FuY2hvLm1vbml0b3IudjEuR2V0VG9vbFRyYW5zaXRpb25zUmVzcG9uc2UiABJbCgpMaXN0RXZlbnRzEiQuc2FuY2hvLm1vbml0b3IudjEuTGlzdEV2ZW50c1JlcXVlc3QaJS5zYW5jaG8ubW9uaXRvci52MS5MaXN0RXZlbnRzUmVzcG9uc2UiAEJJWkdnaXRodWIuY29tL25vbXVrYWlraS9zYW5jaG8tb2JzZXJ2ZXIvZ2VuL2dvL3NhbmNoby9tb25pdG9yL3YxO21vbml0b3J2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_sancho_mcp_v1_mcp]);
+  fileDesc("CiFzYW5jaG8vbW9uaXRvci92MS9hbmFseXRpY3MucHJvdG8SEXNhbmNoby5tb25pdG9yLnYxIl8KCVRpbWVSYW5nZRIpCgVzdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoDZW5kGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJJCgZGaWx0ZXISLwoJZGltZW5zaW9uGAEgASgOMhwuc2FuY2hvLm1vbml0b3IudjEuRGltZW5zaW9uEg4KBnZhbHVlcxgCIAMoCSLYAQoFU3RhdHMSDQoFY2FsbHMYASABKAQSDgoGZXJyb3JzGAIgASgEEhIKCmVycm9yX3JhdGUYAyABKAESDgoGcDUwX21zGAQgASgBEg4KBnA5NV9tcxgFIAEoARIOCgZwOTlfbXMYBiABKAESDgoGYXZnX21zGAcgASgBEhUKDXJlcXVlc3RfYnl0ZXMYCCABKAQSFgoOcmVzcG9uc2VfYnl0ZXMYCSABKAQSFAoMYWN0aXZlX3VzZXJzGBggASgEEhcKD2FjdGl2ZV9hY2NvdW50cxgZIAEoBCKAAQoSR2V0T3ZlcnZpZXdSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyIp4BChNHZXRPdmVydmlld1Jlc3BvbnNlEicKBXN0YXRzGAEgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMSGAoQZGlzdGluY3RfY2xpZW50cxgCIAEoBBIYChBkaXN0aW5jdF90YXJnZXRzGAMgASgEEhIKCnRvb2xfY2FsbHMYBCABKAQSFgoOaW5wdXRfcmVxdWlyZWQYBSABKAQi1wEKFEdldFRpbWVTZXJpZXNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEhQKDHN0ZXBfc2Vjb25kcxgEIAEoDRIuCghncm91cF9ieRgFIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgGIAEoDSJkCg9UaW1lU2VyaWVzUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoFc3RhdHMYAiABKAsyGC5zYW5jaG8ubW9uaXRvci52MS5TdGF0cyJNCgpUaW1lU2VyaWVzEgsKA2tleRgBIAEoCRIyCgZwb2ludHMYAiADKAsyIi5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzUG9pbnQiXAoVR2V0VGltZVNlcmllc1Jlc3BvbnNlEhQKDHN0ZXBfc2Vjb25kcxgBIAEoDRItCgZzZXJpZXMYAiADKAsyHS5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzIsEBChNHZXRCcmVha2Rvd25SZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEi8KCWRpbWVuc2lvbhgEIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgFIAEoDSJECgxCcmVha2Rvd25Sb3cSCwoDa2V5GAEgASgJEicKBXN0YXRzGAIgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMiRQoUR2V0QnJlYWtkb3duUmVzcG9uc2USLQoEcm93cxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkJyZWFrZG93blJvdyJYChZHZXRDYXRhbG9nVXNhZ2VSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZSKkAQoQQ2F0YWxvZ0l0ZW1Vc2FnZRIwCgRraW5kGAEgASgOMiIuc2FuY2hvLm1vbml0b3IudjEuQ2F0YWxvZ0l0ZW1LaW5kEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKaW5fY2F0YWxvZxgEIAEoCBInCgVzdGF0cxgFIAEoCzIYLnNhbmNoby5tb25pdG9yLnYxLlN0YXRzIpUBChdHZXRDYXRhbG9nVXNhZ2VSZXNwb25zZRIwCgxjYXRhbG9nX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNhdGFsb2dfaGFzaBgCIAEoCRIyCgVpdGVtcxgDIAMoCzIjLnNhbmNoby5tb25pdG9yLnYxLkNhdGFsb2dJdGVtVXNhZ2UiagoZR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFbGltaXQYAyABKA0iOQoOVG9vbFRyYW5zaXRpb24SDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCJUChpHZXRUb29sVHJhbnNpdGlvbnNSZXNwb25zZRI2Cgt0cmFuc2l0aW9ucxgBIAMoCzIhLnNhbmNoby5tb25pdG9yLnYxLlRvb2xUcmFuc2l0aW9uIpIBChdHZXRUb29sVXNhYmlsaXR5UmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFdG9vbHMYAyADKAkSGQoRZm9sbG93X3VwX3NlY29uZHMYBCABKA0SDQoFbGltaXQYBSABKA0iLwoNVXNhYmlsaXR5RmxhZxIMCgRraW5kGAEgASgJEhAKCHNldmVyaXR5GAIgASgJIuADCg1Ub29sVXNhYmlsaXR5EgwKBHRvb2wYASABKAkSDQoFY2FsbHMYAiABKAQSDgoGZXJyb3JzGAMgASgEEhYKDmludmFsaWRfcGFyYW1zGAQgASgEEhYKDmlucHV0X3JlcXVpcmVkGAUgASgEEhkKEWNhbGxzX2luX3Nlc3Npb25zGAYgASgEEhoKEmZhaWxlZF9pbl9zZXNzaW9ucxgHIAEoBBIPCgdyZXRyaWVzGAggASgEEhkKEXJldHJpZXNfcmVjb3ZlcmVkGAkgASgEEgwKBGhvcHMYCiABKAQSGwoTaW52YWxpZF9wYXJhbXNfcmF0ZRgLIAEoARIbChNpbnB1dF9yZXF1aXJlZF9yYXRlGAwgASgBEhIKCnJldHJ5X3JhdGUYDSABKAESEAoIaG9wX3JhdGUYDiABKAESGgoScmVzcG9uc2VfYnl0ZXNfcDUwGA8gASgBEhoKEnJlc3BvbnNlX2J5dGVzX3A5NRgQIAEoARIbChNyZXNwb25zZV90b2tlbnNfcDUwGBEgASgBEhsKE3Jlc3BvbnNlX3Rva2Vuc19wOTUYEiABKAESLwoFZmxhZ3MYEyADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Vc2FiaWxpdHlGbGFnIjIKB1Rvb2xIb3ASDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCLEAwoKVG9vbENoYW5nZRIMCgR0b29sGAEgASgJEigKBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2NoYW5nZWQYAyADKAkSFAoMY2F0YWxvZ19oYXNoGAQgASgJEh0KFXByZXZpb3VzX2NhdGFsb2dfaGFzaBgFIAEoCRIaChJkZXNjcmlwdGlvbl9iZWZvcmUYBiABKAkSGQoRZGVzY3JpcHRpb25fYWZ0ZXIYByABKAkSGwoTaW5wdXRfc2NoZW1hX2JlZm9yZRgIIAEoCRIaChJpbnB1dF9zY2hlbWFfYWZ0ZXIYCSABKAkSMgoMYmVmb3JlX3JhbmdlGAogASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjEKC2FmdGVyX3JhbmdlGAsgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjAKBmJlZm9yZRgMIAEoCzIgLnNhbmNoby5tb25pdG9yLnYxLlRvb2xVc2FiaWxpdHkSLwoFYWZ0ZXIYDSABKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5IvEBChhHZXRUb29sVXNhYmlsaXR5UmVzcG9uc2USLwoFdG9vbHMYASADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5Ei8KBXRvdGFsGAIgASgLMiAuc2FuY2hvLm1vbml0b3IudjEuVG9vbFVzYWJpbGl0eRIoCgRob3BzGAMgAygLMhouc2FuY2hvLm1vbml0b3IudjEuVG9vbEhvcBIuCgdjaGFuZ2VzGAQgAygLMh0uc2FuY2hvLm1vbml0b3IudjEuVG9vbENoYW5nZRIZChFmb2xsb3dfdXBfc2Vjb25kcxgFIAEoDSKmAQoRTGlzdEV2ZW50c1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEioKB2ZpbHRlcnMYAyADKAsyGS5zYW5jaG8ubW9uaXRvci52MS5GaWx0ZXISEQoJcGFnZV9zaXplGAQgASgNEhIKCnBhZ2VfdG9rZW4YBSABKAkiVwoSTGlzdEV2ZW50c1Jlc3BvbnNlEigKBmV2ZW50cxgBIAMoCzIYLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLdBgoFRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLaW5nZXN0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAQgASgBEg4KBm1ldGhvZBgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSKQoGc3RhdHVzGAcgASgOMhkuc2FuY2hvLm1jcC52MS5DYWxsU3RhdHVzEhcKCmVycm9yX2NvZGUYCCABKAVIAIgBARIVCg1lcnJvcl9tZXNzYWdlGAkgASgJEikKBmNsaWVudBgKIAEoCzIZLnNhbmNoby5tY3AudjEuQ2xpZW50SW5mbxIYChBwcm90b2NvbF92ZXJzaW9uGAsgASgJEisKCXRyYW5zcG9ydBgMIAEoDjIYLnNhbmNoby5tY3AudjEuVHJhbnNwb3J0EhAKCHRyYWNlX2lkGA0gASgJEhMKC3Nlc3Npb25fa2V5GA4gASgJEhUKDXJlcXVlc3RfYnl0ZXMYDyABKA0SFgoOcmVzcG9uc2VfYnl0ZXMYECABKA0SFgoOc2VydmVyX3ZlcnNpb24YESABKAkSEwoLaW5zdGFuY2VfaWQYEiABKAkSPAoKYXR0cmlidXRlcxgTIAMoCzIoLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50LkF0dHJpYnV0ZXNFbnRyeRIWCg5hcmd1bWVudHNfanNvbhgUIAEoCRITCgtyZXN1bHRfanNvbhgVIAEoCRISCgp1c2VyX2FnZW50GBYgASgJEhcKD2NsaWVudF9pbmZlcnJlZBgXIAEoCBIPCgd1c2VyX2lkGBggASgJEhIKCmFjY291bnRfaWQYGSABKAkSNAoGdHJhaXRzGBogAygLMiQuc2FuY2hvLm1vbml0b3IudjEuRXZlbnQuVHJhaXRzRW50cnkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLQoLVHJhaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUINCgtfZXJyb3JfY29kZSqjAgoJRGltZW5zaW9uEhkKFURJTUVOU0lPTl9VTlNQRUNJRklFRBAAEhQKEERJTUVOU0lPTl9NRVRIT0QQARIUChBESU1FTlNJT05fVEFSR0VUEAISFAoQRElNRU5TSU9OX1NUQVRVUxADEhkKFURJTUVOU0lPTl9DTElFTlRfTkFNRRAEEhwKGERJTUVOU0lPTl9DTElFTlRfVkVSU0lPThAFEh4KGkRJTUVOU0lPTl9QUk9UT0NPTF9WRVJTSU9OEAYSFwoTRElNRU5TSU9OX1RSQU5TUE9SVBAHEhwKGERJTUVOU0lPTl9TRVJWRVJfVkVSU0lPThAIEhIKDkRJTUVOU0lPTl9VU0VSEAkSFQoRRElNRU5TSU9OX0FDQ09VTlQQCiqOAQoPQ2F0YWxvZ0l0ZW1LaW5kEiEKHUNBVEFMT0dfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWQ0FUQUxPR19JVEVNX0tJTkRfVE9PTBABEhwKGENBVEFMT0dfSVRFTV9LSU5EX1BST01QVBACEh4KGkNBVEFMT0dfSVRFTV9LSU5EX1JFU09VUkNFEAMy6AUKEEFuYWx5dGljc1NlcnZpY2USXgoLR2V0T3ZlcnZpZXcSJS5zYW5jaG8ubW9uaXRvci52MS5HZXRPdmVydmlld1JlcXVlc3QaJi5zYW5jaG8ubW9uaXRvci52MS5HZXRPdmVydmlld1Jlc3BvbnNlIgASZAoNR2V0VGltZVNlcmllcxInLnNhbmNoby5tb25pdG9yLnYxLkdldFRpbWVTZXJpZXNSZXF1ZXN0Giguc2FuY2hvLm1vbml0b3IudjEuR2V0VGltZVNlcmllc1Jlc3BvbnNlIgASYQoMR2V0QnJlYWtkb3duEiYuc2FuY2hvLm1vbml0b3IudjEuR2V0QnJlYWtkb3duUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLkdldEJyZWFrZG93blJlc3BvbnNlIgASagoPR2V0Q2F0YWxvZ1VzYWdlEikuc2FuY2hvLm1vbml0b3IudjEuR2V0Q2F0YWxvZ1VzYWdlUmVxdWVzdBoqLnNhbmNoby5tb25pdG9yLnYxLkdldENhdGFsb2dVc2FnZVJlc3BvbnNlIgAScwoSR2V0VG9vbFRyYW5zaXRpb25zEiwuc2FuY2hvLm1vbml0b3IudjEuR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBotLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xUcmFuc2l0aW9uc1Jlc3BvbnNlIgASbQoQR2V0VG9vbFVzYWJpbGl0eRIqLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xVc2FiaWxpdHlSZXF1ZXN0Gisuc2FuY2hvLm1vbml0b3IudjEuR2V0VG9vbFVzYWJpbGl0eVJlc3BvbnNlIgASWwoKTGlzdEV2ZW50cxIkLnNhbmNoby5tb25pdG9yLnYxLkxpc3RFdmVudHNSZXF1ZXN0GiUuc2FuY2hvLm1vbml0b3IudjEuTGlzdEV2ZW50c1Jlc3BvbnNlIgBCSVpHZ2l0aHViLmNvbS9ub211a2Fpa2kvc2FuY2hvLW9ic2VydmVyL2dlbi9nby9zYW5jaG8vbW9uaXRvci92MTttb25pdG9ydjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_sancho_mcp_v1_mcp]);
 
 /**
  * @generated from message sancho.monitor.v1.TimeRange
@@ -565,6 +565,385 @@ export const GetToolTransitionsResponseSchema: GenMessage<GetToolTransitionsResp
   messageDesc(file_sancho_monitor_v1_analytics, 17);
 
 /**
+ * @generated from message sancho.monitor.v1.GetToolUsabilityRequest
+ */
+export type GetToolUsabilityRequest = Message<"sancho.monitor.v1.GetToolUsabilityRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange range = 2;
+   */
+  range?: TimeRange | undefined;
+
+  /**
+   * Only these tools. Empty means all tools called in the range.
+   *
+   * @generated from field: repeated string tools = 3;
+   */
+  tools: string[];
+
+  /**
+   * Seconds from the end of a failed call to the start of the next call in the same session
+   * within which that call counts as a retry (same tool) or a hop (another tool).
+   * 0 = default 60; at most 3600.
+   *
+   * @generated from field: uint32 follow_up_seconds = 4;
+   */
+  followUpSeconds: number;
+
+  /**
+   * Max tools, by calls. Default 100, max 500.
+   *
+   * @generated from field: uint32 limit = 5;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetToolUsabilityRequest.
+ * Use `create(GetToolUsabilityRequestSchema)` to create a new message.
+ */
+export const GetToolUsabilityRequestSchema: GenMessage<GetToolUsabilityRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 18);
+
+/**
+ * A finding about one tool, with fixed thresholds documented in ADR 0013.
+ *
+ * @generated from message sancho.monitor.v1.UsabilityFlag
+ */
+export type UsabilityFlag = Message<"sancho.monitor.v1.UsabilityFlag"> & {
+  /**
+   * "invalid_params", "retries", "wrong_tool_hops", "input_required" or "large_results".
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * "critical", "warning" or "info".
+   *
+   * @generated from field: string severity = 2;
+   */
+  severity: string;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.UsabilityFlag.
+ * Use `create(UsabilityFlagSchema)` to create a new message.
+ */
+export const UsabilityFlagSchema: GenMessage<UsabilityFlag> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 19);
+
+/**
+ * Usability metrics of one tool (tools/call only) in a time range.
+ *
+ * @generated from message sancho.monitor.v1.ToolUsability
+ */
+export type ToolUsability = Message<"sancho.monitor.v1.ToolUsability"> & {
+  /**
+   * Tool name; empty for the total over all tools.
+   *
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * @generated from field: uint64 calls = 2;
+   */
+  calls: bigint;
+
+  /**
+   * tool_error + protocol_error + timeout.
+   *
+   * @generated from field: uint64 errors = 3;
+   */
+  errors: bigint;
+
+  /**
+   * Protocol errors with JSON-RPC code -32602 (invalid params).
+   *
+   * @generated from field: uint64 invalid_params = 4;
+   */
+  invalidParams: bigint;
+
+  /**
+   * Calls that ended with status input_required.
+   *
+   * @generated from field: uint64 input_required = 5;
+   */
+  inputRequired: bigint;
+
+  /**
+   * Calls with a session_key or trace_id; only these can be followed by a retry or a hop.
+   *
+   * @generated from field: uint64 calls_in_sessions = 6;
+   */
+  callsInSessions: bigint;
+
+  /**
+   * Failed calls (errors) with a session_key or trace_id.
+   *
+   * @generated from field: uint64 failed_in_sessions = 7;
+   */
+  failedInSessions: bigint;
+
+  /**
+   * Failed calls followed, within follow_up_seconds, by a call of the same tool in the same
+   * session.
+   *
+   * @generated from field: uint64 retries = 8;
+   */
+  retries: bigint;
+
+  /**
+   * Retries that succeeded (status ok).
+   *
+   * @generated from field: uint64 retries_recovered = 9;
+   */
+  retriesRecovered: bigint;
+
+  /**
+   * Failed calls followed, within follow_up_seconds, by a call of another tool in the same
+   * session.
+   *
+   * @generated from field: uint64 hops = 10;
+   */
+  hops: bigint;
+
+  /**
+   * invalid_params / calls.
+   *
+   * @generated from field: double invalid_params_rate = 11;
+   */
+  invalidParamsRate: number;
+
+  /**
+   * input_required / calls.
+   *
+   * @generated from field: double input_required_rate = 12;
+   */
+  inputRequiredRate: number;
+
+  /**
+   * retries / failed_in_sessions.
+   *
+   * @generated from field: double retry_rate = 13;
+   */
+  retryRate: number;
+
+  /**
+   * hops / failed_in_sessions.
+   *
+   * @generated from field: double hop_rate = 14;
+   */
+  hopRate: number;
+
+  /**
+   * Response size of successful calls (status ok), in bytes.
+   *
+   * @generated from field: double response_bytes_p50 = 15;
+   */
+  responseBytesP50: number;
+
+  /**
+   * @generated from field: double response_bytes_p95 = 16;
+   */
+  responseBytesP95: number;
+
+  /**
+   * Approximate tokens of successful results: response bytes / 4.
+   *
+   * @generated from field: double response_tokens_p50 = 17;
+   */
+  responseTokensP50: number;
+
+  /**
+   * @generated from field: double response_tokens_p95 = 18;
+   */
+  responseTokensP95: number;
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.UsabilityFlag flags = 19;
+   */
+  flags: UsabilityFlag[];
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ToolUsability.
+ * Use `create(ToolUsabilitySchema)` to create a new message.
+ */
+export const ToolUsabilitySchema: GenMessage<ToolUsability> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 20);
+
+/**
+ * Calls of tool `to` right after a failed call of tool `from` in the same session.
+ *
+ * @generated from message sancho.monitor.v1.ToolHop
+ */
+export type ToolHop = Message<"sancho.monitor.v1.ToolHop"> & {
+  /**
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * @generated from field: uint64 count = 3;
+   */
+  count: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ToolHop.
+ * Use `create(ToolHopSchema)` to create a new message.
+ */
+export const ToolHopSchema: GenMessage<ToolHop> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 21);
+
+/**
+ * A new version of a tool's definition, from the server's catalog snapshots.
+ *
+ * @generated from message sancho.monitor.v1.ToolChange
+ */
+export type ToolChange = Message<"sancho.monitor.v1.ToolChange"> & {
+  /**
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * When the catalog with the new version was first seen.
+   *
+   * @generated from field: google.protobuf.Timestamp time = 2;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * What changed: "added", "removed", "title", "description", "input_schema", "output_schema".
+   *
+   * @generated from field: repeated string changed = 3;
+   */
+  changed: string[];
+
+  /**
+   * @generated from field: string catalog_hash = 4;
+   */
+  catalogHash: string;
+
+  /**
+   * Empty for the first catalog Sancho received.
+   *
+   * @generated from field: string previous_catalog_hash = 5;
+   */
+  previousCatalogHash: string;
+
+  /**
+   * @generated from field: string description_before = 6;
+   */
+  descriptionBefore: string;
+
+  /**
+   * @generated from field: string description_after = 7;
+   */
+  descriptionAfter: string;
+
+  /**
+   * JSON, as the SDK sent it.
+   *
+   * @generated from field: string input_schema_before = 8;
+   */
+  inputSchemaBefore: string;
+
+  /**
+   * @generated from field: string input_schema_after = 9;
+   */
+  inputSchemaAfter: string;
+
+  /**
+   * The tool's metrics in windows of equal length before and after the change (up to 7 days
+   * each, never crossing the tool's previous change or now). Unset when the change is too
+   * recent (< 10 minutes) or not among the 10 most recent changes in the response.
+   *
+   * @generated from field: sancho.monitor.v1.TimeRange before_range = 10;
+   */
+  beforeRange?: TimeRange | undefined;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange after_range = 11;
+   */
+  afterRange?: TimeRange | undefined;
+
+  /**
+   * @generated from field: sancho.monitor.v1.ToolUsability before = 12;
+   */
+  before?: ToolUsability | undefined;
+
+  /**
+   * @generated from field: sancho.monitor.v1.ToolUsability after = 13;
+   */
+  after?: ToolUsability | undefined;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ToolChange.
+ * Use `create(ToolChangeSchema)` to create a new message.
+ */
+export const ToolChangeSchema: GenMessage<ToolChange> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 22);
+
+/**
+ * @generated from message sancho.monitor.v1.GetToolUsabilityResponse
+ */
+export type GetToolUsabilityResponse = Message<"sancho.monitor.v1.GetToolUsabilityResponse"> & {
+  /**
+   * Most calls first.
+   *
+   * @generated from field: repeated sancho.monitor.v1.ToolUsability tools = 1;
+   */
+  tools: ToolUsability[];
+
+  /**
+   * All tool calls in the range (tool is empty; not limited by `tools`' limit).
+   *
+   * @generated from field: sancho.monitor.v1.ToolUsability total = 2;
+   */
+  total?: ToolUsability | undefined;
+
+  /**
+   * Hops after errors, most frequent first (at most 50).
+   *
+   * @generated from field: repeated sancho.monitor.v1.ToolHop hops = 3;
+   */
+  hops: ToolHop[];
+
+  /**
+   * Changes of tool definitions within the range, newest first (at most 50).
+   *
+   * @generated from field: repeated sancho.monitor.v1.ToolChange changes = 4;
+   */
+  changes: ToolChange[];
+
+  /**
+   * @generated from field: uint32 follow_up_seconds = 5;
+   */
+  followUpSeconds: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetToolUsabilityResponse.
+ * Use `create(GetToolUsabilityResponseSchema)` to create a new message.
+ */
+export const GetToolUsabilityResponseSchema: GenMessage<GetToolUsabilityResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 23);
+
+/**
  * @generated from message sancho.monitor.v1.ListEventsRequest
  */
 export type ListEventsRequest = Message<"sancho.monitor.v1.ListEventsRequest"> & {
@@ -603,7 +982,7 @@ export type ListEventsRequest = Message<"sancho.monitor.v1.ListEventsRequest"> &
  * Use `create(ListEventsRequestSchema)` to create a new message.
  */
 export const ListEventsRequestSchema: GenMessage<ListEventsRequest> = /*@__PURE__*/
-  messageDesc(file_sancho_monitor_v1_analytics, 18);
+  messageDesc(file_sancho_monitor_v1_analytics, 24);
 
 /**
  * @generated from message sancho.monitor.v1.ListEventsResponse
@@ -625,7 +1004,7 @@ export type ListEventsResponse = Message<"sancho.monitor.v1.ListEventsResponse">
  * Use `create(ListEventsResponseSchema)` to create a new message.
  */
 export const ListEventsResponseSchema: GenMessage<ListEventsResponse> = /*@__PURE__*/
-  messageDesc(file_sancho_monitor_v1_analytics, 19);
+  messageDesc(file_sancho_monitor_v1_analytics, 25);
 
 /**
  * Stored event as served to clients.
@@ -779,7 +1158,7 @@ export type Event = Message<"sancho.monitor.v1.Event"> & {
  * Use `create(EventSchema)` to create a new message.
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
-  messageDesc(file_sancho_monitor_v1_analytics, 20);
+  messageDesc(file_sancho_monitor_v1_analytics, 26);
 
 /**
  * @generated from enum sancho.monitor.v1.Dimension
@@ -941,6 +1320,18 @@ export const AnalyticsService: GenService<{
     methodKind: "unary";
     input: typeof GetToolTransitionsRequestSchema;
     output: typeof GetToolTransitionsResponseSchema;
+  },
+  /**
+   * How well agents understand each tool: invalid params, retries and hops to other tools
+   * after failures, input_required, result size, and catalog changes with before/after
+   * metrics (ADR 0013).
+   *
+   * @generated from rpc sancho.monitor.v1.AnalyticsService.GetToolUsability
+   */
+  getToolUsability: {
+    methodKind: "unary";
+    input: typeof GetToolUsabilityRequestSchema;
+    output: typeof GetToolUsabilityResponseSchema;
   },
   /**
    * Raw events, newest first.

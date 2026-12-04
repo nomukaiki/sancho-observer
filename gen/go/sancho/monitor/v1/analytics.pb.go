@@ -1299,6 +1299,637 @@ func (x *GetToolTransitionsResponse) GetTransitions() []*ToolTransition {
 	return nil
 }
 
+type GetToolUsabilityRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Range    *TimeRange             `protobuf:"bytes,2,opt,name=range,proto3" json:"range,omitempty"`
+	// Only these tools. Empty means all tools called in the range.
+	Tools []string `protobuf:"bytes,3,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Seconds from the end of a failed call to the start of the next call in the same session
+	// within which that call counts as a retry (same tool) or a hop (another tool).
+	// 0 = default 60; at most 3600.
+	FollowUpSeconds uint32 `protobuf:"varint,4,opt,name=follow_up_seconds,json=followUpSeconds,proto3" json:"follow_up_seconds,omitempty"`
+	// Max tools, by calls. Default 100, max 500.
+	Limit         uint32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetToolUsabilityRequest) Reset() {
+	*x = GetToolUsabilityRequest{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetToolUsabilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetToolUsabilityRequest) ProtoMessage() {}
+
+func (x *GetToolUsabilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetToolUsabilityRequest.ProtoReflect.Descriptor instead.
+func (*GetToolUsabilityRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetToolUsabilityRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *GetToolUsabilityRequest) GetRange() *TimeRange {
+	if x != nil {
+		return x.Range
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityRequest) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityRequest) GetFollowUpSeconds() uint32 {
+	if x != nil {
+		return x.FollowUpSeconds
+	}
+	return 0
+}
+
+func (x *GetToolUsabilityRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+// A finding about one tool, with fixed thresholds documented in ADR 0013.
+type UsabilityFlag struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "invalid_params", "retries", "wrong_tool_hops", "input_required" or "large_results".
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// "critical", "warning" or "info".
+	Severity      string `protobuf:"bytes,2,opt,name=severity,proto3" json:"severity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsabilityFlag) Reset() {
+	*x = UsabilityFlag{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsabilityFlag) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsabilityFlag) ProtoMessage() {}
+
+func (x *UsabilityFlag) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsabilityFlag.ProtoReflect.Descriptor instead.
+func (*UsabilityFlag) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UsabilityFlag) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *UsabilityFlag) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+// Usability metrics of one tool (tools/call only) in a time range.
+type ToolUsability struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Tool name; empty for the total over all tools.
+	Tool  string `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	Calls uint64 `protobuf:"varint,2,opt,name=calls,proto3" json:"calls,omitempty"`
+	// tool_error + protocol_error + timeout.
+	Errors uint64 `protobuf:"varint,3,opt,name=errors,proto3" json:"errors,omitempty"`
+	// Protocol errors with JSON-RPC code -32602 (invalid params).
+	InvalidParams uint64 `protobuf:"varint,4,opt,name=invalid_params,json=invalidParams,proto3" json:"invalid_params,omitempty"`
+	// Calls that ended with status input_required.
+	InputRequired uint64 `protobuf:"varint,5,opt,name=input_required,json=inputRequired,proto3" json:"input_required,omitempty"`
+	// Calls with a session_key or trace_id; only these can be followed by a retry or a hop.
+	CallsInSessions uint64 `protobuf:"varint,6,opt,name=calls_in_sessions,json=callsInSessions,proto3" json:"calls_in_sessions,omitempty"`
+	// Failed calls (errors) with a session_key or trace_id.
+	FailedInSessions uint64 `protobuf:"varint,7,opt,name=failed_in_sessions,json=failedInSessions,proto3" json:"failed_in_sessions,omitempty"`
+	// Failed calls followed, within follow_up_seconds, by a call of the same tool in the same
+	// session.
+	Retries uint64 `protobuf:"varint,8,opt,name=retries,proto3" json:"retries,omitempty"`
+	// Retries that succeeded (status ok).
+	RetriesRecovered uint64 `protobuf:"varint,9,opt,name=retries_recovered,json=retriesRecovered,proto3" json:"retries_recovered,omitempty"`
+	// Failed calls followed, within follow_up_seconds, by a call of another tool in the same
+	// session.
+	Hops uint64 `protobuf:"varint,10,opt,name=hops,proto3" json:"hops,omitempty"`
+	// invalid_params / calls.
+	InvalidParamsRate float64 `protobuf:"fixed64,11,opt,name=invalid_params_rate,json=invalidParamsRate,proto3" json:"invalid_params_rate,omitempty"`
+	// input_required / calls.
+	InputRequiredRate float64 `protobuf:"fixed64,12,opt,name=input_required_rate,json=inputRequiredRate,proto3" json:"input_required_rate,omitempty"`
+	// retries / failed_in_sessions.
+	RetryRate float64 `protobuf:"fixed64,13,opt,name=retry_rate,json=retryRate,proto3" json:"retry_rate,omitempty"`
+	// hops / failed_in_sessions.
+	HopRate float64 `protobuf:"fixed64,14,opt,name=hop_rate,json=hopRate,proto3" json:"hop_rate,omitempty"`
+	// Response size of successful calls (status ok), in bytes.
+	ResponseBytesP50 float64 `protobuf:"fixed64,15,opt,name=response_bytes_p50,json=responseBytesP50,proto3" json:"response_bytes_p50,omitempty"`
+	ResponseBytesP95 float64 `protobuf:"fixed64,16,opt,name=response_bytes_p95,json=responseBytesP95,proto3" json:"response_bytes_p95,omitempty"`
+	// Approximate tokens of successful results: response bytes / 4.
+	ResponseTokensP50 float64          `protobuf:"fixed64,17,opt,name=response_tokens_p50,json=responseTokensP50,proto3" json:"response_tokens_p50,omitempty"`
+	ResponseTokensP95 float64          `protobuf:"fixed64,18,opt,name=response_tokens_p95,json=responseTokensP95,proto3" json:"response_tokens_p95,omitempty"`
+	Flags             []*UsabilityFlag `protobuf:"bytes,19,rep,name=flags,proto3" json:"flags,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ToolUsability) Reset() {
+	*x = ToolUsability{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolUsability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolUsability) ProtoMessage() {}
+
+func (x *ToolUsability) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolUsability.ProtoReflect.Descriptor instead.
+func (*ToolUsability) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ToolUsability) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *ToolUsability) GetCalls() uint64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetErrors() uint64 {
+	if x != nil {
+		return x.Errors
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetInvalidParams() uint64 {
+	if x != nil {
+		return x.InvalidParams
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetInputRequired() uint64 {
+	if x != nil {
+		return x.InputRequired
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetCallsInSessions() uint64 {
+	if x != nil {
+		return x.CallsInSessions
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetFailedInSessions() uint64 {
+	if x != nil {
+		return x.FailedInSessions
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetRetries() uint64 {
+	if x != nil {
+		return x.Retries
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetRetriesRecovered() uint64 {
+	if x != nil {
+		return x.RetriesRecovered
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetHops() uint64 {
+	if x != nil {
+		return x.Hops
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetInvalidParamsRate() float64 {
+	if x != nil {
+		return x.InvalidParamsRate
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetInputRequiredRate() float64 {
+	if x != nil {
+		return x.InputRequiredRate
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetRetryRate() float64 {
+	if x != nil {
+		return x.RetryRate
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetHopRate() float64 {
+	if x != nil {
+		return x.HopRate
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetResponseBytesP50() float64 {
+	if x != nil {
+		return x.ResponseBytesP50
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetResponseBytesP95() float64 {
+	if x != nil {
+		return x.ResponseBytesP95
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetResponseTokensP50() float64 {
+	if x != nil {
+		return x.ResponseTokensP50
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetResponseTokensP95() float64 {
+	if x != nil {
+		return x.ResponseTokensP95
+	}
+	return 0
+}
+
+func (x *ToolUsability) GetFlags() []*UsabilityFlag {
+	if x != nil {
+		return x.Flags
+	}
+	return nil
+}
+
+// Calls of tool `to` right after a failed call of tool `from` in the same session.
+type ToolHop struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	To            string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	Count         uint64                 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolHop) Reset() {
+	*x = ToolHop{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolHop) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolHop) ProtoMessage() {}
+
+func (x *ToolHop) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolHop.ProtoReflect.Descriptor instead.
+func (*ToolHop) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ToolHop) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *ToolHop) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *ToolHop) GetCount() uint64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// A new version of a tool's definition, from the server's catalog snapshots.
+type ToolChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Tool  string                 `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	// When the catalog with the new version was first seen.
+	Time *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=time,proto3" json:"time,omitempty"`
+	// What changed: "added", "removed", "title", "description", "input_schema", "output_schema".
+	Changed     []string `protobuf:"bytes,3,rep,name=changed,proto3" json:"changed,omitempty"`
+	CatalogHash string   `protobuf:"bytes,4,opt,name=catalog_hash,json=catalogHash,proto3" json:"catalog_hash,omitempty"`
+	// Empty for the first catalog Sancho received.
+	PreviousCatalogHash string `protobuf:"bytes,5,opt,name=previous_catalog_hash,json=previousCatalogHash,proto3" json:"previous_catalog_hash,omitempty"`
+	DescriptionBefore   string `protobuf:"bytes,6,opt,name=description_before,json=descriptionBefore,proto3" json:"description_before,omitempty"`
+	DescriptionAfter    string `protobuf:"bytes,7,opt,name=description_after,json=descriptionAfter,proto3" json:"description_after,omitempty"`
+	// JSON, as the SDK sent it.
+	InputSchemaBefore string `protobuf:"bytes,8,opt,name=input_schema_before,json=inputSchemaBefore,proto3" json:"input_schema_before,omitempty"`
+	InputSchemaAfter  string `protobuf:"bytes,9,opt,name=input_schema_after,json=inputSchemaAfter,proto3" json:"input_schema_after,omitempty"`
+	// The tool's metrics in windows of equal length before and after the change (up to 7 days
+	// each, never crossing the tool's previous change or now). Unset when the change is too
+	// recent (< 10 minutes) or not among the 10 most recent changes in the response.
+	BeforeRange   *TimeRange     `protobuf:"bytes,10,opt,name=before_range,json=beforeRange,proto3" json:"before_range,omitempty"`
+	AfterRange    *TimeRange     `protobuf:"bytes,11,opt,name=after_range,json=afterRange,proto3" json:"after_range,omitempty"`
+	Before        *ToolUsability `protobuf:"bytes,12,opt,name=before,proto3" json:"before,omitempty"`
+	After         *ToolUsability `protobuf:"bytes,13,opt,name=after,proto3" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolChange) Reset() {
+	*x = ToolChange{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolChange) ProtoMessage() {}
+
+func (x *ToolChange) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolChange.ProtoReflect.Descriptor instead.
+func (*ToolChange) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ToolChange) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *ToolChange) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *ToolChange) GetChanged() []string {
+	if x != nil {
+		return x.Changed
+	}
+	return nil
+}
+
+func (x *ToolChange) GetCatalogHash() string {
+	if x != nil {
+		return x.CatalogHash
+	}
+	return ""
+}
+
+func (x *ToolChange) GetPreviousCatalogHash() string {
+	if x != nil {
+		return x.PreviousCatalogHash
+	}
+	return ""
+}
+
+func (x *ToolChange) GetDescriptionBefore() string {
+	if x != nil {
+		return x.DescriptionBefore
+	}
+	return ""
+}
+
+func (x *ToolChange) GetDescriptionAfter() string {
+	if x != nil {
+		return x.DescriptionAfter
+	}
+	return ""
+}
+
+func (x *ToolChange) GetInputSchemaBefore() string {
+	if x != nil {
+		return x.InputSchemaBefore
+	}
+	return ""
+}
+
+func (x *ToolChange) GetInputSchemaAfter() string {
+	if x != nil {
+		return x.InputSchemaAfter
+	}
+	return ""
+}
+
+func (x *ToolChange) GetBeforeRange() *TimeRange {
+	if x != nil {
+		return x.BeforeRange
+	}
+	return nil
+}
+
+func (x *ToolChange) GetAfterRange() *TimeRange {
+	if x != nil {
+		return x.AfterRange
+	}
+	return nil
+}
+
+func (x *ToolChange) GetBefore() *ToolUsability {
+	if x != nil {
+		return x.Before
+	}
+	return nil
+}
+
+func (x *ToolChange) GetAfter() *ToolUsability {
+	if x != nil {
+		return x.After
+	}
+	return nil
+}
+
+type GetToolUsabilityResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Most calls first.
+	Tools []*ToolUsability `protobuf:"bytes,1,rep,name=tools,proto3" json:"tools,omitempty"`
+	// All tool calls in the range (tool is empty; not limited by `tools`' limit).
+	Total *ToolUsability `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
+	// Hops after errors, most frequent first (at most 50).
+	Hops []*ToolHop `protobuf:"bytes,3,rep,name=hops,proto3" json:"hops,omitempty"`
+	// Changes of tool definitions within the range, newest first (at most 50).
+	Changes         []*ToolChange `protobuf:"bytes,4,rep,name=changes,proto3" json:"changes,omitempty"`
+	FollowUpSeconds uint32        `protobuf:"varint,5,opt,name=follow_up_seconds,json=followUpSeconds,proto3" json:"follow_up_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetToolUsabilityResponse) Reset() {
+	*x = GetToolUsabilityResponse{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetToolUsabilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetToolUsabilityResponse) ProtoMessage() {}
+
+func (x *GetToolUsabilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetToolUsabilityResponse.ProtoReflect.Descriptor instead.
+func (*GetToolUsabilityResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetToolUsabilityResponse) GetTools() []*ToolUsability {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityResponse) GetTotal() *ToolUsability {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityResponse) GetHops() []*ToolHop {
+	if x != nil {
+		return x.Hops
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityResponse) GetChanges() []*ToolChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *GetToolUsabilityResponse) GetFollowUpSeconds() uint32 {
+	if x != nil {
+		return x.FollowUpSeconds
+	}
+	return 0
+}
+
 type ListEventsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
@@ -1314,7 +1945,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[18]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +1957,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[18]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +1970,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{18}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListEventsRequest) GetServerId() string {
@@ -1387,7 +2018,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[19]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1399,7 +2030,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[19]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1412,7 +2043,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{19}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListEventsResponse) GetEvents() []*Event {
@@ -1470,7 +2101,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[20]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1482,7 +2113,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[20]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1495,7 +2126,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{20}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Event) GetEventId() string {
@@ -1766,7 +2397,65 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x14\n" +
 	"\x05count\x18\x03 \x01(\x04R\x05count\"a\n" +
 	"\x1aGetToolTransitionsResponse\x12C\n" +
-	"\vtransitions\x18\x01 \x03(\v2!.sancho.monitor.v1.ToolTransitionR\vtransitions\"\xd5\x01\n" +
+	"\vtransitions\x18\x01 \x03(\v2!.sancho.monitor.v1.ToolTransitionR\vtransitions\"\xc2\x01\n" +
+	"\x17GetToolUsabilityRequest\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
+	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x12\x14\n" +
+	"\x05tools\x18\x03 \x03(\tR\x05tools\x12*\n" +
+	"\x11follow_up_seconds\x18\x04 \x01(\rR\x0ffollowUpSeconds\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\rR\x05limit\"?\n" +
+	"\rUsabilityFlag\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1a\n" +
+	"\bseverity\x18\x02 \x01(\tR\bseverity\"\xe2\x05\n" +
+	"\rToolUsability\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x14\n" +
+	"\x05calls\x18\x02 \x01(\x04R\x05calls\x12\x16\n" +
+	"\x06errors\x18\x03 \x01(\x04R\x06errors\x12%\n" +
+	"\x0einvalid_params\x18\x04 \x01(\x04R\rinvalidParams\x12%\n" +
+	"\x0einput_required\x18\x05 \x01(\x04R\rinputRequired\x12*\n" +
+	"\x11calls_in_sessions\x18\x06 \x01(\x04R\x0fcallsInSessions\x12,\n" +
+	"\x12failed_in_sessions\x18\a \x01(\x04R\x10failedInSessions\x12\x18\n" +
+	"\aretries\x18\b \x01(\x04R\aretries\x12+\n" +
+	"\x11retries_recovered\x18\t \x01(\x04R\x10retriesRecovered\x12\x12\n" +
+	"\x04hops\x18\n" +
+	" \x01(\x04R\x04hops\x12.\n" +
+	"\x13invalid_params_rate\x18\v \x01(\x01R\x11invalidParamsRate\x12.\n" +
+	"\x13input_required_rate\x18\f \x01(\x01R\x11inputRequiredRate\x12\x1d\n" +
+	"\n" +
+	"retry_rate\x18\r \x01(\x01R\tretryRate\x12\x19\n" +
+	"\bhop_rate\x18\x0e \x01(\x01R\ahopRate\x12,\n" +
+	"\x12response_bytes_p50\x18\x0f \x01(\x01R\x10responseBytesP50\x12,\n" +
+	"\x12response_bytes_p95\x18\x10 \x01(\x01R\x10responseBytesP95\x12.\n" +
+	"\x13response_tokens_p50\x18\x11 \x01(\x01R\x11responseTokensP50\x12.\n" +
+	"\x13response_tokens_p95\x18\x12 \x01(\x01R\x11responseTokensP95\x126\n" +
+	"\x05flags\x18\x13 \x03(\v2 .sancho.monitor.v1.UsabilityFlagR\x05flags\"C\n" +
+	"\aToolHop\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\x04R\x05count\"\xed\x04\n" +
+	"\n" +
+	"ToolChange\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12.\n" +
+	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x18\n" +
+	"\achanged\x18\x03 \x03(\tR\achanged\x12!\n" +
+	"\fcatalog_hash\x18\x04 \x01(\tR\vcatalogHash\x122\n" +
+	"\x15previous_catalog_hash\x18\x05 \x01(\tR\x13previousCatalogHash\x12-\n" +
+	"\x12description_before\x18\x06 \x01(\tR\x11descriptionBefore\x12+\n" +
+	"\x11description_after\x18\a \x01(\tR\x10descriptionAfter\x12.\n" +
+	"\x13input_schema_before\x18\b \x01(\tR\x11inputSchemaBefore\x12,\n" +
+	"\x12input_schema_after\x18\t \x01(\tR\x10inputSchemaAfter\x12?\n" +
+	"\fbefore_range\x18\n" +
+	" \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\vbeforeRange\x12=\n" +
+	"\vafter_range\x18\v \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\n" +
+	"afterRange\x128\n" +
+	"\x06before\x18\f \x01(\v2 .sancho.monitor.v1.ToolUsabilityR\x06before\x126\n" +
+	"\x05after\x18\r \x01(\v2 .sancho.monitor.v1.ToolUsabilityR\x05after\"\x9f\x02\n" +
+	"\x18GetToolUsabilityResponse\x126\n" +
+	"\x05tools\x18\x01 \x03(\v2 .sancho.monitor.v1.ToolUsabilityR\x05tools\x126\n" +
+	"\x05total\x18\x02 \x01(\v2 .sancho.monitor.v1.ToolUsabilityR\x05total\x12.\n" +
+	"\x04hops\x18\x03 \x03(\v2\x1a.sancho.monitor.v1.ToolHopR\x04hops\x127\n" +
+	"\achanges\x18\x04 \x03(\v2\x1d.sancho.monitor.v1.ToolChangeR\achanges\x12*\n" +
+	"\x11follow_up_seconds\x18\x05 \x01(\rR\x0ffollowUpSeconds\"\xd5\x01\n" +
 	"\x11ListEventsRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
 	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x123\n" +
@@ -1839,13 +2528,14 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x1dCATALOG_ITEM_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CATALOG_ITEM_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18CATALOG_ITEM_KIND_PROMPT\x10\x02\x12\x1e\n" +
-	"\x1aCATALOG_ITEM_KIND_RESOURCE\x10\x032\xf9\x04\n" +
+	"\x1aCATALOG_ITEM_KIND_RESOURCE\x10\x032\xe8\x05\n" +
 	"\x10AnalyticsService\x12^\n" +
 	"\vGetOverview\x12%.sancho.monitor.v1.GetOverviewRequest\x1a&.sancho.monitor.v1.GetOverviewResponse\"\x00\x12d\n" +
 	"\rGetTimeSeries\x12'.sancho.monitor.v1.GetTimeSeriesRequest\x1a(.sancho.monitor.v1.GetTimeSeriesResponse\"\x00\x12a\n" +
 	"\fGetBreakdown\x12&.sancho.monitor.v1.GetBreakdownRequest\x1a'.sancho.monitor.v1.GetBreakdownResponse\"\x00\x12j\n" +
 	"\x0fGetCatalogUsage\x12).sancho.monitor.v1.GetCatalogUsageRequest\x1a*.sancho.monitor.v1.GetCatalogUsageResponse\"\x00\x12s\n" +
-	"\x12GetToolTransitions\x12,.sancho.monitor.v1.GetToolTransitionsRequest\x1a-.sancho.monitor.v1.GetToolTransitionsResponse\"\x00\x12[\n" +
+	"\x12GetToolTransitions\x12,.sancho.monitor.v1.GetToolTransitionsRequest\x1a-.sancho.monitor.v1.GetToolTransitionsResponse\"\x00\x12m\n" +
+	"\x10GetToolUsability\x12*.sancho.monitor.v1.GetToolUsabilityRequest\x1a+.sancho.monitor.v1.GetToolUsabilityResponse\"\x00\x12[\n" +
 	"\n" +
 	"ListEvents\x12$.sancho.monitor.v1.ListEventsRequest\x1a%.sancho.monitor.v1.ListEventsResponse\"\x00BIZGgithub.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1b\x06proto3"
 
@@ -1862,7 +2552,7 @@ func file_sancho_monitor_v1_analytics_proto_rawDescGZIP() []byte {
 }
 
 var file_sancho_monitor_v1_analytics_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(Dimension)(0),                     // 0: sancho.monitor.v1.Dimension
 	(CatalogItemKind)(0),               // 1: sancho.monitor.v1.CatalogItemKind
@@ -1884,19 +2574,25 @@ var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(*GetToolTransitionsRequest)(nil),  // 17: sancho.monitor.v1.GetToolTransitionsRequest
 	(*ToolTransition)(nil),             // 18: sancho.monitor.v1.ToolTransition
 	(*GetToolTransitionsResponse)(nil), // 19: sancho.monitor.v1.GetToolTransitionsResponse
-	(*ListEventsRequest)(nil),          // 20: sancho.monitor.v1.ListEventsRequest
-	(*ListEventsResponse)(nil),         // 21: sancho.monitor.v1.ListEventsResponse
-	(*Event)(nil),                      // 22: sancho.monitor.v1.Event
-	nil,                                // 23: sancho.monitor.v1.Event.AttributesEntry
-	nil,                                // 24: sancho.monitor.v1.Event.TraitsEntry
-	(*timestamppb.Timestamp)(nil),      // 25: google.protobuf.Timestamp
-	(v1.CallStatus)(0),                 // 26: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),              // 27: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),                  // 28: sancho.mcp.v1.Transport
+	(*GetToolUsabilityRequest)(nil),    // 20: sancho.monitor.v1.GetToolUsabilityRequest
+	(*UsabilityFlag)(nil),              // 21: sancho.monitor.v1.UsabilityFlag
+	(*ToolUsability)(nil),              // 22: sancho.monitor.v1.ToolUsability
+	(*ToolHop)(nil),                    // 23: sancho.monitor.v1.ToolHop
+	(*ToolChange)(nil),                 // 24: sancho.monitor.v1.ToolChange
+	(*GetToolUsabilityResponse)(nil),   // 25: sancho.monitor.v1.GetToolUsabilityResponse
+	(*ListEventsRequest)(nil),          // 26: sancho.monitor.v1.ListEventsRequest
+	(*ListEventsResponse)(nil),         // 27: sancho.monitor.v1.ListEventsResponse
+	(*Event)(nil),                      // 28: sancho.monitor.v1.Event
+	nil,                                // 29: sancho.monitor.v1.Event.AttributesEntry
+	nil,                                // 30: sancho.monitor.v1.Event.TraitsEntry
+	(*timestamppb.Timestamp)(nil),      // 31: google.protobuf.Timestamp
+	(v1.CallStatus)(0),                 // 32: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),              // 33: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),                  // 34: sancho.mcp.v1.Transport
 }
 var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
-	25, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
-	25, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
+	31, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
+	31, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
 	0,  // 2: sancho.monitor.v1.Filter.dimension:type_name -> sancho.monitor.v1.Dimension
 	2,  // 3: sancho.monitor.v1.GetOverviewRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	3,  // 4: sancho.monitor.v1.GetOverviewRequest.filters:type_name -> sancho.monitor.v1.Filter
@@ -1904,7 +2600,7 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	2,  // 6: sancho.monitor.v1.GetTimeSeriesRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	3,  // 7: sancho.monitor.v1.GetTimeSeriesRequest.filters:type_name -> sancho.monitor.v1.Filter
 	0,  // 8: sancho.monitor.v1.GetTimeSeriesRequest.group_by:type_name -> sancho.monitor.v1.Dimension
-	25, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
+	31, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
 	4,  // 10: sancho.monitor.v1.TimeSeriesPoint.stats:type_name -> sancho.monitor.v1.Stats
 	8,  // 11: sancho.monitor.v1.TimeSeries.points:type_name -> sancho.monitor.v1.TimeSeriesPoint
 	9,  // 12: sancho.monitor.v1.GetTimeSeriesResponse.series:type_name -> sancho.monitor.v1.TimeSeries
@@ -1916,37 +2612,50 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	2,  // 18: sancho.monitor.v1.GetCatalogUsageRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	1,  // 19: sancho.monitor.v1.CatalogItemUsage.kind:type_name -> sancho.monitor.v1.CatalogItemKind
 	4,  // 20: sancho.monitor.v1.CatalogItemUsage.stats:type_name -> sancho.monitor.v1.Stats
-	25, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
+	31, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
 	15, // 22: sancho.monitor.v1.GetCatalogUsageResponse.items:type_name -> sancho.monitor.v1.CatalogItemUsage
 	2,  // 23: sancho.monitor.v1.GetToolTransitionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	18, // 24: sancho.monitor.v1.GetToolTransitionsResponse.transitions:type_name -> sancho.monitor.v1.ToolTransition
-	2,  // 25: sancho.monitor.v1.ListEventsRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	3,  // 26: sancho.monitor.v1.ListEventsRequest.filters:type_name -> sancho.monitor.v1.Filter
-	22, // 27: sancho.monitor.v1.ListEventsResponse.events:type_name -> sancho.monitor.v1.Event
-	25, // 28: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
-	25, // 29: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
-	26, // 30: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
-	27, // 31: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
-	28, // 32: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
-	23, // 33: sancho.monitor.v1.Event.attributes:type_name -> sancho.monitor.v1.Event.AttributesEntry
-	24, // 34: sancho.monitor.v1.Event.traits:type_name -> sancho.monitor.v1.Event.TraitsEntry
-	5,  // 35: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
-	7,  // 36: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
-	11, // 37: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
-	14, // 38: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
-	17, // 39: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
-	20, // 40: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
-	6,  // 41: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
-	10, // 42: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
-	13, // 43: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
-	16, // 44: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
-	19, // 45: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
-	21, // 46: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
-	41, // [41:47] is the sub-list for method output_type
-	35, // [35:41] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	2,  // 25: sancho.monitor.v1.GetToolUsabilityRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	21, // 26: sancho.monitor.v1.ToolUsability.flags:type_name -> sancho.monitor.v1.UsabilityFlag
+	31, // 27: sancho.monitor.v1.ToolChange.time:type_name -> google.protobuf.Timestamp
+	2,  // 28: sancho.monitor.v1.ToolChange.before_range:type_name -> sancho.monitor.v1.TimeRange
+	2,  // 29: sancho.monitor.v1.ToolChange.after_range:type_name -> sancho.monitor.v1.TimeRange
+	22, // 30: sancho.monitor.v1.ToolChange.before:type_name -> sancho.monitor.v1.ToolUsability
+	22, // 31: sancho.monitor.v1.ToolChange.after:type_name -> sancho.monitor.v1.ToolUsability
+	22, // 32: sancho.monitor.v1.GetToolUsabilityResponse.tools:type_name -> sancho.monitor.v1.ToolUsability
+	22, // 33: sancho.monitor.v1.GetToolUsabilityResponse.total:type_name -> sancho.monitor.v1.ToolUsability
+	23, // 34: sancho.monitor.v1.GetToolUsabilityResponse.hops:type_name -> sancho.monitor.v1.ToolHop
+	24, // 35: sancho.monitor.v1.GetToolUsabilityResponse.changes:type_name -> sancho.monitor.v1.ToolChange
+	2,  // 36: sancho.monitor.v1.ListEventsRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	3,  // 37: sancho.monitor.v1.ListEventsRequest.filters:type_name -> sancho.monitor.v1.Filter
+	28, // 38: sancho.monitor.v1.ListEventsResponse.events:type_name -> sancho.monitor.v1.Event
+	31, // 39: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
+	31, // 40: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
+	32, // 41: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
+	33, // 42: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
+	34, // 43: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
+	29, // 44: sancho.monitor.v1.Event.attributes:type_name -> sancho.monitor.v1.Event.AttributesEntry
+	30, // 45: sancho.monitor.v1.Event.traits:type_name -> sancho.monitor.v1.Event.TraitsEntry
+	5,  // 46: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
+	7,  // 47: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
+	11, // 48: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
+	14, // 49: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
+	17, // 50: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
+	20, // 51: sancho.monitor.v1.AnalyticsService.GetToolUsability:input_type -> sancho.monitor.v1.GetToolUsabilityRequest
+	26, // 52: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
+	6,  // 53: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
+	10, // 54: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
+	13, // 55: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
+	16, // 56: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
+	19, // 57: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
+	25, // 58: sancho.monitor.v1.AnalyticsService.GetToolUsability:output_type -> sancho.monitor.v1.GetToolUsabilityResponse
+	27, // 59: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
+	53, // [53:60] is the sub-list for method output_type
+	46, // [46:53] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_sancho_monitor_v1_analytics_proto_init() }
@@ -1954,14 +2663,14 @@ func file_sancho_monitor_v1_analytics_proto_init() {
 	if File_sancho_monitor_v1_analytics_proto != nil {
 		return
 	}
-	file_sancho_monitor_v1_analytics_proto_msgTypes[20].OneofWrappers = []any{}
+	file_sancho_monitor_v1_analytics_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_monitor_v1_analytics_proto_rawDesc), len(file_sancho_monitor_v1_analytics_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
