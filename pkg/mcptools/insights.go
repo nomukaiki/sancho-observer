@@ -43,7 +43,8 @@ func (t *tools) insightTools() []mcp.Tool {
 			Title: "Health report",
 			Description: "One-call health check of an MCP server, written for agents: status (healthy, degraded, failing, idle), " +
 				"headline numbers compared with the previous period of the same length, and ranked findings " +
-				"(failing or slower tools, error-rate jumps, traffic drops, new or vanished tools, unused catalog items) " +
+				"(failing or slower tools, error-rate jumps, traffic drops, new or vanished tools, unused catalog items, " +
+				"agent sessions abandoned after failures or struggling) " +
 				"with suggested next calls. Start here when asked whether a server works or what changed.",
 			InputSchema: object(withRange(obj{"server_id": optServer})),
 			Annotations: readOnly, Scope: ScopeAnalyticsRead, Handler: t.getHealthReport,
@@ -364,6 +365,7 @@ type healthReport struct {
 	Tools       []cmpRow          `json:"tools"`
 	NextSteps   []string          `json:"next_steps,omitempty"`
 	OtherServer []string          `json:"other_servers,omitempty"`
+	Sessions    *sessionHeadline  `json:"sessions,omitempty"`
 	label       string
 }
 
@@ -498,6 +500,8 @@ func nextSteps(r *healthReport) []string {
 			s = fmt.Sprintf(`investigate_errors {"server_id": %q}`, r.Server.ID)
 		case "latency", "tool_gone", "traffic_drop":
 			s = fmt.Sprintf(`compare_periods {"server_id": %q}`, r.Server.ID)
+		case "abandoned_sessions", "struggling_sessions":
+			s = fmt.Sprintf(`get_session_outcomes {"server_id": %q}`, r.Server.ID)
 		}
 		if s != "" && !seen[s] && len(out) < 3 {
 			seen[s] = true
@@ -516,6 +520,10 @@ func (r *healthReport) summary() string {
 	} else {
 		fmt.Fprintf(&b, "%s requests%s, error rate %s (was %s), p95 %s (was %s), %d clients, %d tools called.\n",
 			num(h.Calls), change(h.CallsChange), pct(h.ErrorRate), pct(h.ErrorRatePrev), ms(h.P95Ms), ms(h.P95MsPrev), h.Clients, h.DistinctTools)
+	}
+	if sh := r.Sessions; sh != nil {
+		fmt.Fprintf(&b, "%s agent sessions: %s clean, %s struggling, %s abandoned (of ended sessions).\n",
+			num(sh.Sessions), pct(sh.CleanShare), pct(sh.StrugglingShare), pct(sh.AbandonedShare))
 	}
 	if len(r.Findings) == 0 {
 		b.WriteString("No findings.\n")
@@ -569,6 +577,9 @@ func (t *tools) getHealthReport(ctx context.Context, args json.RawMessage) (any,
 		return nil, err
 	}
 	addUsabilityFindings(rep, usab)
+	// Not part of health(): the live dashboard refreshes that every 30 s, and session
+	// analysis reads raw events.
+	t.addSessionFindings(ctx, rep, p.cur)
 	if a.ServerID == "" {
 		rep.OtherServer = others
 	}

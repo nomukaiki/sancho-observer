@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/monitor/v1/analytics.proto.
  */
 export const file_sancho_monitor_v1_analytics: GenFile = /*@__PURE__*/
-  fileDesc("CiFzYW5jaG8vbW9uaXRvci92MS9hbmFseXRpY3MucHJvdG8SEXNhbmNoby5tb25pdG9yLnYxIl8KCVRpbWVSYW5nZRIpCgVzdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoDZW5kGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJJCgZGaWx0ZXISLwoJZGltZW5zaW9uGAEgASgOMhwuc2FuY2hvLm1vbml0b3IudjEuRGltZW5zaW9uEg4KBnZhbHVlcxgCIAMoCSLYAQoFU3RhdHMSDQoFY2FsbHMYASABKAQSDgoGZXJyb3JzGAIgASgEEhIKCmVycm9yX3JhdGUYAyABKAESDgoGcDUwX21zGAQgASgBEg4KBnA5NV9tcxgFIAEoARIOCgZwOTlfbXMYBiABKAESDgoGYXZnX21zGAcgASgBEhUKDXJlcXVlc3RfYnl0ZXMYCCABKAQSFgoOcmVzcG9uc2VfYnl0ZXMYCSABKAQSFAoMYWN0aXZlX3VzZXJzGBggASgEEhcKD2FjdGl2ZV9hY2NvdW50cxgZIAEoBCKAAQoSR2V0T3ZlcnZpZXdSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyIp4BChNHZXRPdmVydmlld1Jlc3BvbnNlEicKBXN0YXRzGAEgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMSGAoQZGlzdGluY3RfY2xpZW50cxgCIAEoBBIYChBkaXN0aW5jdF90YXJnZXRzGAMgASgEEhIKCnRvb2xfY2FsbHMYBCABKAQSFgoOaW5wdXRfcmVxdWlyZWQYBSABKAQi1wEKFEdldFRpbWVTZXJpZXNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEhQKDHN0ZXBfc2Vjb25kcxgEIAEoDRIuCghncm91cF9ieRgFIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgGIAEoDSJkCg9UaW1lU2VyaWVzUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoFc3RhdHMYAiABKAsyGC5zYW5jaG8ubW9uaXRvci52MS5TdGF0cyJNCgpUaW1lU2VyaWVzEgsKA2tleRgBIAEoCRIyCgZwb2ludHMYAiADKAsyIi5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzUG9pbnQiXAoVR2V0VGltZVNlcmllc1Jlc3BvbnNlEhQKDHN0ZXBfc2Vjb25kcxgBIAEoDRItCgZzZXJpZXMYAiADKAsyHS5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzIsEBChNHZXRCcmVha2Rvd25SZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEi8KCWRpbWVuc2lvbhgEIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgFIAEoDSJECgxCcmVha2Rvd25Sb3cSCwoDa2V5GAEgASgJEicKBXN0YXRzGAIgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMiRQoUR2V0QnJlYWtkb3duUmVzcG9uc2USLQoEcm93cxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkJyZWFrZG93blJvdyJYChZHZXRDYXRhbG9nVXNhZ2VSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZSKkAQoQQ2F0YWxvZ0l0ZW1Vc2FnZRIwCgRraW5kGAEgASgOMiIuc2FuY2hvLm1vbml0b3IudjEuQ2F0YWxvZ0l0ZW1LaW5kEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKaW5fY2F0YWxvZxgEIAEoCBInCgVzdGF0cxgFIAEoCzIYLnNhbmNoby5tb25pdG9yLnYxLlN0YXRzIpUBChdHZXRDYXRhbG9nVXNhZ2VSZXNwb25zZRIwCgxjYXRhbG9nX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNhdGFsb2dfaGFzaBgCIAEoCRIyCgVpdGVtcxgDIAMoCzIjLnNhbmNoby5tb25pdG9yLnYxLkNhdGFsb2dJdGVtVXNhZ2UiagoZR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFbGltaXQYAyABKA0iOQoOVG9vbFRyYW5zaXRpb24SDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCJUChpHZXRUb29sVHJhbnNpdGlvbnNSZXNwb25zZRI2Cgt0cmFuc2l0aW9ucxgBIAMoCzIhLnNhbmNoby5tb25pdG9yLnYxLlRvb2xUcmFuc2l0aW9uIpIBChdHZXRUb29sVXNhYmlsaXR5UmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFdG9vbHMYAyADKAkSGQoRZm9sbG93X3VwX3NlY29uZHMYBCABKA0SDQoFbGltaXQYBSABKA0iLwoNVXNhYmlsaXR5RmxhZxIMCgRraW5kGAEgASgJEhAKCHNldmVyaXR5GAIgASgJIuADCg1Ub29sVXNhYmlsaXR5EgwKBHRvb2wYASABKAkSDQoFY2FsbHMYAiABKAQSDgoGZXJyb3JzGAMgASgEEhYKDmludmFsaWRfcGFyYW1zGAQgASgEEhYKDmlucHV0X3JlcXVpcmVkGAUgASgEEhkKEWNhbGxzX2luX3Nlc3Npb25zGAYgASgEEhoKEmZhaWxlZF9pbl9zZXNzaW9ucxgHIAEoBBIPCgdyZXRyaWVzGAggASgEEhkKEXJldHJpZXNfcmVjb3ZlcmVkGAkgASgEEgwKBGhvcHMYCiABKAQSGwoTaW52YWxpZF9wYXJhbXNfcmF0ZRgLIAEoARIbChNpbnB1dF9yZXF1aXJlZF9yYXRlGAwgASgBEhIKCnJldHJ5X3JhdGUYDSABKAESEAoIaG9wX3JhdGUYDiABKAESGgoScmVzcG9uc2VfYnl0ZXNfcDUwGA8gASgBEhoKEnJlc3BvbnNlX2J5dGVzX3A5NRgQIAEoARIbChNyZXNwb25zZV90b2tlbnNfcDUwGBEgASgBEhsKE3Jlc3BvbnNlX3Rva2Vuc19wOTUYEiABKAESLwoFZmxhZ3MYEyADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Vc2FiaWxpdHlGbGFnIjIKB1Rvb2xIb3ASDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCLEAwoKVG9vbENoYW5nZRIMCgR0b29sGAEgASgJEigKBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2NoYW5nZWQYAyADKAkSFAoMY2F0YWxvZ19oYXNoGAQgASgJEh0KFXByZXZpb3VzX2NhdGFsb2dfaGFzaBgFIAEoCRIaChJkZXNjcmlwdGlvbl9iZWZvcmUYBiABKAkSGQoRZGVzY3JpcHRpb25fYWZ0ZXIYByABKAkSGwoTaW5wdXRfc2NoZW1hX2JlZm9yZRgIIAEoCRIaChJpbnB1dF9zY2hlbWFfYWZ0ZXIYCSABKAkSMgoMYmVmb3JlX3JhbmdlGAogASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjEKC2FmdGVyX3JhbmdlGAsgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjAKBmJlZm9yZRgMIAEoCzIgLnNhbmNoby5tb25pdG9yLnYxLlRvb2xVc2FiaWxpdHkSLwoFYWZ0ZXIYDSABKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5IvEBChhHZXRUb29sVXNhYmlsaXR5UmVzcG9uc2USLwoFdG9vbHMYASADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5Ei8KBXRvdGFsGAIgASgLMiAuc2FuY2hvLm1vbml0b3IudjEuVG9vbFVzYWJpbGl0eRIoCgRob3BzGAMgAygLMhouc2FuY2hvLm1vbml0b3IudjEuVG9vbEhvcBIuCgdjaGFuZ2VzGAQgAygLMh0uc2FuY2hvLm1vbml0b3IudjEuVG9vbENoYW5nZRIZChFmb2xsb3dfdXBfc2Vjb25kcxgFIAEoDSKmAQoRTGlzdEV2ZW50c1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEioKB2ZpbHRlcnMYAyADKAsyGS5zYW5jaG8ubW9uaXRvci52MS5GaWx0ZXISEQoJcGFnZV9zaXplGAQgASgNEhIKCnBhZ2VfdG9rZW4YBSABKAkiVwoSTGlzdEV2ZW50c1Jlc3BvbnNlEigKBmV2ZW50cxgBIAMoCzIYLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLdBgoFRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLaW5nZXN0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAQgASgBEg4KBm1ldGhvZBgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSKQoGc3RhdHVzGAcgASgOMhkuc2FuY2hvLm1jcC52MS5DYWxsU3RhdHVzEhcKCmVycm9yX2NvZGUYCCABKAVIAIgBARIVCg1lcnJvcl9tZXNzYWdlGAkgASgJEikKBmNsaWVudBgKIAEoCzIZLnNhbmNoby5tY3AudjEuQ2xpZW50SW5mbxIYChBwcm90b2NvbF92ZXJzaW9uGAsgASgJEisKCXRyYW5zcG9ydBgMIAEoDjIYLnNhbmNoby5tY3AudjEuVHJhbnNwb3J0EhAKCHRyYWNlX2lkGA0gASgJEhMKC3Nlc3Npb25fa2V5GA4gASgJEhUKDXJlcXVlc3RfYnl0ZXMYDyABKA0SFgoOcmVzcG9uc2VfYnl0ZXMYECABKA0SFgoOc2VydmVyX3ZlcnNpb24YESABKAkSEwoLaW5zdGFuY2VfaWQYEiABKAkSPAoKYXR0cmlidXRlcxgTIAMoCzIoLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50LkF0dHJpYnV0ZXNFbnRyeRIWCg5hcmd1bWVudHNfanNvbhgUIAEoCRITCgtyZXN1bHRfanNvbhgVIAEoCRISCgp1c2VyX2FnZW50GBYgASgJEhcKD2NsaWVudF9pbmZlcnJlZBgXIAEoCBIPCgd1c2VyX2lkGBggASgJEhIKCmFjY291bnRfaWQYGSABKAkSNAoGdHJhaXRzGBogAygLMiQuc2FuY2hvLm1vbml0b3IudjEuRXZlbnQuVHJhaXRzRW50cnkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLQoLVHJhaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUINCgtfZXJyb3JfY29kZSqjAgoJRGltZW5zaW9uEhkKFURJTUVOU0lPTl9VTlNQRUNJRklFRBAAEhQKEERJTUVOU0lPTl9NRVRIT0QQARIUChBESU1FTlNJT05fVEFSR0VUEAISFAoQRElNRU5TSU9OX1NUQVRVUxADEhkKFURJTUVOU0lPTl9DTElFTlRfTkFNRRAEEhwKGERJTUVOU0lPTl9DTElFTlRfVkVSU0lPThAFEh4KGkRJTUVOU0lPTl9QUk9UT0NPTF9WRVJTSU9OEAYSFwoTRElNRU5TSU9OX1RSQU5TUE9SVBAHEhwKGERJTUVOU0lPTl9TRVJWRVJfVkVSU0lPThAIEhIKDkRJTUVOU0lPTl9VU0VSEAkSFQoRRElNRU5TSU9OX0FDQ09VTlQQCiqOAQoPQ2F0YWxvZ0l0ZW1LaW5kEiEKHUNBVEFMT0dfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWQ0FUQUxPR19JVEVNX0tJTkRfVE9PTBABEhwKGENBVEFMT0dfSVRFTV9LSU5EX1BST01QVBACEh4KGkNBVEFMT0dfSVRFTV9LSU5EX1JFU09VUkNFEAMy6AUKEEFuYWx5dGljc1NlcnZpY2USXgoLR2V0T3ZlcnZpZXcSJS5zYW5jaG8ubW9uaXRvci52MS5HZXRPdmVydmlld1JlcXVlc3QaJi5zYW5jaG8ubW9uaXRvci52MS5HZXRPdmVydmlld1Jlc3BvbnNlIgASZAoNR2V0VGltZVNlcmllcxInLnNhbmNoby5tb25pdG9yLnYxLkdldFRpbWVTZXJpZXNSZXF1ZXN0Giguc2FuY2hvLm1vbml0b3IudjEuR2V0VGltZVNlcmllc1Jlc3BvbnNlIgASYQoMR2V0QnJlYWtkb3duEiYuc2FuY2hvLm1vbml0b3IudjEuR2V0QnJlYWtkb3duUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLkdldEJyZWFrZG93blJlc3BvbnNlIgASagoPR2V0Q2F0YWxvZ1VzYWdlEikuc2FuY2hvLm1vbml0b3IudjEuR2V0Q2F0YWxvZ1VzYWdlUmVxdWVzdBoqLnNhbmNoby5tb25pdG9yLnYxLkdldENhdGFsb2dVc2FnZVJlc3BvbnNlIgAScwoSR2V0VG9vbFRyYW5zaXRpb25zEiwuc2FuY2hvLm1vbml0b3IudjEuR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBotLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xUcmFuc2l0aW9uc1Jlc3BvbnNlIgASbQoQR2V0VG9vbFVzYWJpbGl0eRIqLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xVc2FiaWxpdHlSZXF1ZXN0Gisuc2FuY2hvLm1vbml0b3IudjEuR2V0VG9vbFVzYWJpbGl0eVJlc3BvbnNlIgASWwoKTGlzdEV2ZW50cxIkLnNhbmNoby5tb25pdG9yLnYxLkxpc3RFdmVudHNSZXF1ZXN0GiUuc2FuY2hvLm1vbml0b3IudjEuTGlzdEV2ZW50c1Jlc3BvbnNlIgBCSVpHZ2l0aHViLmNvbS9ub211a2Fpa2kvc2FuY2hvLW9ic2VydmVyL2dlbi9nby9zYW5jaG8vbW9uaXRvci92MTttb25pdG9ydjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_sancho_mcp_v1_mcp]);
+  fileDesc("CiFzYW5jaG8vbW9uaXRvci92MS9hbmFseXRpY3MucHJvdG8SEXNhbmNoby5tb25pdG9yLnYxIl8KCVRpbWVSYW5nZRIpCgVzdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoDZW5kGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJJCgZGaWx0ZXISLwoJZGltZW5zaW9uGAEgASgOMhwuc2FuY2hvLm1vbml0b3IudjEuRGltZW5zaW9uEg4KBnZhbHVlcxgCIAMoCSLYAQoFU3RhdHMSDQoFY2FsbHMYASABKAQSDgoGZXJyb3JzGAIgASgEEhIKCmVycm9yX3JhdGUYAyABKAESDgoGcDUwX21zGAQgASgBEg4KBnA5NV9tcxgFIAEoARIOCgZwOTlfbXMYBiABKAESDgoGYXZnX21zGAcgASgBEhUKDXJlcXVlc3RfYnl0ZXMYCCABKAQSFgoOcmVzcG9uc2VfYnl0ZXMYCSABKAQSFAoMYWN0aXZlX3VzZXJzGBggASgEEhcKD2FjdGl2ZV9hY2NvdW50cxgZIAEoBCKAAQoSR2V0T3ZlcnZpZXdSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyIp4BChNHZXRPdmVydmlld1Jlc3BvbnNlEicKBXN0YXRzGAEgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMSGAoQZGlzdGluY3RfY2xpZW50cxgCIAEoBBIYChBkaXN0aW5jdF90YXJnZXRzGAMgASgEEhIKCnRvb2xfY2FsbHMYBCABKAQSFgoOaW5wdXRfcmVxdWlyZWQYBSABKAQi1wEKFEdldFRpbWVTZXJpZXNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEhQKDHN0ZXBfc2Vjb25kcxgEIAEoDRIuCghncm91cF9ieRgFIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgGIAEoDSJkCg9UaW1lU2VyaWVzUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoFc3RhdHMYAiABKAsyGC5zYW5jaG8ubW9uaXRvci52MS5TdGF0cyJNCgpUaW1lU2VyaWVzEgsKA2tleRgBIAEoCRIyCgZwb2ludHMYAiADKAsyIi5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzUG9pbnQiXAoVR2V0VGltZVNlcmllc1Jlc3BvbnNlEhQKDHN0ZXBfc2Vjb25kcxgBIAEoDRItCgZzZXJpZXMYAiADKAsyHS5zYW5jaG8ubW9uaXRvci52MS5UaW1lU2VyaWVzIsEBChNHZXRCcmVha2Rvd25SZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEi8KCWRpbWVuc2lvbhgEIAEoDjIcLnNhbmNoby5tb25pdG9yLnYxLkRpbWVuc2lvbhINCgVsaW1pdBgFIAEoDSJECgxCcmVha2Rvd25Sb3cSCwoDa2V5GAEgASgJEicKBXN0YXRzGAIgASgLMhguc2FuY2hvLm1vbml0b3IudjEuU3RhdHMiRQoUR2V0QnJlYWtkb3duUmVzcG9uc2USLQoEcm93cxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkJyZWFrZG93blJvdyJYChZHZXRDYXRhbG9nVXNhZ2VSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZSKkAQoQQ2F0YWxvZ0l0ZW1Vc2FnZRIwCgRraW5kGAEgASgOMiIuc2FuY2hvLm1vbml0b3IudjEuQ2F0YWxvZ0l0ZW1LaW5kEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKaW5fY2F0YWxvZxgEIAEoCBInCgVzdGF0cxgFIAEoCzIYLnNhbmNoby5tb25pdG9yLnYxLlN0YXRzIpUBChdHZXRDYXRhbG9nVXNhZ2VSZXNwb25zZRIwCgxjYXRhbG9nX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNhdGFsb2dfaGFzaBgCIAEoCRIyCgVpdGVtcxgDIAMoCzIjLnNhbmNoby5tb25pdG9yLnYxLkNhdGFsb2dJdGVtVXNhZ2UiagoZR2V0VG9vbFRyYW5zaXRpb25zUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFbGltaXQYAyABKA0iOQoOVG9vbFRyYW5zaXRpb24SDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCJUChpHZXRUb29sVHJhbnNpdGlvbnNSZXNwb25zZRI2Cgt0cmFuc2l0aW9ucxgBIAMoCzIhLnNhbmNoby5tb25pdG9yLnYxLlRvb2xUcmFuc2l0aW9uIpIBChdHZXRUb29sVXNhYmlsaXR5UmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USDQoFdG9vbHMYAyADKAkSGQoRZm9sbG93X3VwX3NlY29uZHMYBCABKA0SDQoFbGltaXQYBSABKA0iLwoNVXNhYmlsaXR5RmxhZxIMCgRraW5kGAEgASgJEhAKCHNldmVyaXR5GAIgASgJIuADCg1Ub29sVXNhYmlsaXR5EgwKBHRvb2wYASABKAkSDQoFY2FsbHMYAiABKAQSDgoGZXJyb3JzGAMgASgEEhYKDmludmFsaWRfcGFyYW1zGAQgASgEEhYKDmlucHV0X3JlcXVpcmVkGAUgASgEEhkKEWNhbGxzX2luX3Nlc3Npb25zGAYgASgEEhoKEmZhaWxlZF9pbl9zZXNzaW9ucxgHIAEoBBIPCgdyZXRyaWVzGAggASgEEhkKEXJldHJpZXNfcmVjb3ZlcmVkGAkgASgEEgwKBGhvcHMYCiABKAQSGwoTaW52YWxpZF9wYXJhbXNfcmF0ZRgLIAEoARIbChNpbnB1dF9yZXF1aXJlZF9yYXRlGAwgASgBEhIKCnJldHJ5X3JhdGUYDSABKAESEAoIaG9wX3JhdGUYDiABKAESGgoScmVzcG9uc2VfYnl0ZXNfcDUwGA8gASgBEhoKEnJlc3BvbnNlX2J5dGVzX3A5NRgQIAEoARIbChNyZXNwb25zZV90b2tlbnNfcDUwGBEgASgBEhsKE3Jlc3BvbnNlX3Rva2Vuc19wOTUYEiABKAESLwoFZmxhZ3MYEyADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Vc2FiaWxpdHlGbGFnIjIKB1Rvb2xIb3ASDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRINCgVjb3VudBgDIAEoBCLEAwoKVG9vbENoYW5nZRIMCgR0b29sGAEgASgJEigKBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2NoYW5nZWQYAyADKAkSFAoMY2F0YWxvZ19oYXNoGAQgASgJEh0KFXByZXZpb3VzX2NhdGFsb2dfaGFzaBgFIAEoCRIaChJkZXNjcmlwdGlvbl9iZWZvcmUYBiABKAkSGQoRZGVzY3JpcHRpb25fYWZ0ZXIYByABKAkSGwoTaW5wdXRfc2NoZW1hX2JlZm9yZRgIIAEoCRIaChJpbnB1dF9zY2hlbWFfYWZ0ZXIYCSABKAkSMgoMYmVmb3JlX3JhbmdlGAogASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjEKC2FmdGVyX3JhbmdlGAsgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEjAKBmJlZm9yZRgMIAEoCzIgLnNhbmNoby5tb25pdG9yLnYxLlRvb2xVc2FiaWxpdHkSLwoFYWZ0ZXIYDSABKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5IvEBChhHZXRUb29sVXNhYmlsaXR5UmVzcG9uc2USLwoFdG9vbHMYASADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5Ub29sVXNhYmlsaXR5Ei8KBXRvdGFsGAIgASgLMiAuc2FuY2hvLm1vbml0b3IudjEuVG9vbFVzYWJpbGl0eRIoCgRob3BzGAMgAygLMhouc2FuY2hvLm1vbml0b3IudjEuVG9vbEhvcBIuCgdjaGFuZ2VzGAQgAygLMh0uc2FuY2hvLm1vbml0b3IudjEuVG9vbENoYW5nZRIZChFmb2xsb3dfdXBfc2Vjb25kcxgFIAEoDSKmAQoRTGlzdEV2ZW50c1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEioKB2ZpbHRlcnMYAyADKAsyGS5zYW5jaG8ubW9uaXRvci52MS5GaWx0ZXISEQoJcGFnZV9zaXplGAQgASgNEhIKCnBhZ2VfdG9rZW4YBSABKAkiVwoSTGlzdEV2ZW50c1Jlc3BvbnNlEigKBmV2ZW50cxgBIAMoCzIYLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLdBgoFRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLaW5nZXN0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAQgASgBEg4KBm1ldGhvZBgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSKQoGc3RhdHVzGAcgASgOMhkuc2FuY2hvLm1jcC52MS5DYWxsU3RhdHVzEhcKCmVycm9yX2NvZGUYCCABKAVIAIgBARIVCg1lcnJvcl9tZXNzYWdlGAkgASgJEikKBmNsaWVudBgKIAEoCzIZLnNhbmNoby5tY3AudjEuQ2xpZW50SW5mbxIYChBwcm90b2NvbF92ZXJzaW9uGAsgASgJEisKCXRyYW5zcG9ydBgMIAEoDjIYLnNhbmNoby5tY3AudjEuVHJhbnNwb3J0EhAKCHRyYWNlX2lkGA0gASgJEhMKC3Nlc3Npb25fa2V5GA4gASgJEhUKDXJlcXVlc3RfYnl0ZXMYDyABKA0SFgoOcmVzcG9uc2VfYnl0ZXMYECABKA0SFgoOc2VydmVyX3ZlcnNpb24YESABKAkSEwoLaW5zdGFuY2VfaWQYEiABKAkSPAoKYXR0cmlidXRlcxgTIAMoCzIoLnNhbmNoby5tb25pdG9yLnYxLkV2ZW50LkF0dHJpYnV0ZXNFbnRyeRIWCg5hcmd1bWVudHNfanNvbhgUIAEoCRITCgtyZXN1bHRfanNvbhgVIAEoCRISCgp1c2VyX2FnZW50GBYgASgJEhcKD2NsaWVudF9pbmZlcnJlZBgXIAEoCBIPCgd1c2VyX2lkGBggASgJEhIKCmFjY291bnRfaWQYGSABKAkSNAoGdHJhaXRzGBogAygLMiQuc2FuY2hvLm1vbml0b3IudjEuRXZlbnQuVHJhaXRzRW50cnkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLQoLVHJhaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUINCgtfZXJyb3JfY29kZSKeAQoKU2Vzc2lvblJlZhIvCgRraW5kGAEgASgOMiEuc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvbktleUtpbmQSCwoDa2V5GAIgASgJEikKBXN0YXJ0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgNlbmQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIm8KFFNlc3Npb25PdXRjb21lQ291bnRzEhAKCHNlc3Npb25zGAEgASgEEg0KBWNsZWFuGAIgASgEEhIKCnN0cnVnZ2xpbmcYAyABKAQSEQoJYWJhbmRvbmVkGAQgASgEEg8KB29uZ29pbmcYBSABKAQi3AEKDFNlc3Npb25TdGF0cxI5CghvdXRjb21lcxgBIAEoCzInLnNhbmNoby5tb25pdG9yLnYxLlNlc3Npb25PdXRjb21lQ291bnRzEg0KBWNhbGxzGAIgASgEEhEKCWF2Z19jYWxscxgDIAEoARIRCglwNTBfY2FsbHMYBCABKA0SEQoJcDk1X2NhbGxzGAUgASgNEhcKD2F2Z19kdXJhdGlvbl9tcxgGIAEoARIXCg9wNTBfZHVyYXRpb25fbXMYByABKAESFwoPcDk1X2R1cmF0aW9uX21zGAggASgBIsIBChlHZXRTZXNzaW9uT3V0Y29tZXNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIqCgdmaWx0ZXJzGAMgAygLMhkuc2FuY2hvLm1vbml0b3IudjEuRmlsdGVyEhQKDHN0ZXBfc2Vjb25kcxgEIAEoDRINCgVsaW1pdBgFIAEoDRIUCgxpZGxlX3NlY29uZHMYBiABKA0iewoUU2Vzc2lvbk91dGNvbWVCdWNrZXQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOQoIb3V0Y29tZXMYAiABKAsyJy5zYW5jaG8ubW9uaXRvci52MS5TZXNzaW9uT3V0Y29tZUNvdW50cyJQChFTZXNzaW9uT3V0Y29tZVJvdxILCgNrZXkYASABKAkSLgoFc3RhdHMYAiABKAsyHy5zYW5jaG8ubW9uaXRvci52MS5TZXNzaW9uU3RhdHMiewoOU2Vzc2lvblRvb2xSb3cSDAoEdG9vbBgBIAEoCRIQCghzZXNzaW9ucxgCIAEoBBI2CgVlbmRlZBgDIAEoCzInLnNhbmNoby5tb25pdG9yLnYxLlNlc3Npb25PdXRjb21lQ291bnRzEhEKCXN0cnVnZ2xlZBgEIAEoBCLLAgoaR2V0U2Vzc2lvbk91dGNvbWVzUmVzcG9uc2USLwoGdG90YWxzGAEgASgLMh8uc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvblN0YXRzEhQKDHN0ZXBfc2Vjb25kcxgCIAEoDRI3CgZzZXJpZXMYAyADKAsyJy5zYW5jaG8ubW9uaXRvci52MS5TZXNzaW9uT3V0Y29tZUJ1Y2tldBI3CglieV9jbGllbnQYBCADKAsyJC5zYW5jaG8ubW9uaXRvci52MS5TZXNzaW9uT3V0Y29tZVJvdxIyCgdieV90b29sGAUgAygLMiEuc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvblRvb2xSb3cSFAoMaWRsZV9zZWNvbmRzGAYgASgNEhcKD3VuZ3JvdXBlZF9jYWxscxgHIAEoBBIRCgl0cnVuY2F0ZWQYCCABKAgi6QEKE0xpc3RTZXNzaW9uc1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEioKB2ZpbHRlcnMYAyADKAsyGS5zYW5jaG8ubW9uaXRvci52MS5GaWx0ZXISMwoIb3V0Y29tZXMYBCADKA4yIS5zYW5jaG8ubW9uaXRvci52MS5TZXNzaW9uT3V0Y29tZRIMCgR0b29sGAUgASgJEg0KBWxpbWl0GAYgASgNEhQKDGlkbGVfc2Vjb25kcxgHIAEoDSKKAwoOU2Vzc2lvblN1bW1hcnkSKgoDcmVmGAEgASgLMh0uc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvblJlZhIyCgdvdXRjb21lGAIgASgOMiEuc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvbk91dGNvbWUSMQoHc2lnbmFscxgDIAMoDjIgLnNhbmNoby5tb25pdG9yLnYxLlNlc3Npb25TaWduYWwSDQoFY2FsbHMYBCABKA0SEAoIZmFpbHVyZXMYBSABKA0SFgoOZGlzdGluY3RfdG9vbHMYBiABKA0SEwoLZHVyYXRpb25fbXMYByABKAESKQoGY2xpZW50GAggASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhIKCmZpcnN0X3Rvb2wYCSABKAkSEQoJbGFzdF90b29sGAogASgJEi4KC2xhc3Rfc3RhdHVzGAsgASgOMhkuc2FuY2hvLm1jcC52MS5DYWxsU3RhdHVzEhUKDXN0cnVnZ2xlX3Rvb2wYDCABKAkigwEKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEjMKCHNlc3Npb25zGAEgAygLMiEuc2FuY2hvLm1vbml0b3IudjEuU2Vzc2lvblN1bW1hcnkSDQoFdG90YWwYAiABKAQSEQoJdHJ1bmNhdGVkGAMgASgIEhQKDGlkbGVfc2Vjb25kcxgEIAEoDSJoChhMaXN0U2Vzc2lvbkV2ZW50c1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEioKA3JlZhgCIAEoCzIdLnNhbmNoby5tb25pdG9yLnYxLlNlc3Npb25SZWYSDQoFbGltaXQYAyABKA0iWAoZTGlzdFNlc3Npb25FdmVudHNSZXNwb25zZRIoCgZldmVudHMYASADKAsyGC5zYW5jaG8ubW9uaXRvci52MS5FdmVudBIRCgl0cnVuY2F0ZWQYAiABKAgqowIKCURpbWVuc2lvbhIZChVESU1FTlNJT05fVU5TUEVDSUZJRUQQABIUChBESU1FTlNJT05fTUVUSE9EEAESFAoQRElNRU5TSU9OX1RBUkdFVBACEhQKEERJTUVOU0lPTl9TVEFUVVMQAxIZChVESU1FTlNJT05fQ0xJRU5UX05BTUUQBBIcChhESU1FTlNJT05fQ0xJRU5UX1ZFUlNJT04QBRIeChpESU1FTlNJT05fUFJPVE9DT0xfVkVSU0lPThAGEhcKE0RJTUVOU0lPTl9UUkFOU1BPUlQQBxIcChhESU1FTlNJT05fU0VSVkVSX1ZFUlNJT04QCBISCg5ESU1FTlNJT05fVVNFUhAJEhUKEURJTUVOU0lPTl9BQ0NPVU5UEAoqjgEKD0NhdGFsb2dJdGVtS2luZBIhCh1DQVRBTE9HX0lURU1fS0lORF9VTlNQRUNJRklFRBAAEhoKFkNBVEFMT0dfSVRFTV9LSU5EX1RPT0wQARIcChhDQVRBTE9HX0lURU1fS0lORF9QUk9NUFQQAhIeChpDQVRBTE9HX0lURU1fS0lORF9SRVNPVVJDRRADKqgBCg5TZXNzaW9uT3V0Y29tZRIfChtTRVNTSU9OX09VVENPTUVfVU5TUEVDSUZJRUQQABIZChVTRVNTSU9OX09VVENPTUVfQ0xFQU4QARIeChpTRVNTSU9OX09VVENPTUVfU1RSVUdHTElORxACEh0KGVNFU1NJT05fT1VUQ09NRV9BQkFORE9ORUQQAxIbChdTRVNTSU9OX09VVENPTUVfT05HT0lORxAEKtMBCg1TZXNzaW9uU2lnbmFsEh4KGlNFU1NJT05fU0lHTkFMX1VOU1BFQ0lGSUVEEAASJAogU0VTU0lPTl9TSUdOQUxfUkVQRUFURURfRkFJTFVSRVMQARIXChNTRVNTSU9OX1NJR05BTF9MT09QEAISIAocU0VTU0lPTl9TSUdOQUxfTE9XX0RJVkVSU0lUWRADEhwKGFNFU1NJT05fU0lHTkFMX1JFQ09WRVJFRBAEEiMKH1NFU1NJT05fU0lHTkFMX0VOREVEX09OX0ZBSUxVUkUQBSqPAQoOU2Vzc2lvbktleUtpbmQSIAocU0VTU0lPTl9LRVlfS0lORF9VTlNQRUNJRklFRBAAEiAKHFNFU1NJT05fS0VZX0tJTkRfU0VTU0lPTl9LRVkQARIaChZTRVNTSU9OX0tFWV9LSU5EX1RSQUNFEAISHQoZU0VTU0lPTl9LRVlfS0lORF9JTlNUQU5DRRADMrIIChBBbmFseXRpY3NTZXJ2aWNlEl4KC0dldE92ZXJ2aWV3EiUuc2FuY2hvLm1vbml0b3IudjEuR2V0T3ZlcnZpZXdSZXF1ZXN0GiYuc2FuY2hvLm1vbml0b3IudjEuR2V0T3ZlcnZpZXdSZXNwb25zZSIAEmQKDUdldFRpbWVTZXJpZXMSJy5zYW5jaG8ubW9uaXRvci52MS5HZXRUaW1lU2VyaWVzUmVxdWVzdBooLnNhbmNoby5tb25pdG9yLnYxLkdldFRpbWVTZXJpZXNSZXNwb25zZSIAEmEKDEdldEJyZWFrZG93bhImLnNhbmNoby5tb25pdG9yLnYxLkdldEJyZWFrZG93blJlcXVlc3QaJy5zYW5jaG8ubW9uaXRvci52MS5HZXRCcmVha2Rvd25SZXNwb25zZSIAEmoKD0dldENhdGFsb2dVc2FnZRIpLnNhbmNoby5tb25pdG9yLnYxLkdldENhdGFsb2dVc2FnZVJlcXVlc3QaKi5zYW5jaG8ubW9uaXRvci52MS5HZXRDYXRhbG9nVXNhZ2VSZXNwb25zZSIAEnMKEkdldFRvb2xUcmFuc2l0aW9ucxIsLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xUcmFuc2l0aW9uc1JlcXVlc3QaLS5zYW5jaG8ubW9uaXRvci52MS5HZXRUb29sVHJhbnNpdGlvbnNSZXNwb25zZSIAEm0KEEdldFRvb2xVc2FiaWxpdHkSKi5zYW5jaG8ubW9uaXRvci52MS5HZXRUb29sVXNhYmlsaXR5UmVxdWVzdBorLnNhbmNoby5tb25pdG9yLnYxLkdldFRvb2xVc2FiaWxpdHlSZXNwb25zZSIAElsKCkxpc3RFdmVudHMSJC5zYW5jaG8ubW9uaXRvci52MS5MaXN0RXZlbnRzUmVxdWVzdBolLnNhbmNoby5tb25pdG9yLnYxLkxpc3RFdmVudHNSZXNwb25zZSIAEnMKEkdldFNlc3Npb25PdXRjb21lcxIsLnNhbmNoby5tb25pdG9yLnYxLkdldFNlc3Npb25PdXRjb21lc1JlcXVlc3QaLS5zYW5jaG8ubW9uaXRvci52MS5HZXRTZXNzaW9uT3V0Y29tZXNSZXNwb25zZSIAEmEKDExpc3RTZXNzaW9ucxImLnNhbmNoby5tb25pdG9yLnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaJy5zYW5jaG8ubW9uaXRvci52MS5MaXN0U2Vzc2lvbnNSZXNwb25zZSIAEnAKEUxpc3RTZXNzaW9uRXZlbnRzEisuc2FuY2hvLm1vbml0b3IudjEuTGlzdFNlc3Npb25FdmVudHNSZXF1ZXN0Giwuc2FuY2hvLm1vbml0b3IudjEuTGlzdFNlc3Npb25FdmVudHNSZXNwb25zZSIAQklaR2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL21vbml0b3IvdjE7bW9uaXRvcnYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_sancho_mcp_v1_mcp]);
 
 /**
  * @generated from message sancho.monitor.v1.TimeRange
@@ -1161,6 +1161,548 @@ export const EventSchema: GenMessage<Event> = /*@__PURE__*/
   messageDesc(file_sancho_monitor_v1_analytics, 26);
 
 /**
+ * Identifies a session: its key and the times of its first and last call.
+ *
+ * @generated from message sancho.monitor.v1.SessionRef
+ */
+export type SessionRef = Message<"sancho.monitor.v1.SessionRef"> & {
+  /**
+   * @generated from field: sancho.monitor.v1.SessionKeyKind kind = 1;
+   */
+  kind: SessionKeyKind;
+
+  /**
+   * @generated from field: string key = 2;
+   */
+  key: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp start = 3;
+   */
+  start?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp end = 4;
+   */
+  end?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionRef.
+ * Use `create(SessionRefSchema)` to create a new message.
+ */
+export const SessionRefSchema: GenMessage<SessionRef> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 27);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionOutcomeCounts
+ */
+export type SessionOutcomeCounts = Message<"sancho.monitor.v1.SessionOutcomeCounts"> & {
+  /**
+   * @generated from field: uint64 sessions = 1;
+   */
+  sessions: bigint;
+
+  /**
+   * @generated from field: uint64 clean = 2;
+   */
+  clean: bigint;
+
+  /**
+   * @generated from field: uint64 struggling = 3;
+   */
+  struggling: bigint;
+
+  /**
+   * @generated from field: uint64 abandoned = 4;
+   */
+  abandoned: bigint;
+
+  /**
+   * @generated from field: uint64 ongoing = 5;
+   */
+  ongoing: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionOutcomeCounts.
+ * Use `create(SessionOutcomeCountsSchema)` to create a new message.
+ */
+export const SessionOutcomeCountsSchema: GenMessage<SessionOutcomeCounts> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 28);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionStats
+ */
+export type SessionStats = Message<"sancho.monitor.v1.SessionStats"> & {
+  /**
+   * @generated from field: sancho.monitor.v1.SessionOutcomeCounts outcomes = 1;
+   */
+  outcomes?: SessionOutcomeCounts | undefined;
+
+  /**
+   * Calls in all sessions.
+   *
+   * @generated from field: uint64 calls = 2;
+   */
+  calls: bigint;
+
+  /**
+   * @generated from field: double avg_calls = 3;
+   */
+  avgCalls: number;
+
+  /**
+   * @generated from field: uint32 p50_calls = 4;
+   */
+  p50Calls: number;
+
+  /**
+   * @generated from field: uint32 p95_calls = 5;
+   */
+  p95Calls: number;
+
+  /**
+   * From the start of the first call to the end of the last.
+   *
+   * @generated from field: double avg_duration_ms = 6;
+   */
+  avgDurationMs: number;
+
+  /**
+   * @generated from field: double p50_duration_ms = 7;
+   */
+  p50DurationMs: number;
+
+  /**
+   * @generated from field: double p95_duration_ms = 8;
+   */
+  p95DurationMs: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionStats.
+ * Use `create(SessionStatsSchema)` to create a new message.
+ */
+export const SessionStatsSchema: GenMessage<SessionStats> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 29);
+
+/**
+ * @generated from message sancho.monitor.v1.GetSessionOutcomesRequest
+ */
+export type GetSessionOutcomesRequest = Message<"sancho.monitor.v1.GetSessionOutcomesRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange range = 2;
+   */
+  range?: TimeRange | undefined;
+
+  /**
+   * Only dimensions that are constant within a session: client name/version, protocol
+   * version, transport, server version.
+   *
+   * @generated from field: repeated sancho.monitor.v1.Filter filters = 3;
+   */
+  filters: Filter[];
+
+  /**
+   * Bucket size of the series in seconds. 0 = chosen automatically. Minimum 60.
+   *
+   * @generated from field: uint32 step_seconds = 4;
+   */
+  stepSeconds: number;
+
+  /**
+   * Rows per breakdown (clients, tools). Default 10, max 100.
+   *
+   * @generated from field: uint32 limit = 5;
+   */
+  limit: number;
+
+  /**
+   * Idle window in seconds. 0 = default (1800). Between 60 and 86400.
+   *
+   * @generated from field: uint32 idle_seconds = 6;
+   */
+  idleSeconds: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetSessionOutcomesRequest.
+ * Use `create(GetSessionOutcomesRequestSchema)` to create a new message.
+ */
+export const GetSessionOutcomesRequestSchema: GenMessage<GetSessionOutcomesRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 30);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionOutcomeBucket
+ */
+export type SessionOutcomeBucket = Message<"sancho.monitor.v1.SessionOutcomeBucket"> & {
+  /**
+   * Sessions are counted in the bucket of their first call.
+   *
+   * @generated from field: google.protobuf.Timestamp time = 1;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * @generated from field: sancho.monitor.v1.SessionOutcomeCounts outcomes = 2;
+   */
+  outcomes?: SessionOutcomeCounts | undefined;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionOutcomeBucket.
+ * Use `create(SessionOutcomeBucketSchema)` to create a new message.
+ */
+export const SessionOutcomeBucketSchema: GenMessage<SessionOutcomeBucket> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 31);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionOutcomeRow
+ */
+export type SessionOutcomeRow = Message<"sancho.monitor.v1.SessionOutcomeRow"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.SessionStats stats = 2;
+   */
+  stats?: SessionStats | undefined;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionOutcomeRow.
+ * Use `create(SessionOutcomeRowSchema)` to create a new message.
+ */
+export const SessionOutcomeRowSchema: GenMessage<SessionOutcomeRow> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 32);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionToolRow
+ */
+export type SessionToolRow = Message<"sancho.monitor.v1.SessionToolRow"> & {
+  /**
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * Sessions that called the tool.
+   *
+   * @generated from field: uint64 sessions = 2;
+   */
+  sessions: bigint;
+
+  /**
+   * Sessions whose last call was this tool, by outcome: "abandoned" counts the sessions
+   * the agent gave up on right after this tool failed.
+   *
+   * @generated from field: sancho.monitor.v1.SessionOutcomeCounts ended = 3;
+   */
+  ended?: SessionOutcomeCounts | undefined;
+
+  /**
+   * Struggling or abandoned sessions in which this tool failed repeatedly or looped.
+   *
+   * @generated from field: uint64 struggled = 4;
+   */
+  struggled: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionToolRow.
+ * Use `create(SessionToolRowSchema)` to create a new message.
+ */
+export const SessionToolRowSchema: GenMessage<SessionToolRow> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 33);
+
+/**
+ * @generated from message sancho.monitor.v1.GetSessionOutcomesResponse
+ */
+export type GetSessionOutcomesResponse = Message<"sancho.monitor.v1.GetSessionOutcomesResponse"> & {
+  /**
+   * @generated from field: sancho.monitor.v1.SessionStats totals = 1;
+   */
+  totals?: SessionStats | undefined;
+
+  /**
+   * @generated from field: uint32 step_seconds = 2;
+   */
+  stepSeconds: number;
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.SessionOutcomeBucket series = 3;
+   */
+  series: SessionOutcomeBucket[];
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.SessionOutcomeRow by_client = 4;
+   */
+  byClient: SessionOutcomeRow[];
+
+  /**
+   * Ordered by abandoned endings, then struggles, then sessions.
+   *
+   * @generated from field: repeated sancho.monitor.v1.SessionToolRow by_tool = 5;
+   */
+  byTool: SessionToolRow[];
+
+  /**
+   * @generated from field: uint32 idle_seconds = 6;
+   */
+  idleSeconds: number;
+
+  /**
+   * Calls in the range that could not be grouped into sessions (no session_key, no trace_id,
+   * not stdio). They are not in any count above.
+   *
+   * @generated from field: uint64 ungrouped_calls = 7;
+   */
+  ungroupedCalls: bigint;
+
+  /**
+   * True when the range held more calls than are analysed in one request; the result
+   * covers part of the sessions.
+   *
+   * @generated from field: bool truncated = 8;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetSessionOutcomesResponse.
+ * Use `create(GetSessionOutcomesResponseSchema)` to create a new message.
+ */
+export const GetSessionOutcomesResponseSchema: GenMessage<GetSessionOutcomesResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 34);
+
+/**
+ * @generated from message sancho.monitor.v1.ListSessionsRequest
+ */
+export type ListSessionsRequest = Message<"sancho.monitor.v1.ListSessionsRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange range = 2;
+   */
+  range?: TimeRange | undefined;
+
+  /**
+   * As in GetSessionOutcomesRequest.
+   *
+   * @generated from field: repeated sancho.monitor.v1.Filter filters = 3;
+   */
+  filters: Filter[];
+
+  /**
+   * Only sessions with one of these outcomes. Empty = all.
+   *
+   * @generated from field: repeated sancho.monitor.v1.SessionOutcome outcomes = 4;
+   */
+  outcomes: SessionOutcome[];
+
+  /**
+   * Only sessions that called this tool (or prompt/resource).
+   *
+   * @generated from field: string tool = 5;
+   */
+  tool: string;
+
+  /**
+   * Default 50, max 500.
+   *
+   * @generated from field: uint32 limit = 6;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: uint32 idle_seconds = 7;
+   */
+  idleSeconds: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ListSessionsRequest.
+ * Use `create(ListSessionsRequestSchema)` to create a new message.
+ */
+export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 35);
+
+/**
+ * @generated from message sancho.monitor.v1.SessionSummary
+ */
+export type SessionSummary = Message<"sancho.monitor.v1.SessionSummary"> & {
+  /**
+   * @generated from field: sancho.monitor.v1.SessionRef ref = 1;
+   */
+  ref?: SessionRef | undefined;
+
+  /**
+   * @generated from field: sancho.monitor.v1.SessionOutcome outcome = 2;
+   */
+  outcome: SessionOutcome;
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.SessionSignal signals = 3;
+   */
+  signals: SessionSignal[];
+
+  /**
+   * @generated from field: uint32 calls = 4;
+   */
+  calls: number;
+
+  /**
+   * @generated from field: uint32 failures = 5;
+   */
+  failures: number;
+
+  /**
+   * @generated from field: uint32 distinct_tools = 6;
+   */
+  distinctTools: number;
+
+  /**
+   * @generated from field: double duration_ms = 7;
+   */
+  durationMs: number;
+
+  /**
+   * Client of the first call.
+   *
+   * @generated from field: sancho.mcp.v1.ClientInfo client = 8;
+   */
+  client?: ClientInfo | undefined;
+
+  /**
+   * @generated from field: string first_tool = 9;
+   */
+  firstTool: string;
+
+  /**
+   * @generated from field: string last_tool = 10;
+   */
+  lastTool: string;
+
+  /**
+   * @generated from field: sancho.mcp.v1.CallStatus last_status = 11;
+   */
+  lastStatus: CallStatus;
+
+  /**
+   * The tool behind REPEATED_FAILURES or LOOP, if any.
+   *
+   * @generated from field: string struggle_tool = 12;
+   */
+  struggleTool: string;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.SessionSummary.
+ * Use `create(SessionSummarySchema)` to create a new message.
+ */
+export const SessionSummarySchema: GenMessage<SessionSummary> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 36);
+
+/**
+ * @generated from message sancho.monitor.v1.ListSessionsResponse
+ */
+export type ListSessionsResponse = Message<"sancho.monitor.v1.ListSessionsResponse"> & {
+  /**
+   * @generated from field: repeated sancho.monitor.v1.SessionSummary sessions = 1;
+   */
+  sessions: SessionSummary[];
+
+  /**
+   * Sessions matching the request before the limit.
+   *
+   * @generated from field: uint64 total = 2;
+   */
+  total: bigint;
+
+  /**
+   * @generated from field: bool truncated = 3;
+   */
+  truncated: boolean;
+
+  /**
+   * @generated from field: uint32 idle_seconds = 4;
+   */
+  idleSeconds: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ListSessionsResponse.
+ * Use `create(ListSessionsResponseSchema)` to create a new message.
+ */
+export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 37);
+
+/**
+ * @generated from message sancho.monitor.v1.ListSessionEventsRequest
+ */
+export type ListSessionEventsRequest = Message<"sancho.monitor.v1.ListSessionEventsRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.SessionRef ref = 2;
+   */
+  ref?: SessionRef | undefined;
+
+  /**
+   * Default 500, max 1000.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ListSessionEventsRequest.
+ * Use `create(ListSessionEventsRequestSchema)` to create a new message.
+ */
+export const ListSessionEventsRequestSchema: GenMessage<ListSessionEventsRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 38);
+
+/**
+ * @generated from message sancho.monitor.v1.ListSessionEventsResponse
+ */
+export type ListSessionEventsResponse = Message<"sancho.monitor.v1.ListSessionEventsResponse"> & {
+  /**
+   * All requests of the session's key between its first and last call (including methods
+   * that do not count as calls, such as tools/list), oldest first.
+   *
+   * @generated from field: repeated sancho.monitor.v1.Event events = 1;
+   */
+  events: Event[];
+
+  /**
+   * @generated from field: bool truncated = 2;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ListSessionEventsResponse.
+ * Use `create(ListSessionEventsResponseSchema)` to create a new message.
+ */
+export const ListSessionEventsResponseSchema: GenMessage<ListSessionEventsResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_analytics, 39);
+
+/**
  * @generated from enum sancho.monitor.v1.Dimension
  */
 export enum Dimension {
@@ -1266,6 +1808,145 @@ export const CatalogItemKindSchema: GenEnum<CatalogItemKind> = /*@__PURE__*/
   enumDesc(file_sancho_monitor_v1_analytics, 1);
 
 /**
+ * Outcome of a session, a proxy for whether the agent got what it needed.
+ *
+ * @generated from enum sancho.monitor.v1.SessionOutcome
+ */
+export enum SessionOutcome {
+  /**
+   * @generated from enum value: SESSION_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * No failures, or failures the agent recovered from without struggling.
+   *
+   * @generated from enum value: SESSION_OUTCOME_CLEAN = 1;
+   */
+  CLEAN = 1,
+
+  /**
+   * Repeated failures of a tool, loops or many calls for few tools; did not end on a failure.
+   *
+   * @generated from enum value: SESSION_OUTCOME_STRUGGLING = 2;
+   */
+  STRUGGLING = 2,
+
+  /**
+   * The last call failed, timed out or was cancelled, and no call followed within the idle window.
+   *
+   * @generated from enum value: SESSION_OUTCOME_ABANDONED = 3;
+   */
+  ABANDONED = 3,
+
+  /**
+   * The idle window had not passed after the last call by the end of the range: not classified yet.
+   *
+   * @generated from enum value: SESSION_OUTCOME_ONGOING = 4;
+   */
+  ONGOING = 4,
+}
+
+/**
+ * Describes the enum sancho.monitor.v1.SessionOutcome.
+ */
+export const SessionOutcomeSchema: GenEnum<SessionOutcome> = /*@__PURE__*/
+  enumDesc(file_sancho_monitor_v1_analytics, 2);
+
+/**
+ * Why a session was classified as it was; several can hold.
+ *
+ * @generated from enum sancho.monitor.v1.SessionSignal
+ */
+export enum SessionSignal {
+  /**
+   * @generated from enum value: SESSION_SIGNAL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * One tool failed at least 3 times.
+   *
+   * @generated from enum value: SESSION_SIGNAL_REPEATED_FAILURES = 1;
+   */
+  REPEATED_FAILURES = 1,
+
+  /**
+   * The same tool was called at least 8 times in a row.
+   *
+   * @generated from enum value: SESSION_SIGNAL_LOOP = 2;
+   */
+  LOOP = 2,
+
+  /**
+   * At least 20 calls for at most 2 distinct tools.
+   *
+   * @generated from enum value: SESSION_SIGNAL_LOW_DIVERSITY = 3;
+   */
+  LOW_DIVERSITY = 3,
+
+  /**
+   * A failure was followed by a successful call.
+   *
+   * @generated from enum value: SESSION_SIGNAL_RECOVERED = 4;
+   */
+  RECOVERED = 4,
+
+  /**
+   * The last call failed, timed out or was cancelled.
+   *
+   * @generated from enum value: SESSION_SIGNAL_ENDED_ON_FAILURE = 5;
+   */
+  ENDED_ON_FAILURE = 5,
+}
+
+/**
+ * Describes the enum sancho.monitor.v1.SessionSignal.
+ */
+export const SessionSignalSchema: GenEnum<SessionSignal> = /*@__PURE__*/
+  enumDesc(file_sancho_monitor_v1_analytics, 3);
+
+/**
+ * What grouped the calls of a session.
+ *
+ * @generated from enum sancho.monitor.v1.SessionKeyKind
+ */
+export enum SessionKeyKind {
+  /**
+   * @generated from enum value: SESSION_KEY_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The SDK's session_key (old Mcp-Session-Id, task handle or SDK heuristic).
+   *
+   * @generated from enum value: SESSION_KEY_KIND_SESSION_KEY = 1;
+   */
+  SESSION_KEY = 1,
+
+  /**
+   * The trace id from _meta.traceparent (calls without a session_key).
+   *
+   * @generated from enum value: SESSION_KEY_KIND_TRACE = 2;
+   */
+  TRACE = 2,
+
+  /**
+   * The server instance of a stdio server, which serves exactly one client (calls with
+   * neither session_key nor trace_id).
+   *
+   * @generated from enum value: SESSION_KEY_KIND_INSTANCE = 3;
+   */
+  INSTANCE = 3,
+}
+
+/**
+ * Describes the enum sancho.monitor.v1.SessionKeyKind.
+ */
+export const SessionKeyKindSchema: GenEnum<SessionKeyKind> = /*@__PURE__*/
+  enumDesc(file_sancho_monitor_v1_analytics, 4);
+
+/**
  * Historical MCP analytics for one MCP server.
  *
  * @generated from service sancho.monitor.v1.AnalyticsService
@@ -1342,6 +2023,37 @@ export const AnalyticsService: GenService<{
     methodKind: "unary";
     input: typeof ListEventsRequestSchema;
     output: typeof ListEventsResponseSchema;
+  },
+  /**
+   * Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
+   * time, per client and per tool (ADR 0014).
+   *
+   * @generated from rpc sancho.monitor.v1.AnalyticsService.GetSessionOutcomes
+   */
+  getSessionOutcomes: {
+    methodKind: "unary";
+    input: typeof GetSessionOutcomesRequestSchema;
+    output: typeof GetSessionOutcomesResponseSchema;
+  },
+  /**
+   * Individual classified sessions, most recently active first.
+   *
+   * @generated from rpc sancho.monitor.v1.AnalyticsService.ListSessions
+   */
+  listSessions: {
+    methodKind: "unary";
+    input: typeof ListSessionsRequestSchema;
+    output: typeof ListSessionsResponseSchema;
+  },
+  /**
+   * The events of one session (from ListSessions), oldest first.
+   *
+   * @generated from rpc sancho.monitor.v1.AnalyticsService.ListSessionEvents
+   */
+  listSessionEvents: {
+    methodKind: "unary";
+    input: typeof ListSessionEventsRequestSchema;
+    output: typeof ListSessionEventsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sancho_monitor_v1_analytics, 0);

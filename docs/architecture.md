@@ -122,7 +122,9 @@ One row per completed request. Status values: `ok`, `tool_error` (`isError: true
 
 Sessions: MCP 2026-07-28 has no protocol sessions, so tool sequences group calls by the
 SDK-provided `session_key` (old `Mcp-Session-Id`, task handle, or SDK heuristic), else by
-`trace_id` (from `_meta.traceparent`).
+`trace_id` (from `_meta.traceparent`). Session outcomes ([ADR 0014](adr/0014-session-outcomes.md)) also
+group stdio calls without either key by server instance, split groups after an idle gap (30 min
+by default) and classify each session as clean, struggling, abandoned or ongoing at query time.
 
 ## Security notes
 

@@ -25,6 +25,13 @@ service AnalyticsService {
   rpc GetToolUsability(GetToolUsabilityRequest) returns (GetToolUsabilityResponse) {}
   // Raw events, newest first.
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {}
+  // Agent sessions classified by outcome (clean, struggling, abandoned), with the mix over
+  // time, per client and per tool (ADR 0014).
+  rpc GetSessionOutcomes(GetSessionOutcomesRequest) returns (GetSessionOutcomesResponse) {}
+  // Individual classified sessions, most recently active first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {}
+  // The events of one session (from ListSessions), oldest first.
+  rpc ListSessionEvents(ListSessionEventsRequest) returns (ListSessionEventsResponse) {}
 }
 
 message TimeRange {
@@ -341,4 +348,183 @@ message Event {
   string user_id = 24;
   string account_id = 25;
   map<string, string> traits = 26;
+}
+
+// Sessions (ADR 0014).
+//
+// Calls (tools/call, prompts/get, resources/read) are grouped by session_key, else trace_id,
+// else (stdio only) the server instance, and split where no call arrived for the idle window.
+
+// Outcome of a session, a proxy for whether the agent got what it needed.
+enum SessionOutcome {
+  SESSION_OUTCOME_UNSPECIFIED = 0;
+  // No failures, or failures the agent recovered from without struggling.
+  SESSION_OUTCOME_CLEAN = 1;
+  // Repeated failures of a tool, loops or many calls for few tools; did not end on a failure.
+  SESSION_OUTCOME_STRUGGLING = 2;
+  // The last call failed, timed out or was cancelled, and no call followed within the idle window.
+  SESSION_OUTCOME_ABANDONED = 3;
+  // The idle window had not passed after the last call by the end of the range: not classified yet.
+  SESSION_OUTCOME_ONGOING = 4;
+}
+
+// Why a session was classified as it was; several can hold.
+enum SessionSignal {
+  SESSION_SIGNAL_UNSPECIFIED = 0;
+  // One tool failed at least 3 times.
+  SESSION_SIGNAL_REPEATED_FAILURES = 1;
+  // The same tool was called at least 8 times in a row.
+  SESSION_SIGNAL_LOOP = 2;
+  // At least 20 calls for at most 2 distinct tools.
+  SESSION_SIGNAL_LOW_DIVERSITY = 3;
+  // A failure was followed by a successful call.
+  SESSION_SIGNAL_RECOVERED = 4;
+  // The last call failed, timed out or was cancelled.
+  SESSION_SIGNAL_ENDED_ON_FAILURE = 5;
+}
+
+// What grouped the calls of a session.
+enum SessionKeyKind {
+  SESSION_KEY_KIND_UNSPECIFIED = 0;
+  // The SDK's session_key (old Mcp-Session-Id, task handle or SDK heuristic).
+  SESSION_KEY_KIND_SESSION_KEY = 1;
+  // The trace id from _meta.traceparent (calls without a session_key).
+  SESSION_KEY_KIND_TRACE = 2;
+  // The server instance of a stdio server, which serves exactly one client (calls with
+  // neither session_key nor trace_id).
+  SESSION_KEY_KIND_INSTANCE = 3;
+}
+
+// Identifies a session: its key and the times of its first and last call.
+message SessionRef {
+  SessionKeyKind kind = 1;
+  string key = 2;
+  google.protobuf.Timestamp start = 3;
+  google.protobuf.Timestamp end = 4;
+}
+
+message SessionOutcomeCounts {
+  uint64 sessions = 1;
+  uint64 clean = 2;
+  uint64 struggling = 3;
+  uint64 abandoned = 4;
+  uint64 ongoing = 5;
+}
+
+message SessionStats {
+  SessionOutcomeCounts outcomes = 1;
+  // Calls in all sessions.
+  uint64 calls = 2;
+  double avg_calls = 3;
+  uint32 p50_calls = 4;
+  uint32 p95_calls = 5;
+  // From the start of the first call to the end of the last.
+  double avg_duration_ms = 6;
+  double p50_duration_ms = 7;
+  double p95_duration_ms = 8;
+}
+
+message GetSessionOutcomesRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only dimensions that are constant within a session: client name/version, protocol
+  // version, transport, server version.
+  repeated Filter filters = 3;
+  // Bucket size of the series in seconds. 0 = chosen automatically. Minimum 60.
+  uint32 step_seconds = 4;
+  // Rows per breakdown (clients, tools). Default 10, max 100.
+  uint32 limit = 5;
+  // Idle window in seconds. 0 = default (1800). Between 60 and 86400.
+  uint32 idle_seconds = 6;
+}
+
+message SessionOutcomeBucket {
+  // Sessions are counted in the bucket of their first call.
+  google.protobuf.Timestamp time = 1;
+  SessionOutcomeCounts outcomes = 2;
+}
+
+message SessionOutcomeRow {
+  string key = 1;
+  SessionStats stats = 2;
+}
+
+message SessionToolRow {
+  string tool = 1;
+  // Sessions that called the tool.
+  uint64 sessions = 2;
+  // Sessions whose last call was this tool, by outcome: "abandoned" counts the sessions
+  // the agent gave up on right after this tool failed.
+  SessionOutcomeCounts ended = 3;
+  // Struggling or abandoned sessions in which this tool failed repeatedly or looped.
+  uint64 struggled = 4;
+}
+
+message GetSessionOutcomesResponse {
+  SessionStats totals = 1;
+  uint32 step_seconds = 2;
+  repeated SessionOutcomeBucket series = 3;
+  repeated SessionOutcomeRow by_client = 4;
+  // Ordered by abandoned endings, then struggles, then sessions.
+  repeated SessionToolRow by_tool = 5;
+  uint32 idle_seconds = 6;
+  // Calls in the range that could not be grouped into sessions (no session_key, no trace_id,
+  // not stdio). They are not in any count above.
+  uint64 ungrouped_calls = 7;
+  // True when the range held more calls than are analysed in one request; the result
+  // covers part of the sessions.
+  bool truncated = 8;
+}
+
+message ListSessionsRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // As in GetSessionOutcomesRequest.
+  repeated Filter filters = 3;
+  // Only sessions with one of these outcomes. Empty = all.
+  repeated SessionOutcome outcomes = 4;
+  // Only sessions that called this tool (or prompt/resource).
+  string tool = 5;
+  // Default 50, max 500.
+  uint32 limit = 6;
+  uint32 idle_seconds = 7;
+}
+
+message SessionSummary {
+  SessionRef ref = 1;
+  SessionOutcome outcome = 2;
+  repeated SessionSignal signals = 3;
+  uint32 calls = 4;
+  uint32 failures = 5;
+  uint32 distinct_tools = 6;
+  double duration_ms = 7;
+  // Client of the first call.
+  sancho.mcp.v1.ClientInfo client = 8;
+  string first_tool = 9;
+  string last_tool = 10;
+  sancho.mcp.v1.CallStatus last_status = 11;
+  // The tool behind REPEATED_FAILURES or LOOP, if any.
+  string struggle_tool = 12;
+}
+
+message ListSessionsResponse {
+  repeated SessionSummary sessions = 1;
+  // Sessions matching the request before the limit.
+  uint64 total = 2;
+  bool truncated = 3;
+  uint32 idle_seconds = 4;
+}
+
+message ListSessionEventsRequest {
+  string server_id = 1;
+  SessionRef ref = 2;
+  // Default 500, max 1000.
+  uint32 limit = 3;
+}
+
+message ListSessionEventsResponse {
+  // All requests of the session's key between its first and last call (including methods
+  // that do not count as calls, such as tools/list), oldest first.
+  repeated Event events = 1;
+  bool truncated = 2;
 }
