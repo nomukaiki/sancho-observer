@@ -107,7 +107,7 @@ export function Overview({ serverId }: { serverId: string }) {
         </Card>
       </div>
 
-      <div className="grid cols-2">
+      <div className="grid cols-4">
         <Card title="Tools" hint="tools/call · click to filter" flush>
           <BarList keyLabel="Tool" rows={tools.data?.rows ?? []} onSelect={add(Dimension.TARGET)} empty="No tool calls in range" />
         </Card>

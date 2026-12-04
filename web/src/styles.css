@@ -163,11 +163,16 @@ h3 { font: 600 11.5px var(--mono); margin: 0 0 8px; color: var(--text-muted); te
 .theme-switch button { padding: 5px 8px; }
 .theme-switch svg { display: block; }
 .topbar .spacer { flex: 1; }
-main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+/* Fill the window like the top bar does, capped so lines and charts stay readable on very wide screens. */
+main { max-width: 1920px; margin: 0 auto; padding: 24px 24px 64px; }
 .page-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head .sub { color: var(--text-secondary); }
 .grid { display: grid; gap: 16px; }
-.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+/* Two columns at most (one when narrow), so pairs stay pairs on wide screens. */
+.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 480px), calc((100% - 16px) / 2)), 1fr)); }
+/* Four cards: one row of four on wide screens, two by two below that, stacked on phones. */
+.grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1880px) { .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .grid.tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .card { position: relative; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); min-width: 0; }
 .card.flush { padding: 0; overflow: hidden; }
@@ -284,8 +289,9 @@ tr.fresh td { animation: fresh 1.2s ease-out; }
 
 @media (max-width: 640px) {
   .topbar { padding: 0 16px; gap: 10px; }
+  main { padding-left: 16px; padding-right: 16px; }
   .brand span { display: none; }
-  .grid.cols-2 { grid-template-columns: 1fr; }
+  .grid.cols-2, .grid.cols-4 { grid-template-columns: 1fr; }
   .barlist .bar-cell { display: none; }
 }
 
