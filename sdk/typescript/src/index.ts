@@ -1,4 +1,6 @@
-export { instrument, defaultClient, flush, shutdown, type InstrumentOptions } from './instrument.js';
+export { instrument, defaultClient, feedback, flush, shutdown, type InstrumentOptions } from './instrument.js';
+export { currentEventId, type FeedbackInput } from './feedback.js';
+export { capabilityKeys } from './capabilities.js';
 export { SanchoClient, SanchoClient as Client } from './client.js';
 export type { ClientOptions } from './config.js';
 export {
@@ -20,8 +22,12 @@ export type {
   CatalogSnapshot,
   CatalogTool,
   ClientInfo,
+  ExportFeedbackRequest,
+  ExportFeedbackResponse,
   ExportRequest,
   ExportResponse,
+  Feedback,
+  FeedbackRating,
   McpEvent,
   Payload,
   Resource,

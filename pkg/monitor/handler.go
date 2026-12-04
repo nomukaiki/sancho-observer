@@ -82,7 +82,7 @@ type Options struct {
 	InvitationURL func(id uuid.UUID) string
 }
 
-// NewHandler returns the monitor API: ServerService, AnalyticsService, LiveService,
+// NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, LiveService,
 // SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
@@ -102,6 +102,7 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(monitorv1connect.NewServerServiceHandler(NewServerService(o.Postgres, o.ClickHouse, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(NewAnalyticsService(o.ClickHouse), opts...))
+	mux.Handle(monitorv1connect.NewSignalsServiceHandler(NewSignalsService(o.ClickHouse), opts...))
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))

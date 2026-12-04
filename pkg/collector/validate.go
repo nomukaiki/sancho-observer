@@ -68,6 +68,10 @@ type Row struct {
 	UserID    string
 	AccountID string
 	Traits    map[string]string
+	// ClientCapabilities are normalized capability keys (ADR 0015); ClientCapabilitiesKnown
+	// is false when the SDK could not see the client's capabilities.
+	ClientCapabilities      []string
+	ClientCapabilitiesKnown bool
 }
 
 // ToRow validates and normalizes one event. It returns an error for events that must be
@@ -114,6 +118,7 @@ func ToRow(e *collectorv1.McpEvent, now time.Time) (Row, error) {
 		AccountID:        identity(e.GetAccountId()),
 		Traits:           Traits(e.GetTraits()),
 	}
+	r.ClientCapabilities, r.ClientCapabilitiesKnown = Capabilities(e.GetClientCapabilities(), e.GetClientCapabilitiesKnown())
 	if e.ErrorCode != nil {
 		c := e.GetErrorCode()
 		r.ErrorCode = &c

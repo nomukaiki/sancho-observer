@@ -50,6 +50,9 @@ const (
 const (
 	// CollectorServiceExportProcedure is the fully-qualified name of the CollectorService's Export RPC.
 	CollectorServiceExportProcedure = "/sancho.collector.v1.CollectorService/Export"
+	// CollectorServiceExportFeedbackProcedure is the fully-qualified name of the CollectorService's
+	// ExportFeedback RPC.
+	CollectorServiceExportFeedbackProcedure = "/sancho.collector.v1.CollectorService/ExportFeedback"
 )
 
 // CollectorServiceClient is a client for the sancho.collector.v1.CollectorService service.
@@ -63,6 +66,10 @@ type CollectorServiceClient interface {
 	//	resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
 	//	unavailable         transient; retry with backoff
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	// Export a batch of outcome feedback reported by the MCP server author's code (ADR 0015).
+	// Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
+	// answer `unimplemented`: SDKs drop the batch.
+	ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error)
 }
 
 // NewCollectorServiceClient constructs a client for the sancho.collector.v1.CollectorService
@@ -82,17 +89,29 @@ func NewCollectorServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(collectorServiceMethods.ByName("Export")),
 			connect.WithClientOptions(opts...),
 		),
+		exportFeedback: connect.NewClient[v1.ExportFeedbackRequest, v1.ExportFeedbackResponse](
+			httpClient,
+			baseURL+CollectorServiceExportFeedbackProcedure,
+			connect.WithSchema(collectorServiceMethods.ByName("ExportFeedback")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // collectorServiceClient implements CollectorServiceClient.
 type collectorServiceClient struct {
-	export *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	export         *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	exportFeedback *connect.Client[v1.ExportFeedbackRequest, v1.ExportFeedbackResponse]
 }
 
 // Export calls sancho.collector.v1.CollectorService.Export.
 func (c *collectorServiceClient) Export(ctx context.Context, req *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error) {
 	return c.export.CallUnary(ctx, req)
+}
+
+// ExportFeedback calls sancho.collector.v1.CollectorService.ExportFeedback.
+func (c *collectorServiceClient) ExportFeedback(ctx context.Context, req *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error) {
+	return c.exportFeedback.CallUnary(ctx, req)
 }
 
 // CollectorServiceHandler is an implementation of the sancho.collector.v1.CollectorService service.
@@ -106,6 +125,10 @@ type CollectorServiceHandler interface {
 	//	resource_exhausted  over limits; retry after ExportResponse/Retry-After backoff
 	//	unavailable         transient; retry with backoff
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	// Export a batch of outcome feedback reported by the MCP server author's code (ADR 0015).
+	// Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
+	// answer `unimplemented`: SDKs drop the batch.
+	ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error)
 }
 
 // NewCollectorServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -121,10 +144,18 @@ func NewCollectorServiceHandler(svc CollectorServiceHandler, opts ...connect.Han
 		connect.WithSchema(collectorServiceMethods.ByName("Export")),
 		connect.WithHandlerOptions(opts...),
 	)
+	collectorServiceExportFeedbackHandler := connect.NewUnaryHandler(
+		CollectorServiceExportFeedbackProcedure,
+		svc.ExportFeedback,
+		connect.WithSchema(collectorServiceMethods.ByName("ExportFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/sancho.collector.v1.CollectorService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CollectorServiceExportProcedure:
 			collectorServiceExportHandler.ServeHTTP(w, r)
+		case CollectorServiceExportFeedbackProcedure:
+			collectorServiceExportFeedbackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -136,4 +167,8 @@ type UnimplementedCollectorServiceHandler struct{}
 
 func (UnimplementedCollectorServiceHandler) Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.collector.v1.CollectorService.Export is not implemented"))
+}
+
+func (UnimplementedCollectorServiceHandler) ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.collector.v1.CollectorService.ExportFeedback is not implemented"))
 }

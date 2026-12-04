@@ -4,6 +4,8 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - User and account context (ADR 0012): `Options.Identify` (resolver called per request, e.g.
@@ -11,6 +13,11 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
   `Event.AccountID`, `Event.Traits` for `Record`. Ids are hashed by default (`HashIdentity`,
   HMAC-SHA256 with `Options.IdentitySalt` / `SANCHO_IDENTITY_SALT`); `HashIdentities: Bool(false)`
   sends raw ids. Nothing is captured unless the server sets it.
+- Client capabilities on every event (`Event.ClientCapabilities`, sent as `clientCapabilities` /
+  `clientCapabilitiesKnown`): keys from `_meta["io.modelcontextprotocol/clientCapabilities"]`
+  (2026-07-28) or `initialize` (ADR 0015). `CapabilityKeys` is exported.
+- `Client.Feedback` reports outcome feedback through `CollectorService/ExportFeedback`;
+  `EventID(ctx)` gives the event id of the request being handled.
 - `Event.UserAgent`: the middleware records the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
 
 ## [0.1.0]

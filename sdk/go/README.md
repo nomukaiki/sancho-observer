@@ -125,6 +125,9 @@ One event per MCP request, sent when the response is ready:
 - start time and duration
 - client name and version (from `_meta` on 2026-07-28, from `initialize` on 2025-11-25) and
   protocol version
+- the client's capabilities as keys (`elicitation`, `elicitation.url`, `sampling`, `roots`,
+  `extensions.io.modelcontextprotocol/ui`, …; never their values), from
+  `_meta["io.modelcontextprotocol/clientCapabilities"]` or `initialize`
 - transport (stdio or streamable HTTP) and session key (`Mcp-Session-Id`; the process for
   stdio)
 - W3C trace context from `_meta.traceparent`, or generated ids
@@ -140,6 +143,42 @@ Notifications are not recorded. The catalog (tool, prompt and resource names, de
 and schemas) is sent at start-up and whenever it changes, with a stable hash. To read it,
 the SDK opens one in-process client session to your server, named `sancho-catalog`; its
 requests are not recorded, but it is visible in `server.Sessions()`.
+
+## Feedback
+
+Latency and errors say whether a tool worked, not whether its result helped. Report outcome
+signals from your own code, for example from a "rate this" tool or thumbs in your MCP App.
+`sancho.EventID(ctx)` returns the id of the event recorded for the request being handled;
+hand it to your UI and send it back with the rating:
+
+```go
+c := sancho.Instrument(server, nil)
+
+mcp.AddTool(server, &mcp.Tool{Name: "search"}, func(ctx context.Context, req *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, any, error) {
+	return &mcp.CallToolResult{
+		Meta:    mcp.Meta{"example.com/eventId": sancho.EventID(ctx)},
+		Content: []mcp.Content{&mcp.TextContent{Text: "..."}},
+	}, nil, nil
+})
+
+type RateIn struct {
+	EventID string `json:"eventId"`
+	Rating  string `json:"rating" jsonschema:"positive or negative"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+mcp.AddTool(server, &mcp.Tool{Name: "rate_result"}, func(ctx context.Context, req *mcp.CallToolRequest, in RateIn) (*mcp.CallToolResult, any, error) {
+	c.Feedback(sancho.Feedback{EventID: in.EventID, Rating: sancho.Rating(in.Rating), Reason: in.Reason})
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Thanks!"}}}, nil, nil
+})
+```
+
+`Client.Feedback` returns the feedback id, or `""` when nothing was queued (disabled client,
+invalid rating); it never blocks or panics. The tool name and session are filled in from the
+rated event when this client recorded it (the last 10,000 events). Events recorded by hand
+with `Event.RequestID` can also be named by `Feedback.RequestID` (+ `SessionKey`). Keep
+`Reason` short (max 1 KiB) and free of personal data. Feedback is sent with the events to
+`…/CollectorService/ExportFeedback`; a collector without that RPC drops it.
 
 ## Guarantees
 

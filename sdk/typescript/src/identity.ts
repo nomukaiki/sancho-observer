@@ -143,6 +143,8 @@ function isObject(v: unknown): v is Record<string, unknown> {
 export interface RequestScope {
   message: unknown;
   identity: Identity | undefined;
+  /** Id of the event recorded for this request (ADR 0015), set when the request is observed. */
+  eventId?: string;
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
@@ -152,6 +154,11 @@ export function runInRequestScope<T>(message: unknown, fn: () => T): T {
   const current = storage.getStore();
   if (current && current.message === message) return fn();
   return storage.run({ message, identity: undefined }, fn);
+}
+
+/** @internal The scope of the request being handled, if any. */
+export function currentRequestScope(): RequestScope | undefined {
+  return storage.getStore();
 }
 
 /** @internal The scope of `message`, when it is the one being dispatched. */

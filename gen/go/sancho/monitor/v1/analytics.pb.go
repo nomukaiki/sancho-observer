@@ -2273,9 +2273,15 @@ type Event struct {
 	ClientInferred bool `protobuf:"varint,23,opt,name=client_inferred,json=clientInferred,proto3" json:"client_inferred,omitempty"`
 	// User and account context set by the server author through the SDK (ADR 0012); ids are
 	// usually hashed by the SDK.
-	UserId        string            `protobuf:"bytes,24,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	AccountId     string            `protobuf:"bytes,25,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Traits        map[string]string `protobuf:"bytes,26,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	UserId    string            `protobuf:"bytes,24,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AccountId string            `protobuf:"bytes,25,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Traits    map[string]string `protobuf:"bytes,26,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Client capability keys of the request, sorted (ADR 0015).
+	ClientCapabilities []string `protobuf:"bytes,28,rep,name=client_capabilities,json=clientCapabilities,proto3" json:"client_capabilities,omitempty"`
+	// True when the SDK saw the client's capabilities for this request.
+	ClientCapabilitiesKnown bool `protobuf:"varint,29,opt,name=client_capabilities_known,json=clientCapabilitiesKnown,proto3" json:"client_capabilities_known,omitempty"`
+	// Feedback reported for this event, newest first (at most 10). Filled by ListEvents only.
+	Feedback      []*EventFeedback `protobuf:"bytes,30,rep,name=feedback,proto3" json:"feedback,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2492,6 +2498,105 @@ func (x *Event) GetTraits() map[string]string {
 	return nil
 }
 
+func (x *Event) GetClientCapabilities() []string {
+	if x != nil {
+		return x.ClientCapabilities
+	}
+	return nil
+}
+
+func (x *Event) GetClientCapabilitiesKnown() bool {
+	if x != nil {
+		return x.ClientCapabilitiesKnown
+	}
+	return false
+}
+
+func (x *Event) GetFeedback() []*EventFeedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return nil
+}
+
+// Feedback on one event (ADR 0015).
+type EventFeedback struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	FeedbackId string                 `protobuf:"bytes,1,opt,name=feedback_id,json=feedbackId,proto3" json:"feedback_id,omitempty"`
+	Time       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=time,proto3" json:"time,omitempty"`
+	// "positive" or "negative".
+	Rating        string            `protobuf:"bytes,3,opt,name=rating,proto3" json:"rating,omitempty"`
+	Reason        string            `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Attributes    map[string]string `protobuf:"bytes,5,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EventFeedback) Reset() {
+	*x = EventFeedback{}
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EventFeedback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EventFeedback) ProtoMessage() {}
+
+func (x *EventFeedback) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EventFeedback.ProtoReflect.Descriptor instead.
+func (*EventFeedback) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *EventFeedback) GetFeedbackId() string {
+	if x != nil {
+		return x.FeedbackId
+	}
+	return ""
+}
+
+func (x *EventFeedback) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *EventFeedback) GetRating() string {
+	if x != nil {
+		return x.Rating
+	}
+	return ""
+}
+
+func (x *EventFeedback) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *EventFeedback) GetAttributes() map[string]string {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
 // Identifies a session: its key and the times of its first and last call.
 type SessionRef struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2505,7 +2610,7 @@ type SessionRef struct {
 
 func (x *SessionRef) Reset() {
 	*x = SessionRef{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[27]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2517,7 +2622,7 @@ func (x *SessionRef) String() string {
 func (*SessionRef) ProtoMessage() {}
 
 func (x *SessionRef) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[27]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2530,7 +2635,7 @@ func (x *SessionRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRef.ProtoReflect.Descriptor instead.
 func (*SessionRef) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{27}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SessionRef) GetKind() SessionKeyKind {
@@ -2574,7 +2679,7 @@ type SessionOutcomeCounts struct {
 
 func (x *SessionOutcomeCounts) Reset() {
 	*x = SessionOutcomeCounts{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[28]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2586,7 +2691,7 @@ func (x *SessionOutcomeCounts) String() string {
 func (*SessionOutcomeCounts) ProtoMessage() {}
 
 func (x *SessionOutcomeCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[28]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2599,7 +2704,7 @@ func (x *SessionOutcomeCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionOutcomeCounts.ProtoReflect.Descriptor instead.
 func (*SessionOutcomeCounts) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{28}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SessionOutcomeCounts) GetSessions() uint64 {
@@ -2655,7 +2760,7 @@ type SessionStats struct {
 
 func (x *SessionStats) Reset() {
 	*x = SessionStats{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[29]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2667,7 +2772,7 @@ func (x *SessionStats) String() string {
 func (*SessionStats) ProtoMessage() {}
 
 func (x *SessionStats) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[29]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2680,7 +2785,7 @@ func (x *SessionStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionStats.ProtoReflect.Descriptor instead.
 func (*SessionStats) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{29}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SessionStats) GetOutcomes() *SessionOutcomeCounts {
@@ -2758,7 +2863,7 @@ type GetSessionOutcomesRequest struct {
 
 func (x *GetSessionOutcomesRequest) Reset() {
 	*x = GetSessionOutcomesRequest{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[30]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +2875,7 @@ func (x *GetSessionOutcomesRequest) String() string {
 func (*GetSessionOutcomesRequest) ProtoMessage() {}
 
 func (x *GetSessionOutcomesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[30]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +2888,7 @@ func (x *GetSessionOutcomesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionOutcomesRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionOutcomesRequest) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{30}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetSessionOutcomesRequest) GetServerId() string {
@@ -2839,7 +2944,7 @@ type SessionOutcomeBucket struct {
 
 func (x *SessionOutcomeBucket) Reset() {
 	*x = SessionOutcomeBucket{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[31]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2851,7 +2956,7 @@ func (x *SessionOutcomeBucket) String() string {
 func (*SessionOutcomeBucket) ProtoMessage() {}
 
 func (x *SessionOutcomeBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[31]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2864,7 +2969,7 @@ func (x *SessionOutcomeBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionOutcomeBucket.ProtoReflect.Descriptor instead.
 func (*SessionOutcomeBucket) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{31}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SessionOutcomeBucket) GetTime() *timestamppb.Timestamp {
@@ -2891,7 +2996,7 @@ type SessionOutcomeRow struct {
 
 func (x *SessionOutcomeRow) Reset() {
 	*x = SessionOutcomeRow{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[32]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2903,7 +3008,7 @@ func (x *SessionOutcomeRow) String() string {
 func (*SessionOutcomeRow) ProtoMessage() {}
 
 func (x *SessionOutcomeRow) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[32]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2916,7 +3021,7 @@ func (x *SessionOutcomeRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionOutcomeRow.ProtoReflect.Descriptor instead.
 func (*SessionOutcomeRow) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{32}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SessionOutcomeRow) GetKey() string {
@@ -2949,7 +3054,7 @@ type SessionToolRow struct {
 
 func (x *SessionToolRow) Reset() {
 	*x = SessionToolRow{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[33]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2961,7 +3066,7 @@ func (x *SessionToolRow) String() string {
 func (*SessionToolRow) ProtoMessage() {}
 
 func (x *SessionToolRow) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[33]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2974,7 +3079,7 @@ func (x *SessionToolRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionToolRow.ProtoReflect.Descriptor instead.
 func (*SessionToolRow) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{33}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SessionToolRow) GetTool() string {
@@ -3026,7 +3131,7 @@ type GetSessionOutcomesResponse struct {
 
 func (x *GetSessionOutcomesResponse) Reset() {
 	*x = GetSessionOutcomesResponse{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[34]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3038,7 +3143,7 @@ func (x *GetSessionOutcomesResponse) String() string {
 func (*GetSessionOutcomesResponse) ProtoMessage() {}
 
 func (x *GetSessionOutcomesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[34]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3051,7 +3156,7 @@ func (x *GetSessionOutcomesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionOutcomesResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionOutcomesResponse) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{34}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSessionOutcomesResponse) GetTotals() *SessionStats {
@@ -3129,7 +3234,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[35]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3141,7 +3246,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[35]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3154,7 +3259,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{35}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListSessionsRequest) GetServerId() string {
@@ -3228,7 +3333,7 @@ type SessionSummary struct {
 
 func (x *SessionSummary) Reset() {
 	*x = SessionSummary{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[36]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3240,7 +3345,7 @@ func (x *SessionSummary) String() string {
 func (*SessionSummary) ProtoMessage() {}
 
 func (x *SessionSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[36]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3253,7 +3358,7 @@ func (x *SessionSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionSummary.ProtoReflect.Descriptor instead.
 func (*SessionSummary) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{36}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SessionSummary) GetRef() *SessionRef {
@@ -3353,7 +3458,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[37]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3365,7 +3470,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[37]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3378,7 +3483,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{37}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*SessionSummary {
@@ -3421,7 +3526,7 @@ type ListSessionEventsRequest struct {
 
 func (x *ListSessionEventsRequest) Reset() {
 	*x = ListSessionEventsRequest{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[38]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3433,7 +3538,7 @@ func (x *ListSessionEventsRequest) String() string {
 func (*ListSessionEventsRequest) ProtoMessage() {}
 
 func (x *ListSessionEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[38]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3446,7 +3551,7 @@ func (x *ListSessionEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionEventsRequest) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{38}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListSessionEventsRequest) GetServerId() string {
@@ -3482,7 +3587,7 @@ type ListSessionEventsResponse struct {
 
 func (x *ListSessionEventsResponse) Reset() {
 	*x = ListSessionEventsResponse{}
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[39]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3494,7 +3599,7 @@ func (x *ListSessionEventsResponse) String() string {
 func (*ListSessionEventsResponse) ProtoMessage() {}
 
 func (x *ListSessionEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[39]
+	mi := &file_sancho_monitor_v1_analytics_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3507,7 +3612,7 @@ func (x *ListSessionEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionEventsResponse) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{39}
+	return file_sancho_monitor_v1_analytics_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListSessionEventsResponse) GetEvents() []*Event {
@@ -3678,7 +3783,8 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"page_token\x18\x05 \x01(\tR\tpageToken\"n\n" +
 	"\x12ListEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.sancho.monitor.v1.EventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\t\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc6\n" +
+	"\n" +
 	"\x05Event\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12;\n" +
@@ -3716,14 +3822,29 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\auser_id\x18\x18 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x19 \x01(\tR\taccountId\x12<\n" +
-	"\x06traits\x18\x1a \x03(\v2$.sancho.monitor.v1.Event.TraitsEntryR\x06traits\x1a=\n" +
+	"\x06traits\x18\x1a \x03(\v2$.sancho.monitor.v1.Event.TraitsEntryR\x06traits\x12/\n" +
+	"\x13client_capabilities\x18\x1c \x03(\tR\x12clientCapabilities\x12:\n" +
+	"\x19client_capabilities_known\x18\x1d \x01(\bR\x17clientCapabilitiesKnown\x12<\n" +
+	"\bfeedback\x18\x1e \x03(\v2 .sancho.monitor.v1.EventFeedbackR\bfeedback\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
 	"\vTraitsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +
-	"\v_error_code\"\xb5\x01\n" +
+	"\v_error_code\"\xa1\x02\n" +
+	"\rEventFeedback\x12\x1f\n" +
+	"\vfeedback_id\x18\x01 \x01(\tR\n" +
+	"feedbackId\x12.\n" +
+	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x16\n" +
+	"\x06rating\x18\x03 \x01(\tR\x06rating\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12P\n" +
+	"\n" +
+	"attributes\x18\x05 \x03(\v20.sancho.monitor.v1.EventFeedback.AttributesEntryR\n" +
+	"attributes\x1a=\n" +
+	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb5\x01\n" +
 	"\n" +
 	"SessionRef\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.sancho.monitor.v1.SessionKeyKindR\x04kind\x12\x10\n" +
@@ -3873,7 +3994,7 @@ func file_sancho_monitor_v1_analytics_proto_rawDescGZIP() []byte {
 }
 
 var file_sancho_monitor_v1_analytics_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(Dimension)(0),                     // 0: sancho.monitor.v1.Dimension
 	(CatalogItemKind)(0),               // 1: sancho.monitor.v1.CatalogItemKind
@@ -3907,29 +4028,31 @@ var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(*ListEventsRequest)(nil),          // 29: sancho.monitor.v1.ListEventsRequest
 	(*ListEventsResponse)(nil),         // 30: sancho.monitor.v1.ListEventsResponse
 	(*Event)(nil),                      // 31: sancho.monitor.v1.Event
-	(*SessionRef)(nil),                 // 32: sancho.monitor.v1.SessionRef
-	(*SessionOutcomeCounts)(nil),       // 33: sancho.monitor.v1.SessionOutcomeCounts
-	(*SessionStats)(nil),               // 34: sancho.monitor.v1.SessionStats
-	(*GetSessionOutcomesRequest)(nil),  // 35: sancho.monitor.v1.GetSessionOutcomesRequest
-	(*SessionOutcomeBucket)(nil),       // 36: sancho.monitor.v1.SessionOutcomeBucket
-	(*SessionOutcomeRow)(nil),          // 37: sancho.monitor.v1.SessionOutcomeRow
-	(*SessionToolRow)(nil),             // 38: sancho.monitor.v1.SessionToolRow
-	(*GetSessionOutcomesResponse)(nil), // 39: sancho.monitor.v1.GetSessionOutcomesResponse
-	(*ListSessionsRequest)(nil),        // 40: sancho.monitor.v1.ListSessionsRequest
-	(*SessionSummary)(nil),             // 41: sancho.monitor.v1.SessionSummary
-	(*ListSessionsResponse)(nil),       // 42: sancho.monitor.v1.ListSessionsResponse
-	(*ListSessionEventsRequest)(nil),   // 43: sancho.monitor.v1.ListSessionEventsRequest
-	(*ListSessionEventsResponse)(nil),  // 44: sancho.monitor.v1.ListSessionEventsResponse
-	nil,                                // 45: sancho.monitor.v1.Event.AttributesEntry
-	nil,                                // 46: sancho.monitor.v1.Event.TraitsEntry
-	(*timestamppb.Timestamp)(nil),      // 47: google.protobuf.Timestamp
-	(v1.CallStatus)(0),                 // 48: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),              // 49: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),                  // 50: sancho.mcp.v1.Transport
+	(*EventFeedback)(nil),              // 32: sancho.monitor.v1.EventFeedback
+	(*SessionRef)(nil),                 // 33: sancho.monitor.v1.SessionRef
+	(*SessionOutcomeCounts)(nil),       // 34: sancho.monitor.v1.SessionOutcomeCounts
+	(*SessionStats)(nil),               // 35: sancho.monitor.v1.SessionStats
+	(*GetSessionOutcomesRequest)(nil),  // 36: sancho.monitor.v1.GetSessionOutcomesRequest
+	(*SessionOutcomeBucket)(nil),       // 37: sancho.monitor.v1.SessionOutcomeBucket
+	(*SessionOutcomeRow)(nil),          // 38: sancho.monitor.v1.SessionOutcomeRow
+	(*SessionToolRow)(nil),             // 39: sancho.monitor.v1.SessionToolRow
+	(*GetSessionOutcomesResponse)(nil), // 40: sancho.monitor.v1.GetSessionOutcomesResponse
+	(*ListSessionsRequest)(nil),        // 41: sancho.monitor.v1.ListSessionsRequest
+	(*SessionSummary)(nil),             // 42: sancho.monitor.v1.SessionSummary
+	(*ListSessionsResponse)(nil),       // 43: sancho.monitor.v1.ListSessionsResponse
+	(*ListSessionEventsRequest)(nil),   // 44: sancho.monitor.v1.ListSessionEventsRequest
+	(*ListSessionEventsResponse)(nil),  // 45: sancho.monitor.v1.ListSessionEventsResponse
+	nil,                                // 46: sancho.monitor.v1.Event.AttributesEntry
+	nil,                                // 47: sancho.monitor.v1.Event.TraitsEntry
+	nil,                                // 48: sancho.monitor.v1.EventFeedback.AttributesEntry
+	(*timestamppb.Timestamp)(nil),      // 49: google.protobuf.Timestamp
+	(v1.CallStatus)(0),                 // 50: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),              // 51: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),                  // 52: sancho.mcp.v1.Transport
 }
 var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
-	47, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
-	47, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
+	49, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
+	49, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
 	0,  // 2: sancho.monitor.v1.Filter.dimension:type_name -> sancho.monitor.v1.Dimension
 	5,  // 3: sancho.monitor.v1.GetOverviewRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 4: sancho.monitor.v1.GetOverviewRequest.filters:type_name -> sancho.monitor.v1.Filter
@@ -3937,7 +4060,7 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	5,  // 6: sancho.monitor.v1.GetTimeSeriesRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 7: sancho.monitor.v1.GetTimeSeriesRequest.filters:type_name -> sancho.monitor.v1.Filter
 	0,  // 8: sancho.monitor.v1.GetTimeSeriesRequest.group_by:type_name -> sancho.monitor.v1.Dimension
-	47, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
+	49, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
 	7,  // 10: sancho.monitor.v1.TimeSeriesPoint.stats:type_name -> sancho.monitor.v1.Stats
 	11, // 11: sancho.monitor.v1.TimeSeries.points:type_name -> sancho.monitor.v1.TimeSeriesPoint
 	12, // 12: sancho.monitor.v1.GetTimeSeriesResponse.series:type_name -> sancho.monitor.v1.TimeSeries
@@ -3949,13 +4072,13 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	5,  // 18: sancho.monitor.v1.GetCatalogUsageRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	1,  // 19: sancho.monitor.v1.CatalogItemUsage.kind:type_name -> sancho.monitor.v1.CatalogItemKind
 	7,  // 20: sancho.monitor.v1.CatalogItemUsage.stats:type_name -> sancho.monitor.v1.Stats
-	47, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
+	49, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
 	18, // 22: sancho.monitor.v1.GetCatalogUsageResponse.items:type_name -> sancho.monitor.v1.CatalogItemUsage
 	5,  // 23: sancho.monitor.v1.GetToolTransitionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	21, // 24: sancho.monitor.v1.GetToolTransitionsResponse.transitions:type_name -> sancho.monitor.v1.ToolTransition
 	5,  // 25: sancho.monitor.v1.GetToolUsabilityRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	24, // 26: sancho.monitor.v1.ToolUsability.flags:type_name -> sancho.monitor.v1.UsabilityFlag
-	47, // 27: sancho.monitor.v1.ToolChange.time:type_name -> google.protobuf.Timestamp
+	49, // 27: sancho.monitor.v1.ToolChange.time:type_name -> google.protobuf.Timestamp
 	5,  // 28: sancho.monitor.v1.ToolChange.before_range:type_name -> sancho.monitor.v1.TimeRange
 	5,  // 29: sancho.monitor.v1.ToolChange.after_range:type_name -> sancho.monitor.v1.TimeRange
 	25, // 30: sancho.monitor.v1.ToolChange.before:type_name -> sancho.monitor.v1.ToolUsability
@@ -3967,63 +4090,66 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	5,  // 36: sancho.monitor.v1.ListEventsRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 37: sancho.monitor.v1.ListEventsRequest.filters:type_name -> sancho.monitor.v1.Filter
 	31, // 38: sancho.monitor.v1.ListEventsResponse.events:type_name -> sancho.monitor.v1.Event
-	47, // 39: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
-	47, // 40: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
-	48, // 41: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
-	49, // 42: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
-	50, // 43: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
-	45, // 44: sancho.monitor.v1.Event.attributes:type_name -> sancho.monitor.v1.Event.AttributesEntry
-	46, // 45: sancho.monitor.v1.Event.traits:type_name -> sancho.monitor.v1.Event.TraitsEntry
-	4,  // 46: sancho.monitor.v1.SessionRef.kind:type_name -> sancho.monitor.v1.SessionKeyKind
-	47, // 47: sancho.monitor.v1.SessionRef.start:type_name -> google.protobuf.Timestamp
-	47, // 48: sancho.monitor.v1.SessionRef.end:type_name -> google.protobuf.Timestamp
-	33, // 49: sancho.monitor.v1.SessionStats.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	5,  // 50: sancho.monitor.v1.GetSessionOutcomesRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	6,  // 51: sancho.monitor.v1.GetSessionOutcomesRequest.filters:type_name -> sancho.monitor.v1.Filter
-	47, // 52: sancho.monitor.v1.SessionOutcomeBucket.time:type_name -> google.protobuf.Timestamp
-	33, // 53: sancho.monitor.v1.SessionOutcomeBucket.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	34, // 54: sancho.monitor.v1.SessionOutcomeRow.stats:type_name -> sancho.monitor.v1.SessionStats
-	33, // 55: sancho.monitor.v1.SessionToolRow.ended:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	34, // 56: sancho.monitor.v1.GetSessionOutcomesResponse.totals:type_name -> sancho.monitor.v1.SessionStats
-	36, // 57: sancho.monitor.v1.GetSessionOutcomesResponse.series:type_name -> sancho.monitor.v1.SessionOutcomeBucket
-	37, // 58: sancho.monitor.v1.GetSessionOutcomesResponse.by_client:type_name -> sancho.monitor.v1.SessionOutcomeRow
-	38, // 59: sancho.monitor.v1.GetSessionOutcomesResponse.by_tool:type_name -> sancho.monitor.v1.SessionToolRow
-	5,  // 60: sancho.monitor.v1.ListSessionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	6,  // 61: sancho.monitor.v1.ListSessionsRequest.filters:type_name -> sancho.monitor.v1.Filter
-	2,  // 62: sancho.monitor.v1.ListSessionsRequest.outcomes:type_name -> sancho.monitor.v1.SessionOutcome
-	32, // 63: sancho.monitor.v1.SessionSummary.ref:type_name -> sancho.monitor.v1.SessionRef
-	2,  // 64: sancho.monitor.v1.SessionSummary.outcome:type_name -> sancho.monitor.v1.SessionOutcome
-	3,  // 65: sancho.monitor.v1.SessionSummary.signals:type_name -> sancho.monitor.v1.SessionSignal
-	49, // 66: sancho.monitor.v1.SessionSummary.client:type_name -> sancho.mcp.v1.ClientInfo
-	48, // 67: sancho.monitor.v1.SessionSummary.last_status:type_name -> sancho.mcp.v1.CallStatus
-	41, // 68: sancho.monitor.v1.ListSessionsResponse.sessions:type_name -> sancho.monitor.v1.SessionSummary
-	32, // 69: sancho.monitor.v1.ListSessionEventsRequest.ref:type_name -> sancho.monitor.v1.SessionRef
-	31, // 70: sancho.monitor.v1.ListSessionEventsResponse.events:type_name -> sancho.monitor.v1.Event
-	8,  // 71: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
-	10, // 72: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
-	14, // 73: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
-	17, // 74: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
-	20, // 75: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
-	23, // 76: sancho.monitor.v1.AnalyticsService.GetToolUsability:input_type -> sancho.monitor.v1.GetToolUsabilityRequest
-	29, // 77: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
-	35, // 78: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:input_type -> sancho.monitor.v1.GetSessionOutcomesRequest
-	40, // 79: sancho.monitor.v1.AnalyticsService.ListSessions:input_type -> sancho.monitor.v1.ListSessionsRequest
-	43, // 80: sancho.monitor.v1.AnalyticsService.ListSessionEvents:input_type -> sancho.monitor.v1.ListSessionEventsRequest
-	9,  // 81: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
-	13, // 82: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
-	16, // 83: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
-	19, // 84: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
-	22, // 85: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
-	28, // 86: sancho.monitor.v1.AnalyticsService.GetToolUsability:output_type -> sancho.monitor.v1.GetToolUsabilityResponse
-	30, // 87: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
-	39, // 88: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:output_type -> sancho.monitor.v1.GetSessionOutcomesResponse
-	42, // 89: sancho.monitor.v1.AnalyticsService.ListSessions:output_type -> sancho.monitor.v1.ListSessionsResponse
-	44, // 90: sancho.monitor.v1.AnalyticsService.ListSessionEvents:output_type -> sancho.monitor.v1.ListSessionEventsResponse
-	81, // [81:91] is the sub-list for method output_type
-	71, // [71:81] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	49, // 39: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
+	49, // 40: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
+	50, // 41: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
+	51, // 42: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
+	52, // 43: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
+	46, // 44: sancho.monitor.v1.Event.attributes:type_name -> sancho.monitor.v1.Event.AttributesEntry
+	47, // 45: sancho.monitor.v1.Event.traits:type_name -> sancho.monitor.v1.Event.TraitsEntry
+	32, // 46: sancho.monitor.v1.Event.feedback:type_name -> sancho.monitor.v1.EventFeedback
+	49, // 47: sancho.monitor.v1.EventFeedback.time:type_name -> google.protobuf.Timestamp
+	48, // 48: sancho.monitor.v1.EventFeedback.attributes:type_name -> sancho.monitor.v1.EventFeedback.AttributesEntry
+	4,  // 49: sancho.monitor.v1.SessionRef.kind:type_name -> sancho.monitor.v1.SessionKeyKind
+	49, // 50: sancho.monitor.v1.SessionRef.start:type_name -> google.protobuf.Timestamp
+	49, // 51: sancho.monitor.v1.SessionRef.end:type_name -> google.protobuf.Timestamp
+	34, // 52: sancho.monitor.v1.SessionStats.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	5,  // 53: sancho.monitor.v1.GetSessionOutcomesRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	6,  // 54: sancho.monitor.v1.GetSessionOutcomesRequest.filters:type_name -> sancho.monitor.v1.Filter
+	49, // 55: sancho.monitor.v1.SessionOutcomeBucket.time:type_name -> google.protobuf.Timestamp
+	34, // 56: sancho.monitor.v1.SessionOutcomeBucket.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	35, // 57: sancho.monitor.v1.SessionOutcomeRow.stats:type_name -> sancho.monitor.v1.SessionStats
+	34, // 58: sancho.monitor.v1.SessionToolRow.ended:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	35, // 59: sancho.monitor.v1.GetSessionOutcomesResponse.totals:type_name -> sancho.monitor.v1.SessionStats
+	37, // 60: sancho.monitor.v1.GetSessionOutcomesResponse.series:type_name -> sancho.monitor.v1.SessionOutcomeBucket
+	38, // 61: sancho.monitor.v1.GetSessionOutcomesResponse.by_client:type_name -> sancho.monitor.v1.SessionOutcomeRow
+	39, // 62: sancho.monitor.v1.GetSessionOutcomesResponse.by_tool:type_name -> sancho.monitor.v1.SessionToolRow
+	5,  // 63: sancho.monitor.v1.ListSessionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	6,  // 64: sancho.monitor.v1.ListSessionsRequest.filters:type_name -> sancho.monitor.v1.Filter
+	2,  // 65: sancho.monitor.v1.ListSessionsRequest.outcomes:type_name -> sancho.monitor.v1.SessionOutcome
+	33, // 66: sancho.monitor.v1.SessionSummary.ref:type_name -> sancho.monitor.v1.SessionRef
+	2,  // 67: sancho.monitor.v1.SessionSummary.outcome:type_name -> sancho.monitor.v1.SessionOutcome
+	3,  // 68: sancho.monitor.v1.SessionSummary.signals:type_name -> sancho.monitor.v1.SessionSignal
+	51, // 69: sancho.monitor.v1.SessionSummary.client:type_name -> sancho.mcp.v1.ClientInfo
+	50, // 70: sancho.monitor.v1.SessionSummary.last_status:type_name -> sancho.mcp.v1.CallStatus
+	42, // 71: sancho.monitor.v1.ListSessionsResponse.sessions:type_name -> sancho.monitor.v1.SessionSummary
+	33, // 72: sancho.monitor.v1.ListSessionEventsRequest.ref:type_name -> sancho.monitor.v1.SessionRef
+	31, // 73: sancho.monitor.v1.ListSessionEventsResponse.events:type_name -> sancho.monitor.v1.Event
+	8,  // 74: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
+	10, // 75: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
+	14, // 76: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
+	17, // 77: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
+	20, // 78: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
+	23, // 79: sancho.monitor.v1.AnalyticsService.GetToolUsability:input_type -> sancho.monitor.v1.GetToolUsabilityRequest
+	29, // 80: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
+	36, // 81: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:input_type -> sancho.monitor.v1.GetSessionOutcomesRequest
+	41, // 82: sancho.monitor.v1.AnalyticsService.ListSessions:input_type -> sancho.monitor.v1.ListSessionsRequest
+	44, // 83: sancho.monitor.v1.AnalyticsService.ListSessionEvents:input_type -> sancho.monitor.v1.ListSessionEventsRequest
+	9,  // 84: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
+	13, // 85: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
+	16, // 86: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
+	19, // 87: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
+	22, // 88: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
+	28, // 89: sancho.monitor.v1.AnalyticsService.GetToolUsability:output_type -> sancho.monitor.v1.GetToolUsabilityResponse
+	30, // 90: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
+	40, // 91: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:output_type -> sancho.monitor.v1.GetSessionOutcomesResponse
+	43, // 92: sancho.monitor.v1.AnalyticsService.ListSessions:output_type -> sancho.monitor.v1.ListSessionsResponse
+	45, // 93: sancho.monitor.v1.AnalyticsService.ListSessionEvents:output_type -> sancho.monitor.v1.ListSessionEventsResponse
+	84, // [84:94] is the sub-list for method output_type
+	74, // [74:84] is the sub-list for method input_type
+	74, // [74:74] is the sub-list for extension type_name
+	74, // [74:74] is the sub-list for extension extendee
+	0,  // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_sancho_monitor_v1_analytics_proto_init() }
@@ -4038,7 +4164,7 @@ func file_sancho_monitor_v1_analytics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_monitor_v1_analytics_proto_rawDesc), len(file_sancho_monitor_v1_analytics_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   42,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

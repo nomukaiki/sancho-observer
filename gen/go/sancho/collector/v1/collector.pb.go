@@ -36,6 +36,56 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Rating of a call's outcome.
+type FeedbackRating int32
+
+const (
+	FeedbackRating_FEEDBACK_RATING_UNSPECIFIED FeedbackRating = 0
+	FeedbackRating_FEEDBACK_RATING_POSITIVE    FeedbackRating = 1
+	FeedbackRating_FEEDBACK_RATING_NEGATIVE    FeedbackRating = 2
+)
+
+// Enum value maps for FeedbackRating.
+var (
+	FeedbackRating_name = map[int32]string{
+		0: "FEEDBACK_RATING_UNSPECIFIED",
+		1: "FEEDBACK_RATING_POSITIVE",
+		2: "FEEDBACK_RATING_NEGATIVE",
+	}
+	FeedbackRating_value = map[string]int32{
+		"FEEDBACK_RATING_UNSPECIFIED": 0,
+		"FEEDBACK_RATING_POSITIVE":    1,
+		"FEEDBACK_RATING_NEGATIVE":    2,
+	}
+)
+
+func (x FeedbackRating) Enum() *FeedbackRating {
+	p := new(FeedbackRating)
+	*p = x
+	return p
+}
+
+func (x FeedbackRating) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FeedbackRating) Descriptor() protoreflect.EnumDescriptor {
+	return file_sancho_collector_v1_collector_proto_enumTypes[0].Descriptor()
+}
+
+func (FeedbackRating) Type() protoreflect.EnumType {
+	return &file_sancho_collector_v1_collector_proto_enumTypes[0]
+}
+
+func (x FeedbackRating) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FeedbackRating.Descriptor instead.
+func (FeedbackRating) EnumDescriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{0}
+}
+
 type ExportRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Describes the process that produced the events. Sent with every batch.
@@ -365,9 +415,20 @@ type McpEvent struct {
 	AccountId string `protobuf:"bytes,23,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// Low-cardinality traits of the user or account, e.g. plan=pro. Not hashed; must not hold
 	// personal data. Max 8 entries, keys 64 bytes, values 128 bytes.
-	Traits        map[string]string `protobuf:"bytes,24,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Traits map[string]string `protobuf:"bytes,24,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Client capability keys (ADR 0015): the keys of the client's capabilities object one level
+	// deep, e.g. "elicitation", "elicitation.form", "sampling", "roots",
+	// "extensions.io.modelcontextprotocol/ui". From
+	// _meta["io.modelcontextprotocol/clientCapabilities"] (2026-07-28) or initialize
+	// params.capabilities (2025-11-25 and earlier). Values are not sent. Max 64 keys of 128 bytes;
+	// order does not matter (the collector sorts them).
+	ClientCapabilities []string `protobuf:"bytes,25,rep,name=client_capabilities,json=clientCapabilities,proto3" json:"client_capabilities,omitempty"`
+	// True when the SDK saw a capabilities object for this request (an empty
+	// client_capabilities then means the client declared none). Implied when
+	// client_capabilities is not empty.
+	ClientCapabilitiesKnown bool `protobuf:"varint,26,opt,name=client_capabilities_known,json=clientCapabilitiesKnown,proto3" json:"client_capabilities_known,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *McpEvent) Reset() {
@@ -566,6 +627,20 @@ func (x *McpEvent) GetTraits() map[string]string {
 		return x.Traits
 	}
 	return nil
+}
+
+func (x *McpEvent) GetClientCapabilities() []string {
+	if x != nil {
+		return x.ClientCapabilities
+	}
+	return nil
+}
+
+func (x *McpEvent) GetClientCapabilitiesKnown() bool {
+	if x != nil {
+		return x.ClientCapabilitiesKnown
+	}
+	return false
 }
 
 type Payload struct {
@@ -921,6 +996,241 @@ func (x *CatalogResource) GetIsTemplate() bool {
 	return false
 }
 
+type ExportFeedbackRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Describes the process that reported the feedback.
+	Resource *Resource `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	// Max 1000 per batch.
+	Feedback      []*Feedback `protobuf:"bytes,2,rep,name=feedback,proto3" json:"feedback,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportFeedbackRequest) Reset() {
+	*x = ExportFeedbackRequest{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportFeedbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportFeedbackRequest) ProtoMessage() {}
+
+func (x *ExportFeedbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportFeedbackRequest.ProtoReflect.Descriptor instead.
+func (*ExportFeedbackRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ExportFeedbackRequest) GetResource() *Resource {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *ExportFeedbackRequest) GetFeedback() []*Feedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return nil
+}
+
+type ExportFeedbackResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	AcceptedFeedback uint32                 `protobuf:"varint,1,opt,name=accepted_feedback,json=acceptedFeedback,proto3" json:"accepted_feedback,omitempty"`
+	// Feedback rejected individually; `event_id` holds the feedback_id.
+	RejectedFeedback []*RejectedEvent `protobuf:"bytes,2,rep,name=rejected_feedback,json=rejectedFeedback,proto3" json:"rejected_feedback,omitempty"`
+	// Server hint for the minimum delay before the next export, in milliseconds (0 = none).
+	BackoffMs     uint32 `protobuf:"varint,3,opt,name=backoff_ms,json=backoffMs,proto3" json:"backoff_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportFeedbackResponse) Reset() {
+	*x = ExportFeedbackResponse{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportFeedbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportFeedbackResponse) ProtoMessage() {}
+
+func (x *ExportFeedbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportFeedbackResponse.ProtoReflect.Descriptor instead.
+func (*ExportFeedbackResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ExportFeedbackResponse) GetAcceptedFeedback() uint32 {
+	if x != nil {
+		return x.AcceptedFeedback
+	}
+	return 0
+}
+
+func (x *ExportFeedbackResponse) GetRejectedFeedback() []*RejectedEvent {
+	if x != nil {
+		return x.RejectedFeedback
+	}
+	return nil
+}
+
+func (x *ExportFeedbackResponse) GetBackoffMs() uint32 {
+	if x != nil {
+		return x.BackoffMs
+	}
+	return 0
+}
+
+// An outcome signal for one MCP request (or for a tool in general), reported by the server
+// author's code, e.g. from a "rate this" tool or the server's own UI.
+type Feedback struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Client-generated UUID. Deduplication key.
+	FeedbackId string `protobuf:"bytes,1,opt,name=feedback_id,json=feedbackId,proto3" json:"feedback_id,omitempty"`
+	// When the feedback was given, Unix epoch nanoseconds.
+	TimeUnixNano uint64 `protobuf:"fixed64,2,opt,name=time_unix_nano,json=timeUnixNano,proto3" json:"time_unix_nano,omitempty"`
+	// McpEvent.event_id of the rated request. Empty when the request is not known.
+	EventId string `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	// JSON-RPC id of the rated request, as a string, when the author referred to it that way.
+	JsonrpcRequestId string `protobuf:"bytes,4,opt,name=jsonrpc_request_id,json=jsonrpcRequestId,proto3" json:"jsonrpc_request_id,omitempty"`
+	// Session key of the rated request, when known.
+	SessionKey string `protobuf:"bytes,5,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
+	// Tool / prompt / resource name of the rated request. When empty, readers use the target
+	// of the event named by event_id.
+	Target string         `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
+	Rating FeedbackRating `protobuf:"varint,7,opt,name=rating,proto3,enum=sancho.collector.v1.FeedbackRating" json:"rating,omitempty"`
+	// Optional short explanation (max 1 KiB). Do not put personal data here.
+	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Free-form labels. Keep low cardinality.
+	Attributes    map[string]string `protobuf:"bytes,9,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Feedback) Reset() {
+	*x = Feedback{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Feedback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Feedback) ProtoMessage() {}
+
+func (x *Feedback) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Feedback.ProtoReflect.Descriptor instead.
+func (*Feedback) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Feedback) GetFeedbackId() string {
+	if x != nil {
+		return x.FeedbackId
+	}
+	return ""
+}
+
+func (x *Feedback) GetTimeUnixNano() uint64 {
+	if x != nil {
+		return x.TimeUnixNano
+	}
+	return 0
+}
+
+func (x *Feedback) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *Feedback) GetJsonrpcRequestId() string {
+	if x != nil {
+		return x.JsonrpcRequestId
+	}
+	return ""
+}
+
+func (x *Feedback) GetSessionKey() string {
+	if x != nil {
+		return x.SessionKey
+	}
+	return ""
+}
+
+func (x *Feedback) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *Feedback) GetRating() FeedbackRating {
+	if x != nil {
+		return x.Rating
+	}
+	return FeedbackRating_FEEDBACK_RATING_UNSPECIFIED
+}
+
+func (x *Feedback) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Feedback) GetAttributes() map[string]string {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
 var File_sancho_collector_v1_collector_proto protoreflect.FileDescriptor
 
 const file_sancho_collector_v1_collector_proto_rawDesc = "" +
@@ -953,7 +1263,7 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"attributes\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe9\b\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd6\t\n" +
 	"\bMcpEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12/\n" +
 	"\x14start_time_unix_nano\x18\x02 \x01(\x06R\x11startTimeUnixNano\x12\x1f\n" +
@@ -986,7 +1296,9 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\auser_id\x18\x16 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x17 \x01(\tR\taccountId\x12A\n" +
-	"\x06traits\x18\x18 \x03(\v2).sancho.collector.v1.McpEvent.TraitsEntryR\x06traits\x1a=\n" +
+	"\x06traits\x18\x18 \x03(\v2).sancho.collector.v1.McpEvent.TraitsEntryR\x06traits\x12/\n" +
+	"\x13client_capabilities\x18\x19 \x03(\tR\x12clientCapabilities\x12:\n" +
+	"\x19client_capabilities_known\x18\x1a \x01(\bR\x17clientCapabilitiesKnown\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
@@ -1023,9 +1335,39 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1b\n" +
 	"\tmime_type\x18\x04 \x01(\tR\bmimeType\x12\x1f\n" +
 	"\vis_template\x18\x05 \x01(\bR\n" +
-	"isTemplate2g\n" +
+	"isTemplate\"\x8d\x01\n" +
+	"\x15ExportFeedbackRequest\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.sancho.collector.v1.ResourceR\bresource\x129\n" +
+	"\bfeedback\x18\x02 \x03(\v2\x1d.sancho.collector.v1.FeedbackR\bfeedback\"\xb5\x01\n" +
+	"\x16ExportFeedbackResponse\x12+\n" +
+	"\x11accepted_feedback\x18\x01 \x01(\rR\x10acceptedFeedback\x12O\n" +
+	"\x11rejected_feedback\x18\x02 \x03(\v2\".sancho.collector.v1.RejectedEventR\x10rejectedFeedback\x12\x1d\n" +
+	"\n" +
+	"backoff_ms\x18\x03 \x01(\rR\tbackoffMs\"\xb6\x03\n" +
+	"\bFeedback\x12\x1f\n" +
+	"\vfeedback_id\x18\x01 \x01(\tR\n" +
+	"feedbackId\x12$\n" +
+	"\x0etime_unix_nano\x18\x02 \x01(\x06R\ftimeUnixNano\x12\x19\n" +
+	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12,\n" +
+	"\x12jsonrpc_request_id\x18\x04 \x01(\tR\x10jsonrpcRequestId\x12\x1f\n" +
+	"\vsession_key\x18\x05 \x01(\tR\n" +
+	"sessionKey\x12\x16\n" +
+	"\x06target\x18\x06 \x01(\tR\x06target\x12;\n" +
+	"\x06rating\x18\a \x01(\x0e2#.sancho.collector.v1.FeedbackRatingR\x06rating\x12\x16\n" +
+	"\x06reason\x18\b \x01(\tR\x06reason\x12M\n" +
+	"\n" +
+	"attributes\x18\t \x03(\v2-.sancho.collector.v1.Feedback.AttributesEntryR\n" +
+	"attributes\x1a=\n" +
+	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*m\n" +
+	"\x0eFeedbackRating\x12\x1f\n" +
+	"\x1bFEEDBACK_RATING_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18FEEDBACK_RATING_POSITIVE\x10\x01\x12\x1c\n" +
+	"\x18FEEDBACK_RATING_NEGATIVE\x10\x022\xd4\x01\n" +
 	"\x10CollectorService\x12S\n" +
-	"\x06Export\x12\".sancho.collector.v1.ExportRequest\x1a#.sancho.collector.v1.ExportResponse\"\x00BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/collector/v1;collectorv1b\x06proto3"
+	"\x06Export\x12\".sancho.collector.v1.ExportRequest\x1a#.sancho.collector.v1.ExportResponse\"\x00\x12k\n" +
+	"\x0eExportFeedback\x12*.sancho.collector.v1.ExportFeedbackRequest\x1a+.sancho.collector.v1.ExportFeedbackResponse\"\x00BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/collector/v1;collectorv1b\x06proto3"
 
 var (
 	file_sancho_collector_v1_collector_proto_rawDescOnce sync.Once
@@ -1039,47 +1381,60 @@ func file_sancho_collector_v1_collector_proto_rawDescGZIP() []byte {
 	return file_sancho_collector_v1_collector_proto_rawDescData
 }
 
-var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_sancho_collector_v1_collector_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_sancho_collector_v1_collector_proto_goTypes = []any{
-	(*ExportRequest)(nil),   // 0: sancho.collector.v1.ExportRequest
-	(*ExportResponse)(nil),  // 1: sancho.collector.v1.ExportResponse
-	(*RejectedEvent)(nil),   // 2: sancho.collector.v1.RejectedEvent
-	(*Resource)(nil),        // 3: sancho.collector.v1.Resource
-	(*McpEvent)(nil),        // 4: sancho.collector.v1.McpEvent
-	(*Payload)(nil),         // 5: sancho.collector.v1.Payload
-	(*CatalogSnapshot)(nil), // 6: sancho.collector.v1.CatalogSnapshot
-	(*CatalogTool)(nil),     // 7: sancho.collector.v1.CatalogTool
-	(*CatalogPrompt)(nil),   // 8: sancho.collector.v1.CatalogPrompt
-	(*CatalogResource)(nil), // 9: sancho.collector.v1.CatalogResource
-	nil,                     // 10: sancho.collector.v1.Resource.AttributesEntry
-	nil,                     // 11: sancho.collector.v1.McpEvent.AttributesEntry
-	nil,                     // 12: sancho.collector.v1.McpEvent.TraitsEntry
-	(v1.CallStatus)(0),      // 13: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),   // 14: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),       // 15: sancho.mcp.v1.Transport
+	(FeedbackRating)(0),            // 0: sancho.collector.v1.FeedbackRating
+	(*ExportRequest)(nil),          // 1: sancho.collector.v1.ExportRequest
+	(*ExportResponse)(nil),         // 2: sancho.collector.v1.ExportResponse
+	(*RejectedEvent)(nil),          // 3: sancho.collector.v1.RejectedEvent
+	(*Resource)(nil),               // 4: sancho.collector.v1.Resource
+	(*McpEvent)(nil),               // 5: sancho.collector.v1.McpEvent
+	(*Payload)(nil),                // 6: sancho.collector.v1.Payload
+	(*CatalogSnapshot)(nil),        // 7: sancho.collector.v1.CatalogSnapshot
+	(*CatalogTool)(nil),            // 8: sancho.collector.v1.CatalogTool
+	(*CatalogPrompt)(nil),          // 9: sancho.collector.v1.CatalogPrompt
+	(*CatalogResource)(nil),        // 10: sancho.collector.v1.CatalogResource
+	(*ExportFeedbackRequest)(nil),  // 11: sancho.collector.v1.ExportFeedbackRequest
+	(*ExportFeedbackResponse)(nil), // 12: sancho.collector.v1.ExportFeedbackResponse
+	(*Feedback)(nil),               // 13: sancho.collector.v1.Feedback
+	nil,                            // 14: sancho.collector.v1.Resource.AttributesEntry
+	nil,                            // 15: sancho.collector.v1.McpEvent.AttributesEntry
+	nil,                            // 16: sancho.collector.v1.McpEvent.TraitsEntry
+	nil,                            // 17: sancho.collector.v1.Feedback.AttributesEntry
+	(v1.CallStatus)(0),             // 18: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),          // 19: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),              // 20: sancho.mcp.v1.Transport
 }
 var file_sancho_collector_v1_collector_proto_depIdxs = []int32{
-	3,  // 0: sancho.collector.v1.ExportRequest.resource:type_name -> sancho.collector.v1.Resource
-	4,  // 1: sancho.collector.v1.ExportRequest.events:type_name -> sancho.collector.v1.McpEvent
-	6,  // 2: sancho.collector.v1.ExportRequest.catalogs:type_name -> sancho.collector.v1.CatalogSnapshot
-	2,  // 3: sancho.collector.v1.ExportResponse.rejected_events:type_name -> sancho.collector.v1.RejectedEvent
-	10, // 4: sancho.collector.v1.Resource.attributes:type_name -> sancho.collector.v1.Resource.AttributesEntry
-	13, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
-	14, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
-	15, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
-	11, // 8: sancho.collector.v1.McpEvent.attributes:type_name -> sancho.collector.v1.McpEvent.AttributesEntry
-	5,  // 9: sancho.collector.v1.McpEvent.payload:type_name -> sancho.collector.v1.Payload
-	12, // 10: sancho.collector.v1.McpEvent.traits:type_name -> sancho.collector.v1.McpEvent.TraitsEntry
-	7,  // 11: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
-	8,  // 12: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
-	9,  // 13: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
-	0,  // 14: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
-	1,  // 15: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
-	15, // [15:16] is the sub-list for method output_type
-	14, // [14:15] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	4,  // 0: sancho.collector.v1.ExportRequest.resource:type_name -> sancho.collector.v1.Resource
+	5,  // 1: sancho.collector.v1.ExportRequest.events:type_name -> sancho.collector.v1.McpEvent
+	7,  // 2: sancho.collector.v1.ExportRequest.catalogs:type_name -> sancho.collector.v1.CatalogSnapshot
+	3,  // 3: sancho.collector.v1.ExportResponse.rejected_events:type_name -> sancho.collector.v1.RejectedEvent
+	14, // 4: sancho.collector.v1.Resource.attributes:type_name -> sancho.collector.v1.Resource.AttributesEntry
+	18, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
+	19, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
+	20, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
+	15, // 8: sancho.collector.v1.McpEvent.attributes:type_name -> sancho.collector.v1.McpEvent.AttributesEntry
+	6,  // 9: sancho.collector.v1.McpEvent.payload:type_name -> sancho.collector.v1.Payload
+	16, // 10: sancho.collector.v1.McpEvent.traits:type_name -> sancho.collector.v1.McpEvent.TraitsEntry
+	8,  // 11: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
+	9,  // 12: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
+	10, // 13: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
+	4,  // 14: sancho.collector.v1.ExportFeedbackRequest.resource:type_name -> sancho.collector.v1.Resource
+	13, // 15: sancho.collector.v1.ExportFeedbackRequest.feedback:type_name -> sancho.collector.v1.Feedback
+	3,  // 16: sancho.collector.v1.ExportFeedbackResponse.rejected_feedback:type_name -> sancho.collector.v1.RejectedEvent
+	0,  // 17: sancho.collector.v1.Feedback.rating:type_name -> sancho.collector.v1.FeedbackRating
+	17, // 18: sancho.collector.v1.Feedback.attributes:type_name -> sancho.collector.v1.Feedback.AttributesEntry
+	1,  // 19: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
+	11, // 20: sancho.collector.v1.CollectorService.ExportFeedback:input_type -> sancho.collector.v1.ExportFeedbackRequest
+	2,  // 21: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
+	12, // 22: sancho.collector.v1.CollectorService.ExportFeedback:output_type -> sancho.collector.v1.ExportFeedbackResponse
+	21, // [21:23] is the sub-list for method output_type
+	19, // [19:21] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_sancho_collector_v1_collector_proto_init() }
@@ -1093,13 +1448,14 @@ func file_sancho_collector_v1_collector_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_collector_v1_collector_proto_rawDesc), len(file_sancho_collector_v1_collector_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   13,
+			NumEnums:      1,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_sancho_collector_v1_collector_proto_goTypes,
 		DependencyIndexes: file_sancho_collector_v1_collector_proto_depIdxs,
+		EnumInfos:         file_sancho_collector_v1_collector_proto_enumTypes,
 		MessageInfos:      file_sancho_collector_v1_collector_proto_msgTypes,
 	}.Build()
 	File_sancho_collector_v1_collector_proto = out.File

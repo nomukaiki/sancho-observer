@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from sancho_observer import _events as ev
 
 
@@ -108,3 +110,42 @@ def test_catalog_hash_is_stable_and_detects_changes() -> None:
     snap = c1.snapshot_if_changed()
     assert snap is not None
     assert snap["resources"] == [{"uri": "file:///{path}", "name": "files", "isTemplate": True}]
+
+
+def test_capability_keys() -> None:
+    caps = {
+        "elicitation": {"form": {}},
+        "sampling": {},
+        "extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}},
+    }
+    assert ev.capability_keys(caps) == [
+        "elicitation",
+        "elicitation.form",
+        "extensions",
+        "extensions.io.modelcontextprotocol/ui",
+        "sampling",
+    ]
+    # null / false values are left out, at every level; values are never kept.
+    assert ev.capability_keys({"roots": {"listChanged": False}, "tasks": None, "sampling": False}) == [
+        "roots"
+    ]
+    assert ev.capability_keys({"roots": {"listChanged": True}}) == ["roots", "roots.listChanged"]
+    assert ev.capability_keys({}) == []
+    assert ev.capability_keys(None) == []
+    assert ev.capability_keys(["not", "an", "object"]) == []
+
+
+def test_capability_keys_bounds() -> None:
+    many = {f"k{i:03d}": {} for i in range(100)}
+    keys = ev.capability_keys(many)
+    assert len(keys) == ev.MAX_CAPABILITY_KEYS
+    assert keys == sorted(keys)
+    long = "x" * 129
+    assert ev.capability_keys({long: {}, "ok": {"y" * 200: {}}}) == ["ok"]
+    assert ev.capability_keys({"x" * 128: {}}) == ["x" * 128]
+
+
+def test_capability_keys_from_model() -> None:
+    types = pytest.importorskip("mcp.types")
+    caps = types.ClientCapabilities(sampling=types.SamplingCapability(), roots=None)
+    assert ev.capability_keys(caps) == ["sampling"]

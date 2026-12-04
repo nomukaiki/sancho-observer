@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - Events carry the HTTP `User-Agent` of each request (`userAgent`), so the collector can identify the client of requests that do not carry clientInfo (stateless HTTP, ADR 0011).
@@ -16,6 +18,14 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
   default (first 32 hex chars of HMAC-SHA256 with `identity_salt` / `SANCHO_IDENTITY_SALT`, or
   SHA-256 without a salt; opt out with `hash_identities=False`); traits are limited to 8 entries.
   `hash_identity(id, salt)` exposes the same hash. Nothing is captured unless you provide it.
+- Events carry the client's capability keys (`clientCapabilities`, `clientCapabilitiesKnown`),
+  from the request's `_meta` (2026-07-28) or the session's `initialize` (ADR 0015). New
+  `capability_keys()` helper.
+- Outcome feedback (ADR 0015): `sancho_observer.feedback()` / `Client.feedback()` report a
+  positive or negative rating for a request, by event id or JSON-RPC request id, sent in
+  batches through the collector's `ExportFeedback` RPC (dropped when the collector does not
+  implement it). `sancho_observer.current_event_id()` returns the event id of the request
+  being handled; the event id is now assigned when a request begins.
 
 ## [0.1.0] - 2026-12-01
 

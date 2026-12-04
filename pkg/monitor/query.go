@@ -181,7 +181,7 @@ func usToMs(v float64) float64 {
 const eventColumns = `toString(event_id), timestamp, ingested_at, duration_us, method, target, status, error_code, error_message,
 	client_name, client_version, client_title, protocol_version, transport, trace_id, session_key,
 	request_bytes, response_bytes, server_version, instance_id, attributes, arguments_json, result_json,
-	user_agent, client_inferred, user_id, account_id, traits`
+	user_agent, client_inferred, user_id, account_id, traits, client_capabilities, client_capabilities_known`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -191,8 +191,9 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 		clientName, clientVersion, clientTitle, proto, transport string
 		traceID, session, serverVersion, instance, args, result  string
 		userAgent, userID, accountID                             string
-		clientInferred                                           bool
+		clientInferred, capsKnown                                bool
 		traits                                                   map[string]string
+		caps                                                     []string
 		ts, ingested                                             time.Time
 		dur                                                      uint64
 		errCode                                                  *int32
@@ -202,7 +203,7 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 	if err := rows.Scan(&id, &ts, &ingested, &dur, &method, &target, &status, &errCode, &errMsg,
 		&clientName, &clientVersion, &clientTitle, &proto, &transport, &traceID, &session,
 		&reqb, &respb, &serverVersion, &instance, &attrs, &args, &result,
-		&userAgent, &clientInferred, &userID, &accountID, &traits); err != nil {
+		&userAgent, &clientInferred, &userID, &accountID, &traits, &caps, &capsKnown); err != nil {
 		return nil, ts, ingested, err
 	}
 	return &monitorv1.Event{
@@ -216,6 +217,7 @@ func scanEvent(rows scanner) (*monitorv1.Event, time.Time, time.Time, error) {
 		ArgumentsJson: args, ResultJson: result,
 		UserAgent: userAgent, ClientInferred: clientInferred,
 		UserId: userID, AccountId: accountID, Traits: traits,
+		ClientCapabilities: caps, ClientCapabilitiesKnown: capsKnown,
 	}, ts, ingested, nil
 }
 

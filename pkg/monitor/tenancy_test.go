@@ -50,7 +50,7 @@ func TestEveryRPCIsTenantScoped(t *testing.T) {
 	files := []protoreflect.FileDescriptor{
 		monitorv1.File_sancho_monitor_v1_servers_proto, monitorv1.File_sancho_monitor_v1_analytics_proto,
 		monitorv1.File_sancho_monitor_v1_live_proto, monitorv1.File_sancho_monitor_v1_settings_proto,
-		monitorv1.File_sancho_monitor_v1_dashboards_proto,
+		monitorv1.File_sancho_monitor_v1_dashboards_proto, monitorv1.File_sancho_monitor_v1_signals_proto,
 		accountv1.File_sancho_account_v1_account_proto,
 	}
 	n := 0

@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the version of this SDK, sent as the resource's sdkVersion.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 const (
 	sdkName     = "sancho-go"
@@ -182,6 +182,8 @@ type Client struct {
 	serverVersion string
 	queue         []wireEvent
 	catalogs      []wireCatalog
+	feedback      []wireFeedback
+	recent        recentEvents
 	dropped       int
 	stopped       bool // the collector rejected the token
 	closed        bool
@@ -270,6 +272,7 @@ func (c *Client) enqueue(w wireEvent) {
 		c.dropped += n
 	}
 	c.queue = append(c.queue, w)
+	c.recent.add(w.EventID, recentEvent{target: w.Target, sessionKey: w.SessionKey, requestID: w.JSONRPCRequestID})
 	full := len(c.queue) >= c.cfg.flushAt
 	c.mu.Unlock()
 	if full {
@@ -414,8 +417,16 @@ func (c *Client) nextBatch() *exportRequest {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.stopped || (len(c.queue) == 0 && len(c.catalogs) == 0) {
+	if c.stopped || (len(c.queue) == 0 && len(c.catalogs) == 0 && len(c.feedback) == 0) {
 		return nil
+	}
+	if len(c.queue) == 0 && len(c.catalogs) == 0 {
+		// Feedback goes in its own request (ExportFeedback).
+		n := min(len(c.feedback), maxBatchFeedback)
+		req := &exportRequest{Resource: c.resourceLocked(), Feedback: append([]wireFeedback(nil), c.feedback[:n]...)}
+		c.feedback = append(c.feedback[:0], c.feedback[n:]...)
+		c.pending, c.attempts = req, 0
+		return req
 	}
 	if c.dropped > 0 {
 		c.debugf("queue full: dropped %d oldest events", c.dropped)
@@ -474,11 +485,15 @@ func (c *Client) send(ctx context.Context, req *exportRequest) error {
 	resp, err := c.post(ctx, req)
 	if err == nil {
 		c.pending = nil
-		for _, r := range resp.RejectedEvents {
-			c.debugf("event %s rejected: %s", r.EventID, r.Reason)
+		for _, r := range append(resp.RejectedEvents, resp.RejectedFeedback...) {
+			c.debugf("%s rejected: %s", r.EventID, r.Reason)
 		}
 		c.retryAt = time.Now().Add(time.Duration(resp.BackoffMs) * time.Millisecond)
-		c.debugf("sent %d events, %d catalogs (accepted %d)", len(req.Events), len(req.Catalogs), resp.AcceptedEvents)
+		if req.isFeedback() {
+			c.debugf("sent %d feedback items (accepted %d)", len(req.Feedback), resp.AcceptedFeedback)
+		} else {
+			c.debugf("sent %d events, %d catalogs (accepted %d)", len(req.Events), len(req.Catalogs), resp.AcceptedEvents)
+		}
 		return nil
 	}
 	var ee *exportError
@@ -491,7 +506,7 @@ func (c *Client) send(ctx context.Context, req *exportRequest) error {
 		c.mu.Lock()
 		first := !c.stopped
 		c.stopped = true
-		c.queue, c.catalogs = nil, nil
+		c.queue, c.catalogs, c.feedback = nil, nil, nil
 		c.mu.Unlock()
 		if first {
 			fmt.Fprintf(c.stderr, "sancho: the collector rejected SANCHO_TOKEN (%s); telemetry is disabled for this process\n", ee.code)
@@ -499,7 +514,7 @@ func (c *Client) send(ctx context.Context, req *exportRequest) error {
 	case "network", "unavailable", "resource_exhausted", "deadline_exceeded", "aborted", "unknown", "internal":
 		c.attempts++
 		if c.attempts >= maxAttempts {
-			c.debugf("dropping batch of %d events after %d attempts: %v", len(req.Events), c.attempts, err)
+			c.debugf("dropping batch of %s after %d attempts: %v", req.describe(), c.attempts, err)
 			c.pending = nil
 			break
 		}
@@ -508,8 +523,8 @@ func (c *Client) send(ctx context.Context, req *exportRequest) error {
 		backoff = max(backoff, ee.backoff)
 		c.retryAt = time.Now().Add(backoff)
 		c.debugf("export failed (%v); retrying in %s", err, backoff)
-	default: // invalid_argument and anything else: retrying will not help
-		c.debugf("dropping batch of %d events: %v", len(req.Events), err)
+	default: // invalid_argument, unimplemented (a collector without ExportFeedback) and anything else: retrying will not help
+		c.debugf("dropping batch of %s: %v", req.describe(), err)
 		c.pending = nil
 	}
 	return err
@@ -520,8 +535,11 @@ func (c *Client) post(ctx context.Context, req *exportRequest) (*exportResponse,
 	if err != nil {
 		return nil, &exportError{code: "invalid_argument", message: err.Error()}
 	}
-	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.cfg.endpoint+"/sancho.collector.v1.CollectorService/Export", bytes.NewReader(body))
+	path := "/sancho.collector.v1.CollectorService/Export"
+	if req.isFeedback() {
+		path = "/sancho.collector.v1.CollectorService/ExportFeedback"
+	}
+	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.endpoint+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, &exportError{code: "invalid_argument", message: err.Error()}
 	}
@@ -567,7 +585,7 @@ func codeFromHTTP(status int) string {
 		return "unauthenticated"
 	case http.StatusForbidden:
 		return "permission_denied"
-	case http.StatusNotFound:
+	case http.StatusNotFound, http.StatusNotImplemented:
 		return "unimplemented"
 	case http.StatusTooManyRequests:
 		return "resource_exhausted"

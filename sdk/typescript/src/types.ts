@@ -61,6 +61,10 @@ export interface McpEvent {
   accountId?: string;
   /** Low-cardinality traits of the user or account (max 8), set by the server author. */
   traits?: Record<string, string>;
+  /** Client capability keys, e.g. `elicitation`, `sampling`, `extensions.io.modelcontextprotocol/ui`. */
+  clientCapabilities?: string[];
+  /** True when the client's capabilities were visible for this request. */
+  clientCapabilitiesKnown?: boolean;
 }
 
 export interface Resource {
@@ -112,5 +116,32 @@ export interface ExportRequest {
 export interface ExportResponse {
   acceptedEvents?: number;
   rejectedEvents?: { eventId: string; reason: string }[];
+  backoffMs?: number;
+}
+
+export type FeedbackRating = 'FEEDBACK_RATING_UNSPECIFIED' | 'FEEDBACK_RATING_POSITIVE' | 'FEEDBACK_RATING_NEGATIVE';
+
+/** Outcome feedback on one call (or a tool in general). */
+export interface Feedback {
+  feedbackId: string;
+  /** Unix epoch nanoseconds, as a decimal string. */
+  timeUnixNano: string;
+  eventId?: string;
+  jsonrpcRequestId?: string;
+  sessionKey?: string;
+  target?: string;
+  rating: FeedbackRating;
+  reason?: string;
+  attributes?: Record<string, string>;
+}
+
+export interface ExportFeedbackRequest {
+  resource: Resource;
+  feedback: Feedback[];
+}
+
+export interface ExportFeedbackResponse {
+  acceptedFeedback?: number;
+  rejectedFeedback?: { eventId: string; reason: string }[];
   backoffMs?: number;
 }

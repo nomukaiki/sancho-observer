@@ -146,6 +146,61 @@ client.shutdown()
 
 `eventId` and `startTimeUnixNano` are filled in when missing.
 
+### Client capabilities
+
+Every event records which optional features the client declared (elicitation, sampling,
+roots, tasks, the MCP Apps UI extension, ...), automatically: from
+`_meta["io.modelcontextprotocol/clientCapabilities"]` on each request (MCP 2026-07-28), else
+from the session's `initialize` handshake. Only the keys are sent, one level deep (for example
+`elicitation`, `elicitation.form`, `extensions.io.modelcontextprotocol/ui`), never their values;
+`sancho_observer.capability_keys(caps)` shows what a capabilities object becomes.
+
+### Feedback
+
+Latency and errors tell you whether a tool worked; feedback tells you whether its result was
+useful. Report a rating for a call with `sancho_observer.feedback()`:
+
+```python
+sancho_observer.feedback(
+    event_id=event_id,  # or request_id=<JSON-RPC id> (optionally with session_key=...)
+    rating="negative",  # "positive" or "negative"
+    reason="wrong project",  # optional, max 1 KiB
+    attributes={"source": "thumbs"},  # optional, low-cardinality labels (max 32)
+)
+```
+
+While a request is being handled, `sancho_observer.current_event_id()` returns the id of the
+event Sancho records for it (None outside an instrumented request). With an MCP App
+(the `io.modelcontextprotocol/ui` extension), return it in the tool
+result's `_meta` so the UI can send it back to a rating tool:
+
+```python
+from mcp.types import CallToolResult, TextContent
+
+
+@mcp.tool()
+def search_issues(query: str) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text="...")],
+        _meta={"sancho/eventId": sancho_observer.current_event_id()},
+    )
+
+
+@mcp.tool()
+def rate_result(event_id: str, helpful: bool) -> str:
+    """Called by the UI's thumbs up / down buttons."""
+    sancho_observer.feedback(event_id=event_id, rating="positive" if helpful else "negative")
+    return "Thanks!"
+```
+
+When the event is known to this process (the last 10,000), the feedback is linked to it and
+its target (tool name) and session key are filled in; a `request_id` that matches no event, or
+more than one, is sent unlinked. `feedback()` never raises and returns the feedback id, or
+None when it was dropped (no `SANCHO_TOKEN`, invalid rating, ...). `Client.feedback()` takes the
+same arguments. Feedback is batched and retried like events, through the collector's
+`ExportFeedback` RPC; a collector too old to know it makes the SDK drop the feedback, events are
+unaffected. **Do not put personal data in `reason`.**
+
 ## Self-hosting
 
 Run your own Sancho (see the repository's deployment docs) and point `SANCHO_ENDPOINT` at
@@ -162,6 +217,7 @@ Per request (one event once the response is sent):
 - Start time, duration, request and response size in bytes.
 - Client name/version/title from `_meta["io.modelcontextprotocol/clientInfo"]`
   (MCP 2026-07-28) or from the `initialize` handshake (2025-11-25), and the protocol version.
+- The client's capability keys (see [Client capabilities](#client-capabilities)).
 - Transport, W3C trace context (`_meta.traceparent` when the client sent one, otherwise new
   ids), and a session key (`Mcp-Session-Id` on HTTP; on stdio, where one process serves one
   client, the process instance id).

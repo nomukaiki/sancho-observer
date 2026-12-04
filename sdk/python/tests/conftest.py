@@ -53,6 +53,9 @@ class FakeCollector:
     def catalogs(self) -> list[dict[str, Any]]:
         return [c for r in self.requests for c in r.body.get("catalogs", [])]
 
+    def feedback(self) -> list[dict[str, Any]]:
+        return [f for r in self.requests for f in r.body.get("feedback", [])]
+
     def wait_for(self, predicate: Callable[[FakeCollector], bool], timeout: float = 5.0) -> bool:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -87,7 +90,14 @@ def collector() -> Iterator[FakeCollector]:
                 status, payload, headers = (
                     state.responses.pop(0)
                     if state.responses
-                    else (200, {"acceptedEvents": len(body.get("events", []))}, {})
+                    else (
+                        200,
+                        {
+                            "acceptedEvents": len(body.get("events", [])),
+                            "acceptedFeedback": len(body.get("feedback", [])),
+                        },
+                        {},
+                    )
                 )
             raw = json.dumps(payload).encode()
             self.send_response(status)
