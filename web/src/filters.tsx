@@ -12,6 +12,8 @@ export const dimensionLabel: Record<Dimension, string> = {
   [Dimension.PROTOCOL_VERSION]: "Protocol",
   [Dimension.TRANSPORT]: "Transport",
   [Dimension.SERVER_VERSION]: "Server version",
+  [Dimension.USER]: "User",
+  [Dimension.ACCOUNT]: "Account",
 };
 
 export function withFilter(filters: FilterInit[], dimension: Dimension, value: string): FilterInit[] {

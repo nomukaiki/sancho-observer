@@ -36,20 +36,28 @@ const (
 	Dimension_DIMENSION_PROTOCOL_VERSION Dimension = 6
 	Dimension_DIMENSION_TRANSPORT        Dimension = 7
 	Dimension_DIMENSION_SERVER_VERSION   Dimension = 8
+	// Pseudonymous end-user id set by the server author (ADR 0012). Not in the per-minute
+	// rollup: filters and splits by user or account read raw events, so they cover the
+	// organization's raw-event retention only.
+	Dimension_DIMENSION_USER Dimension = 9
+	// Pseudonymous customer-account id set by the server author (ADR 0012).
+	Dimension_DIMENSION_ACCOUNT Dimension = 10
 )
 
 // Enum value maps for Dimension.
 var (
 	Dimension_name = map[int32]string{
-		0: "DIMENSION_UNSPECIFIED",
-		1: "DIMENSION_METHOD",
-		2: "DIMENSION_TARGET",
-		3: "DIMENSION_STATUS",
-		4: "DIMENSION_CLIENT_NAME",
-		5: "DIMENSION_CLIENT_VERSION",
-		6: "DIMENSION_PROTOCOL_VERSION",
-		7: "DIMENSION_TRANSPORT",
-		8: "DIMENSION_SERVER_VERSION",
+		0:  "DIMENSION_UNSPECIFIED",
+		1:  "DIMENSION_METHOD",
+		2:  "DIMENSION_TARGET",
+		3:  "DIMENSION_STATUS",
+		4:  "DIMENSION_CLIENT_NAME",
+		5:  "DIMENSION_CLIENT_VERSION",
+		6:  "DIMENSION_PROTOCOL_VERSION",
+		7:  "DIMENSION_TRANSPORT",
+		8:  "DIMENSION_SERVER_VERSION",
+		9:  "DIMENSION_USER",
+		10: "DIMENSION_ACCOUNT",
 	}
 	Dimension_value = map[string]int32{
 		"DIMENSION_UNSPECIFIED":      0,
@@ -61,6 +69,8 @@ var (
 		"DIMENSION_PROTOCOL_VERSION": 6,
 		"DIMENSION_TRANSPORT":        7,
 		"DIMENSION_SERVER_VERSION":   8,
+		"DIMENSION_USER":             9,
+		"DIMENSION_ACCOUNT":          10,
 	}
 )
 
@@ -446,8 +456,12 @@ type Stats struct {
 	AvgMs         float64 `protobuf:"fixed64,7,opt,name=avg_ms,json=avgMs,proto3" json:"avg_ms,omitempty"`
 	RequestBytes  uint64  `protobuf:"varint,8,opt,name=request_bytes,json=requestBytes,proto3" json:"request_bytes,omitempty"`
 	ResponseBytes uint64  `protobuf:"varint,9,opt,name=response_bytes,json=responseBytes,proto3" json:"response_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Distinct non-empty user / account ids (ADR 0012), approximate (ClickHouse uniq).
+	// Not additive across rows or points.
+	ActiveUsers    uint64 `protobuf:"varint,24,opt,name=active_users,json=activeUsers,proto3" json:"active_users,omitempty"`
+	ActiveAccounts uint64 `protobuf:"varint,25,opt,name=active_accounts,json=activeAccounts,proto3" json:"active_accounts,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Stats) Reset() {
@@ -539,6 +553,20 @@ func (x *Stats) GetRequestBytes() uint64 {
 func (x *Stats) GetResponseBytes() uint64 {
 	if x != nil {
 		return x.ResponseBytes
+	}
+	return 0
+}
+
+func (x *Stats) GetActiveUsers() uint64 {
+	if x != nil {
+		return x.ActiveUsers
+	}
+	return 0
+}
+
+func (x *Stats) GetActiveAccounts() uint64 {
+	if x != nil {
+		return x.ActiveAccounts
 	}
 	return 0
 }
@@ -1612,8 +1640,13 @@ type Event struct {
 	// True when the request did not identify its client and `client` was inferred by the
 	// collector from the User-Agent.
 	ClientInferred bool `protobuf:"varint,23,opt,name=client_inferred,json=clientInferred,proto3" json:"client_inferred,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// User and account context set by the server author through the SDK (ADR 0012); ids are
+	// usually hashed by the SDK.
+	UserId        string            `protobuf:"bytes,24,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AccountId     string            `protobuf:"bytes,25,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Traits        map[string]string `protobuf:"bytes,26,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
@@ -1805,6 +1838,27 @@ func (x *Event) GetClientInferred() bool {
 		return x.ClientInferred
 	}
 	return false
+}
+
+func (x *Event) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Event) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Event) GetTraits() map[string]string {
+	if x != nil {
+		return x.Traits
+	}
+	return nil
 }
 
 // Identifies a session: its key and the times of its first and last call.
@@ -2849,7 +2903,7 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x03end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\"\\\n" +
 	"\x06Filter\x12:\n" +
 	"\tdimension\x18\x01 \x01(\x0e2\x1c.sancho.monitor.v1.DimensionR\tdimension\x12\x16\n" +
-	"\x06values\x18\x02 \x03(\tR\x06values\"\xfc\x01\n" +
+	"\x06values\x18\x02 \x03(\tR\x06values\"\xc8\x02\n" +
 	"\x05Stats\x12\x14\n" +
 	"\x05calls\x18\x01 \x01(\x04R\x05calls\x12\x16\n" +
 	"\x06errors\x18\x02 \x01(\x04R\x06errors\x12\x1d\n" +
@@ -2860,7 +2914,9 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x06p99_ms\x18\x06 \x01(\x01R\x05p99Ms\x12\x15\n" +
 	"\x06avg_ms\x18\a \x01(\x01R\x05avgMs\x12#\n" +
 	"\rrequest_bytes\x18\b \x01(\x04R\frequestBytes\x12%\n" +
-	"\x0eresponse_bytes\x18\t \x01(\x04R\rresponseBytes\"\x9a\x01\n" +
+	"\x0eresponse_bytes\x18\t \x01(\x04R\rresponseBytes\x12!\n" +
+	"\factive_users\x18\x18 \x01(\x04R\vactiveUsers\x12'\n" +
+	"\x0factive_accounts\x18\x19 \x01(\x04R\x0eactiveAccounts\"\x9a\x01\n" +
 	"\x12GetOverviewRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
 	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x123\n" +
@@ -2933,7 +2989,7 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"page_token\x18\x05 \x01(\tR\tpageToken\"n\n" +
 	"\x12ListEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.sancho.monitor.v1.EventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xea\a\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\t\n" +
 	"\x05Event\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12;\n" +
@@ -2967,8 +3023,15 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"resultJson\x12\x1d\n" +
 	"\n" +
 	"user_agent\x18\x16 \x01(\tR\tuserAgent\x12'\n" +
-	"\x0fclient_inferred\x18\x17 \x01(\bR\x0eclientInferred\x1a=\n" +
+	"\x0fclient_inferred\x18\x17 \x01(\bR\x0eclientInferred\x12\x17\n" +
+	"\auser_id\x18\x18 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x19 \x01(\tR\taccountId\x12<\n" +
+	"\x06traits\x18\x1a \x03(\v2$.sancho.monitor.v1.Event.TraitsEntryR\x06traits\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
+	"\vTraitsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +
 	"\v_error_code\"\xb5\x01\n" +
@@ -3058,7 +3121,7 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x05limit\x18\x03 \x01(\rR\x05limit\"k\n" +
 	"\x19ListSessionEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.sancho.monitor.v1.EventR\x06events\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated*\xf8\x01\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated*\xa3\x02\n" +
 	"\tDimension\x12\x19\n" +
 	"\x15DIMENSION_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10DIMENSION_METHOD\x10\x01\x12\x14\n" +
@@ -3068,7 +3131,10 @@ const file_sancho_monitor_v1_analytics_proto_rawDesc = "" +
 	"\x18DIMENSION_CLIENT_VERSION\x10\x05\x12\x1e\n" +
 	"\x1aDIMENSION_PROTOCOL_VERSION\x10\x06\x12\x17\n" +
 	"\x13DIMENSION_TRANSPORT\x10\a\x12\x1c\n" +
-	"\x18DIMENSION_SERVER_VERSION\x10\b*\x8e\x01\n" +
+	"\x18DIMENSION_SERVER_VERSION\x10\b\x12\x12\n" +
+	"\x0eDIMENSION_USER\x10\t\x12\x15\n" +
+	"\x11DIMENSION_ACCOUNT\x10\n" +
+	"*\x8e\x01\n" +
 	"\x0fCatalogItemKind\x12!\n" +
 	"\x1dCATALOG_ITEM_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CATALOG_ITEM_KIND_TOOL\x10\x01\x12\x1c\n" +
@@ -3117,7 +3183,7 @@ func file_sancho_monitor_v1_analytics_proto_rawDescGZIP() []byte {
 }
 
 var file_sancho_monitor_v1_analytics_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_sancho_monitor_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(Dimension)(0),                     // 0: sancho.monitor.v1.Dimension
 	(CatalogItemKind)(0),               // 1: sancho.monitor.v1.CatalogItemKind
@@ -3159,14 +3225,15 @@ var file_sancho_monitor_v1_analytics_proto_goTypes = []any{
 	(*ListSessionEventsRequest)(nil),   // 37: sancho.monitor.v1.ListSessionEventsRequest
 	(*ListSessionEventsResponse)(nil),  // 38: sancho.monitor.v1.ListSessionEventsResponse
 	nil,                                // 39: sancho.monitor.v1.Event.AttributesEntry
-	(*timestamppb.Timestamp)(nil),      // 40: google.protobuf.Timestamp
-	(v1.CallStatus)(0),                 // 41: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),              // 42: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),                  // 43: sancho.mcp.v1.Transport
+	nil,                                // 40: sancho.monitor.v1.Event.TraitsEntry
+	(*timestamppb.Timestamp)(nil),      // 41: google.protobuf.Timestamp
+	(v1.CallStatus)(0),                 // 42: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),              // 43: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),                  // 44: sancho.mcp.v1.Transport
 }
 var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
-	40, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
-	40, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
+	41, // 0: sancho.monitor.v1.TimeRange.start:type_name -> google.protobuf.Timestamp
+	41, // 1: sancho.monitor.v1.TimeRange.end:type_name -> google.protobuf.Timestamp
 	0,  // 2: sancho.monitor.v1.Filter.dimension:type_name -> sancho.monitor.v1.Dimension
 	5,  // 3: sancho.monitor.v1.GetOverviewRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 4: sancho.monitor.v1.GetOverviewRequest.filters:type_name -> sancho.monitor.v1.Filter
@@ -3174,7 +3241,7 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	5,  // 6: sancho.monitor.v1.GetTimeSeriesRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 7: sancho.monitor.v1.GetTimeSeriesRequest.filters:type_name -> sancho.monitor.v1.Filter
 	0,  // 8: sancho.monitor.v1.GetTimeSeriesRequest.group_by:type_name -> sancho.monitor.v1.Dimension
-	40, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
+	41, // 9: sancho.monitor.v1.TimeSeriesPoint.time:type_name -> google.protobuf.Timestamp
 	7,  // 10: sancho.monitor.v1.TimeSeriesPoint.stats:type_name -> sancho.monitor.v1.Stats
 	11, // 11: sancho.monitor.v1.TimeSeries.points:type_name -> sancho.monitor.v1.TimeSeriesPoint
 	12, // 12: sancho.monitor.v1.GetTimeSeriesResponse.series:type_name -> sancho.monitor.v1.TimeSeries
@@ -3186,67 +3253,68 @@ var file_sancho_monitor_v1_analytics_proto_depIdxs = []int32{
 	5,  // 18: sancho.monitor.v1.GetCatalogUsageRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	1,  // 19: sancho.monitor.v1.CatalogItemUsage.kind:type_name -> sancho.monitor.v1.CatalogItemKind
 	7,  // 20: sancho.monitor.v1.CatalogItemUsage.stats:type_name -> sancho.monitor.v1.Stats
-	40, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
+	41, // 21: sancho.monitor.v1.GetCatalogUsageResponse.catalog_time:type_name -> google.protobuf.Timestamp
 	18, // 22: sancho.monitor.v1.GetCatalogUsageResponse.items:type_name -> sancho.monitor.v1.CatalogItemUsage
 	5,  // 23: sancho.monitor.v1.GetToolTransitionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	21, // 24: sancho.monitor.v1.GetToolTransitionsResponse.transitions:type_name -> sancho.monitor.v1.ToolTransition
 	5,  // 25: sancho.monitor.v1.ListEventsRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	6,  // 26: sancho.monitor.v1.ListEventsRequest.filters:type_name -> sancho.monitor.v1.Filter
 	25, // 27: sancho.monitor.v1.ListEventsResponse.events:type_name -> sancho.monitor.v1.Event
-	40, // 28: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
-	40, // 29: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
-	41, // 30: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
-	42, // 31: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
-	43, // 32: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
+	41, // 28: sancho.monitor.v1.Event.time:type_name -> google.protobuf.Timestamp
+	41, // 29: sancho.monitor.v1.Event.ingest_time:type_name -> google.protobuf.Timestamp
+	42, // 30: sancho.monitor.v1.Event.status:type_name -> sancho.mcp.v1.CallStatus
+	43, // 31: sancho.monitor.v1.Event.client:type_name -> sancho.mcp.v1.ClientInfo
+	44, // 32: sancho.monitor.v1.Event.transport:type_name -> sancho.mcp.v1.Transport
 	39, // 33: sancho.monitor.v1.Event.attributes:type_name -> sancho.monitor.v1.Event.AttributesEntry
-	4,  // 34: sancho.monitor.v1.SessionRef.kind:type_name -> sancho.monitor.v1.SessionKeyKind
-	40, // 35: sancho.monitor.v1.SessionRef.start:type_name -> google.protobuf.Timestamp
-	40, // 36: sancho.monitor.v1.SessionRef.end:type_name -> google.protobuf.Timestamp
-	27, // 37: sancho.monitor.v1.SessionStats.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	5,  // 38: sancho.monitor.v1.GetSessionOutcomesRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	6,  // 39: sancho.monitor.v1.GetSessionOutcomesRequest.filters:type_name -> sancho.monitor.v1.Filter
-	40, // 40: sancho.monitor.v1.SessionOutcomeBucket.time:type_name -> google.protobuf.Timestamp
-	27, // 41: sancho.monitor.v1.SessionOutcomeBucket.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	28, // 42: sancho.monitor.v1.SessionOutcomeRow.stats:type_name -> sancho.monitor.v1.SessionStats
-	27, // 43: sancho.monitor.v1.SessionToolRow.ended:type_name -> sancho.monitor.v1.SessionOutcomeCounts
-	28, // 44: sancho.monitor.v1.GetSessionOutcomesResponse.totals:type_name -> sancho.monitor.v1.SessionStats
-	30, // 45: sancho.monitor.v1.GetSessionOutcomesResponse.series:type_name -> sancho.monitor.v1.SessionOutcomeBucket
-	31, // 46: sancho.monitor.v1.GetSessionOutcomesResponse.by_client:type_name -> sancho.monitor.v1.SessionOutcomeRow
-	32, // 47: sancho.monitor.v1.GetSessionOutcomesResponse.by_tool:type_name -> sancho.monitor.v1.SessionToolRow
-	5,  // 48: sancho.monitor.v1.ListSessionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	6,  // 49: sancho.monitor.v1.ListSessionsRequest.filters:type_name -> sancho.monitor.v1.Filter
-	2,  // 50: sancho.monitor.v1.ListSessionsRequest.outcomes:type_name -> sancho.monitor.v1.SessionOutcome
-	26, // 51: sancho.monitor.v1.SessionSummary.ref:type_name -> sancho.monitor.v1.SessionRef
-	2,  // 52: sancho.monitor.v1.SessionSummary.outcome:type_name -> sancho.monitor.v1.SessionOutcome
-	3,  // 53: sancho.monitor.v1.SessionSummary.signals:type_name -> sancho.monitor.v1.SessionSignal
-	42, // 54: sancho.monitor.v1.SessionSummary.client:type_name -> sancho.mcp.v1.ClientInfo
-	41, // 55: sancho.monitor.v1.SessionSummary.last_status:type_name -> sancho.mcp.v1.CallStatus
-	35, // 56: sancho.monitor.v1.ListSessionsResponse.sessions:type_name -> sancho.monitor.v1.SessionSummary
-	26, // 57: sancho.monitor.v1.ListSessionEventsRequest.ref:type_name -> sancho.monitor.v1.SessionRef
-	25, // 58: sancho.monitor.v1.ListSessionEventsResponse.events:type_name -> sancho.monitor.v1.Event
-	8,  // 59: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
-	10, // 60: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
-	14, // 61: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
-	17, // 62: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
-	20, // 63: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
-	23, // 64: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
-	29, // 65: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:input_type -> sancho.monitor.v1.GetSessionOutcomesRequest
-	34, // 66: sancho.monitor.v1.AnalyticsService.ListSessions:input_type -> sancho.monitor.v1.ListSessionsRequest
-	37, // 67: sancho.monitor.v1.AnalyticsService.ListSessionEvents:input_type -> sancho.monitor.v1.ListSessionEventsRequest
-	9,  // 68: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
-	13, // 69: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
-	16, // 70: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
-	19, // 71: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
-	22, // 72: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
-	24, // 73: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
-	33, // 74: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:output_type -> sancho.monitor.v1.GetSessionOutcomesResponse
-	36, // 75: sancho.monitor.v1.AnalyticsService.ListSessions:output_type -> sancho.monitor.v1.ListSessionsResponse
-	38, // 76: sancho.monitor.v1.AnalyticsService.ListSessionEvents:output_type -> sancho.monitor.v1.ListSessionEventsResponse
-	68, // [68:77] is the sub-list for method output_type
-	59, // [59:68] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	40, // 34: sancho.monitor.v1.Event.traits:type_name -> sancho.monitor.v1.Event.TraitsEntry
+	4,  // 35: sancho.monitor.v1.SessionRef.kind:type_name -> sancho.monitor.v1.SessionKeyKind
+	41, // 36: sancho.monitor.v1.SessionRef.start:type_name -> google.protobuf.Timestamp
+	41, // 37: sancho.monitor.v1.SessionRef.end:type_name -> google.protobuf.Timestamp
+	27, // 38: sancho.monitor.v1.SessionStats.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	5,  // 39: sancho.monitor.v1.GetSessionOutcomesRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	6,  // 40: sancho.monitor.v1.GetSessionOutcomesRequest.filters:type_name -> sancho.monitor.v1.Filter
+	41, // 41: sancho.monitor.v1.SessionOutcomeBucket.time:type_name -> google.protobuf.Timestamp
+	27, // 42: sancho.monitor.v1.SessionOutcomeBucket.outcomes:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	28, // 43: sancho.monitor.v1.SessionOutcomeRow.stats:type_name -> sancho.monitor.v1.SessionStats
+	27, // 44: sancho.monitor.v1.SessionToolRow.ended:type_name -> sancho.monitor.v1.SessionOutcomeCounts
+	28, // 45: sancho.monitor.v1.GetSessionOutcomesResponse.totals:type_name -> sancho.monitor.v1.SessionStats
+	30, // 46: sancho.monitor.v1.GetSessionOutcomesResponse.series:type_name -> sancho.monitor.v1.SessionOutcomeBucket
+	31, // 47: sancho.monitor.v1.GetSessionOutcomesResponse.by_client:type_name -> sancho.monitor.v1.SessionOutcomeRow
+	32, // 48: sancho.monitor.v1.GetSessionOutcomesResponse.by_tool:type_name -> sancho.monitor.v1.SessionToolRow
+	5,  // 49: sancho.monitor.v1.ListSessionsRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	6,  // 50: sancho.monitor.v1.ListSessionsRequest.filters:type_name -> sancho.monitor.v1.Filter
+	2,  // 51: sancho.monitor.v1.ListSessionsRequest.outcomes:type_name -> sancho.monitor.v1.SessionOutcome
+	26, // 52: sancho.monitor.v1.SessionSummary.ref:type_name -> sancho.monitor.v1.SessionRef
+	2,  // 53: sancho.monitor.v1.SessionSummary.outcome:type_name -> sancho.monitor.v1.SessionOutcome
+	3,  // 54: sancho.monitor.v1.SessionSummary.signals:type_name -> sancho.monitor.v1.SessionSignal
+	43, // 55: sancho.monitor.v1.SessionSummary.client:type_name -> sancho.mcp.v1.ClientInfo
+	42, // 56: sancho.monitor.v1.SessionSummary.last_status:type_name -> sancho.mcp.v1.CallStatus
+	35, // 57: sancho.monitor.v1.ListSessionsResponse.sessions:type_name -> sancho.monitor.v1.SessionSummary
+	26, // 58: sancho.monitor.v1.ListSessionEventsRequest.ref:type_name -> sancho.monitor.v1.SessionRef
+	25, // 59: sancho.monitor.v1.ListSessionEventsResponse.events:type_name -> sancho.monitor.v1.Event
+	8,  // 60: sancho.monitor.v1.AnalyticsService.GetOverview:input_type -> sancho.monitor.v1.GetOverviewRequest
+	10, // 61: sancho.monitor.v1.AnalyticsService.GetTimeSeries:input_type -> sancho.monitor.v1.GetTimeSeriesRequest
+	14, // 62: sancho.monitor.v1.AnalyticsService.GetBreakdown:input_type -> sancho.monitor.v1.GetBreakdownRequest
+	17, // 63: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:input_type -> sancho.monitor.v1.GetCatalogUsageRequest
+	20, // 64: sancho.monitor.v1.AnalyticsService.GetToolTransitions:input_type -> sancho.monitor.v1.GetToolTransitionsRequest
+	23, // 65: sancho.monitor.v1.AnalyticsService.ListEvents:input_type -> sancho.monitor.v1.ListEventsRequest
+	29, // 66: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:input_type -> sancho.monitor.v1.GetSessionOutcomesRequest
+	34, // 67: sancho.monitor.v1.AnalyticsService.ListSessions:input_type -> sancho.monitor.v1.ListSessionsRequest
+	37, // 68: sancho.monitor.v1.AnalyticsService.ListSessionEvents:input_type -> sancho.monitor.v1.ListSessionEventsRequest
+	9,  // 69: sancho.monitor.v1.AnalyticsService.GetOverview:output_type -> sancho.monitor.v1.GetOverviewResponse
+	13, // 70: sancho.monitor.v1.AnalyticsService.GetTimeSeries:output_type -> sancho.monitor.v1.GetTimeSeriesResponse
+	16, // 71: sancho.monitor.v1.AnalyticsService.GetBreakdown:output_type -> sancho.monitor.v1.GetBreakdownResponse
+	19, // 72: sancho.monitor.v1.AnalyticsService.GetCatalogUsage:output_type -> sancho.monitor.v1.GetCatalogUsageResponse
+	22, // 73: sancho.monitor.v1.AnalyticsService.GetToolTransitions:output_type -> sancho.monitor.v1.GetToolTransitionsResponse
+	24, // 74: sancho.monitor.v1.AnalyticsService.ListEvents:output_type -> sancho.monitor.v1.ListEventsResponse
+	33, // 75: sancho.monitor.v1.AnalyticsService.GetSessionOutcomes:output_type -> sancho.monitor.v1.GetSessionOutcomesResponse
+	36, // 76: sancho.monitor.v1.AnalyticsService.ListSessions:output_type -> sancho.monitor.v1.ListSessionsResponse
+	38, // 77: sancho.monitor.v1.AnalyticsService.ListSessionEvents:output_type -> sancho.monitor.v1.ListSessionEventsResponse
+	69, // [69:78] is the sub-list for method output_type
+	60, // [60:69] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_sancho_monitor_v1_analytics_proto_init() }
@@ -3261,7 +3329,7 @@ func file_sancho_monitor_v1_analytics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_monitor_v1_analytics_proto_rawDesc), len(file_sancho_monitor_v1_analytics_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   35,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

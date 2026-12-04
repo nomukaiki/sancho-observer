@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"flag"
 	"fmt"
@@ -171,6 +172,24 @@ type session struct {
 	key, client, version string
 	last                 string
 	left                 int
+	user, account, plan  string // ADR 0012: as an SDK with hashing would send them
+}
+
+// identify gives a session one of ~200 users in ~25 accounts; a few stay anonymous.
+func (s *session) identify() *session {
+	if mrand.Float64() < 0.1 {
+		return s
+	}
+	acct := mrand.IntN(25)
+	s.account = loadgenHash(fmt.Sprintf("acct-%d", acct))
+	s.user = loadgenHash(fmt.Sprintf("user-%d-%d", acct, mrand.IntN(8)))
+	s.plan = [...]string{"free", "free", "pro", "team"}[acct%4]
+	return s
+}
+
+func loadgenHash(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(sum[:])[:32]
 }
 
 type simulator struct{ sessions []*session }
@@ -216,6 +235,11 @@ func (s *simulator) next(at time.Time) *collectorv1.McpEvent {
 		JsonrpcRequestId:  fmt.Sprint(mrand.IntN(100000)),
 		RequestBytes:      uint32(100 + mrand.IntN(800)),
 		ResponseBytes:     uint32(200 + mrand.IntN(20000)),
+		UserId:            sess.user,
+		AccountId:         sess.account,
+	}
+	if sess.plan != "" {
+		e.Traits = map[string]string{"plan": sess.plan}
 	}
 	if sess.version == "0.1.0" {
 		e.ProtocolVersion = "2025-11-25"
@@ -254,7 +278,7 @@ func newSession() *session {
 	r := mrand.IntN(total)
 	for _, c := range clients {
 		if r < c.weight {
-			return &session{key: uuid.NewString(), client: c.name, version: c.version, left: 3 + mrand.IntN(15)}
+			return (&session{key: uuid.NewString(), client: c.name, version: c.version, left: 3 + mrand.IntN(15)}).identify()
 		}
 		r -= c.weight
 	}

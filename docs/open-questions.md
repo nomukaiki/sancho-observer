@@ -12,6 +12,7 @@
 | License | Apache-2.0, DCO sign-off, no CLA — [ADR 0005](adr/0005-open-core.md) |
 | Open source vs hosted | Engine here; hosted service (website, admin, billing, hosted sign-in) in a private repository — [ADR 0005](adr/0005-open-core.md) |
 | Agent access to analytics | Sancho MCP server at `/mcp` on the app's origin; OAuth 2.1 with the app's sign-in, tokens bound to one organization; analytics + dashboard tools — [ADR 0008](adr/0008-mcp-server.md) (Proposed) |
+| End-user / account identity | Explicit SDK identify API only, ids hashed in the SDK by default, rollup keeps `uniq` states, not user dimensions — [ADR 0012](adr/0012-user-and-account-context.md) (Proposed) |
 | Multi-tenancy | Organizations own servers, tokens, retention, export; users with owner/member roles; isolation in the engine — [ADR 0006](adr/0006-tenancy.md) |
 
 ## Still open (current behaviour in **bold**)

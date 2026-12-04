@@ -353,7 +353,19 @@ type McpEvent struct {
 	// HTTP User-Agent header of the request, as received (HTTP transports only). Used by the
 	// collector to identify the client when `client` is empty: with stateless HTTP and
 	// pre-2026-07-28 clients, only the `initialize` request carries clientInfo.
-	UserAgent     string `protobuf:"bytes,21,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	UserAgent string `protobuf:"bytes,21,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	// End-user and customer-account context set by the MCP server author through the SDK's
+	// identify API (ADR 0012). MCP carries no user identity, so SDKs never fill these in on
+	// their own. SDKs hash both ids by default (HMAC-SHA256 with an optional salt, 32 hex chars);
+	// raw ids are sent only after an explicit opt-out. Max 128 bytes each.
+	//
+	// Pseudonymous id of the end user who made the request.
+	UserId string `protobuf:"bytes,22,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Pseudonymous id of the customer account (tenant, workspace, organization) of the user.
+	AccountId string `protobuf:"bytes,23,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Low-cardinality traits of the user or account, e.g. plan=pro. Not hashed; must not hold
+	// personal data. Max 8 entries, keys 64 bytes, values 128 bytes.
+	Traits        map[string]string `protobuf:"bytes,24,rep,name=traits,proto3" json:"traits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -533,6 +545,27 @@ func (x *McpEvent) GetUserAgent() string {
 		return x.UserAgent
 	}
 	return ""
+}
+
+func (x *McpEvent) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *McpEvent) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *McpEvent) GetTraits() map[string]string {
+	if x != nil {
+		return x.Traits
+	}
+	return nil
 }
 
 type Payload struct {
@@ -920,7 +953,7 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"attributes\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb3\a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe9\b\n" +
 	"\bMcpEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12/\n" +
 	"\x14start_time_unix_nano\x18\x02 \x01(\x06R\x11startTimeUnixNano\x12\x1f\n" +
@@ -949,8 +982,15 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"attributes\x12;\n" +
 	"\apayload\x18\x14 \x01(\v2\x1c.sancho.collector.v1.PayloadH\x01R\apayload\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\x15 \x01(\tR\tuserAgent\x1a=\n" +
+	"user_agent\x18\x15 \x01(\tR\tuserAgent\x12\x17\n" +
+	"\auser_id\x18\x16 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x17 \x01(\tR\taccountId\x12A\n" +
+	"\x06traits\x18\x18 \x03(\v2).sancho.collector.v1.McpEvent.TraitsEntryR\x06traits\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
+	"\vTraitsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\r\n" +
 	"\v_error_codeB\n" +
@@ -999,7 +1039,7 @@ func file_sancho_collector_v1_collector_proto_rawDescGZIP() []byte {
 	return file_sancho_collector_v1_collector_proto_rawDescData
 }
 
-var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_sancho_collector_v1_collector_proto_goTypes = []any{
 	(*ExportRequest)(nil),   // 0: sancho.collector.v1.ExportRequest
 	(*ExportResponse)(nil),  // 1: sancho.collector.v1.ExportResponse
@@ -1013,9 +1053,10 @@ var file_sancho_collector_v1_collector_proto_goTypes = []any{
 	(*CatalogResource)(nil), // 9: sancho.collector.v1.CatalogResource
 	nil,                     // 10: sancho.collector.v1.Resource.AttributesEntry
 	nil,                     // 11: sancho.collector.v1.McpEvent.AttributesEntry
-	(v1.CallStatus)(0),      // 12: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),   // 13: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),       // 14: sancho.mcp.v1.Transport
+	nil,                     // 12: sancho.collector.v1.McpEvent.TraitsEntry
+	(v1.CallStatus)(0),      // 13: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),   // 14: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),       // 15: sancho.mcp.v1.Transport
 }
 var file_sancho_collector_v1_collector_proto_depIdxs = []int32{
 	3,  // 0: sancho.collector.v1.ExportRequest.resource:type_name -> sancho.collector.v1.Resource
@@ -1023,21 +1064,22 @@ var file_sancho_collector_v1_collector_proto_depIdxs = []int32{
 	6,  // 2: sancho.collector.v1.ExportRequest.catalogs:type_name -> sancho.collector.v1.CatalogSnapshot
 	2,  // 3: sancho.collector.v1.ExportResponse.rejected_events:type_name -> sancho.collector.v1.RejectedEvent
 	10, // 4: sancho.collector.v1.Resource.attributes:type_name -> sancho.collector.v1.Resource.AttributesEntry
-	12, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
-	13, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
-	14, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
+	13, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
+	14, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
+	15, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
 	11, // 8: sancho.collector.v1.McpEvent.attributes:type_name -> sancho.collector.v1.McpEvent.AttributesEntry
 	5,  // 9: sancho.collector.v1.McpEvent.payload:type_name -> sancho.collector.v1.Payload
-	7,  // 10: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
-	8,  // 11: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
-	9,  // 12: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
-	0,  // 13: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
-	1,  // 14: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
-	14, // [14:15] is the sub-list for method output_type
-	13, // [13:14] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	12, // 10: sancho.collector.v1.McpEvent.traits:type_name -> sancho.collector.v1.McpEvent.TraitsEntry
+	7,  // 11: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
+	8,  // 12: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
+	9,  // 13: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
+	0,  // 14: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
+	1,  // 15: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
+	15, // [15:16] is the sub-list for method output_type
+	14, // [14:15] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_sancho_collector_v1_collector_proto_init() }
@@ -1052,7 +1094,7 @@ func file_sancho_collector_v1_collector_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_collector_v1_collector_proto_rawDesc), len(file_sancho_collector_v1_collector_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

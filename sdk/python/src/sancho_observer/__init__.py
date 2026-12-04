@@ -16,10 +16,22 @@ from __future__ import annotations
 
 from ._client import Client, _shutdown_all
 from ._config import Options
+from ._identity import IdentifyContext, Identity, hash_identity, set_identity
 from ._instrument import SanchoMiddleware, instrument
 from ._version import __version__
 
-__all__ = ["Client", "Options", "SanchoMiddleware", "__version__", "instrument", "shutdown"]
+__all__ = [
+    "Client",
+    "IdentifyContext",
+    "Identity",
+    "Options",
+    "SanchoMiddleware",
+    "__version__",
+    "hash_identity",
+    "instrument",
+    "set_identity",
+    "shutdown",
+]
 
 
 def shutdown() -> None:

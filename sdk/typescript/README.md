@@ -73,6 +73,9 @@ Every option can also be set with an environment variable; values passed in code
 | `attributes` | | | Labels sent with every batch, e.g. `{ env: 'prod' }`. |
 | `eventAttributes` | | | Labels added to every event of this server. |
 | `beforeSend` | | | `(event) => event \| null` to change or drop events. |
+| `identify` | | | `(ctx) => ({ userId, accountId, traits }) \| null`: user and account context of a request. See [User and account context](#user-and-account-context). |
+| `hashIdentities` | | `true` | Hash `userId` / `accountId` before sending. `false` sends the raw ids (code only, no env var). |
+| `identitySalt` | `SANCHO_IDENTITY_SALT` | — | Secret key for hashing the ids (HMAC-SHA256). Recommended. |
 | `flushIntervalMs`, `maxBatchSize`, `maxQueueSize` | | 2000, 100, 10000 | Batching. |
 
 ```ts
@@ -81,6 +84,66 @@ instrument(server, {
   beforeSend: (event) => (event.method === 'ping' ? null : event),
 });
 ```
+
+### User and account context
+
+MCP carries no user identity, so Sancho knows nothing about your users unless you tell it.
+You can attach a pseudonymous **user id**, an **account id** (customer, tenant, workspace) and
+a few low-cardinality **traits** (e.g. `plan: 'pro'`) to events. The SDK never captures any of
+this by itself: it does not read tokens, auth info or headers on its own — only what you return
+or set is sent.
+
+Resolve it per request with `identify`. It gets the request context the SDK already has:
+`method`, `target`, `params`, `authInfo` (what the transport attaches, e.g. `req.auth` set by
+bearer-auth middleware with streamable HTTP), HTTP `headers` and `sessionId`. It runs once per
+request, synchronously, when the request arrives; if it throws, the error is logged with
+`debug` and the event is sent without identity.
+
+```ts
+instrument(server, {
+  identify: (ctx) => ({
+    userId: ctx.authInfo?.extra?.sub as string | undefined,
+    accountId: ctx.authInfo?.extra?.org as string | undefined,
+    traits: { plan: 'pro' },
+  }),
+});
+```
+
+Or set it from inside a tool, prompt or resource handler, where you usually know who the user
+is. `setIdentity()` applies to the request being handled (it uses `AsyncLocalStorage`, so it
+also works after `await`); its fields override the resolver's field by field, traits are
+merged. Outside a request, or without a token, it does nothing.
+
+```ts
+import { setIdentity } from 'sancho-observer';
+
+server.registerTool('search_issues', { /* ... */ }, async (args) => {
+  const user = await loadUser(args);
+  setIdentity({ userId: user.id, accountId: user.workspaceId, traits: { plan: user.plan } });
+  /* ... */
+});
+```
+
+Privacy model:
+
+- **Hashed by default.** `userId` and `accountId` are sent as the first 32 hex characters of
+  HMAC-SHA256(salt, id), or of SHA-256(id) without a salt. Set a secret, stable
+  `SANCHO_IDENTITY_SALT`: unsalted hashes of guessable ids (emails, sequential numbers) can be
+  reversed by trying candidates. The same salt gives the same hashes in every Sancho SDK;
+  changing it re-keys all users. `hashIdentity(id, salt?)` computes the same value, e.g. to look
+  a user up in the dashboard.
+- **Opt-out** with `hashIdentities: false` to send the raw ids — only for ids that are already
+  pseudonymous.
+- **Traits are never hashed:** don't put personal data in them, and keep them low-cardinality
+  (plan, region, role — not names or timestamps).
+- Limits: ids are trimmed, raw ids are cut to 128 bytes; at most 8 traits, keys up to 64 bytes,
+  values up to 128 bytes; numbers and booleans become strings, other values are dropped.
+  Empty values are left out.
+- Hashing happens before `beforeSend`, which sees the hashed `userId` / `accountId` / `traits`
+  and can still change or delete them.
+
+With `SanchoClient`, `sancho.identityFields({ userId, accountId, traits })` returns the same
+limited and hashed fields to spread into an event recorded by hand.
 
 ### Recording events by hand
 
@@ -139,6 +202,8 @@ methods, `initialize`, …) one event with:
 - protocol version, transport, session key (`Mcp-Session-Id`, or one per stdio connection)
 - W3C trace context: `_meta.traceparent` when the client sends one, otherwise generated ids
 - JSON-RPC request id, request and response sizes in bytes
+- only when you provide them: hashed user and account ids and traits
+  ([User and account context](#user-and-account-context))
 
 Plus a catalog snapshot (tools with their JSON Schemas, prompts, resources and templates)
 at start-up and whenever the server announces a list change.

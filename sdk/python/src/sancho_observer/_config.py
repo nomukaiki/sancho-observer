@@ -9,11 +9,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ._identity import IdentifyContext, Identity
+
 _TRUE = {"1", "true", "yes", "on"}
 
 Redactor = Callable[[str, Any], Any]
 """Payload redaction hook: called with ``(kind, value)`` where kind is ``"arguments"`` or
 ``"result"``; returns the value to keep (already JSON-compatible)."""
+
+Identify = Callable[[IdentifyContext], "Identity | Mapping[str, Any] | None"]
+"""User/account resolver: called once per observed request; returns the request's identity."""
 
 
 def _env(name: str) -> str | None:
@@ -44,6 +49,7 @@ class Options:
     ``server_version``     ``SANCHO_SERVER_VERSION``   Overrides the MCP server's own version.
     ``capture_payloads``   ``SANCHO_CAPTURE_PAYLOADS`` Record redacted arguments/results (off).
     ``debug``              ``SANCHO_DEBUG``            Diagnostic logs on stderr.
+    ``identity_salt``      ``SANCHO_IDENTITY_SALT``    HMAC key for hashing user/account ids.
     =====================  ==========================  ===========================================
     """
 
@@ -69,6 +75,14 @@ class Options:
     request_timeout: float = 10.0
     #: Give up on a batch after this many failed attempts.
     max_attempts: int = 8
+    #: Resolver for the user/account behind a request (see "User and account context").
+    #: Called once per request; exceptions are swallowed (logged with ``debug``).
+    identify: Identify | None = None
+    #: Hash ``user_id`` / ``account_id`` before sending (default ``True``). Code-only opt-out.
+    hash_identities: bool | None = None
+    #: Secret, stable key for HMAC-SHA256 hashing of ids; recommended. Falls back to
+    #: ``SANCHO_IDENTITY_SALT``; without one ids are hashed with plain SHA-256.
+    identity_salt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +101,9 @@ class Resolved:
     max_queue_size: int
     request_timeout: float
     max_attempts: int
+    identify: Identify | None = None
+    hash_identities: bool = True
+    identity_salt: str | None = None
 
     @property
     def enabled(self) -> bool:
@@ -119,6 +136,10 @@ def resolve(options: Options | None) -> Resolved:
         max_queue_size=max(1, int(o.max_queue_size)),
         request_timeout=max(0.1, float(o.request_timeout)),
         max_attempts=max(1, int(o.max_attempts)),
+        identify=o.identify,
+        hash_identities=o.hash_identities is not False,
+        identity_salt=(o.identity_salt if o.identity_salt is not None else _env("SANCHO_IDENTITY_SALT"))
+        or None,
     )
 
 

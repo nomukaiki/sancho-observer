@@ -50,7 +50,7 @@ func (s *AnalyticsService) GetOverview(ctx context.Context, req *connect.Request
 		uniqExactIf(target, target != '') AS targets,
 		sumIf(calls, method = 'tools/call') AS tool_calls,
 		sumIf(calls, status = 'input_required') AS input_required
-		FROM events_1m WHERE ` + q.String()
+		FROM ` + q.rollupFrom()
 	dest := append(st.dest(), &clients, &targets, &toolCalls, &inputRequired)
 	if err := s.ch.QueryRow(ctx, query, q.args...).Scan(dest...); err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func (s *AnalyticsService) GetOverview(ctx context.Context, req *connect.Request
 }
 
 func (s *AnalyticsService) topKeys(ctx context.Context, q *where, col string, limit int) ([]string, error) {
-	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT %s AS k FROM events_1m WHERE %s GROUP BY k ORDER BY sum(calls) DESC LIMIT %d`, col, q, limit), q.args...)
+	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT %s AS k FROM %s GROUP BY k ORDER BY sum(calls) DESC LIMIT %d`, col, q.rollupFrom(), limit), q.args...)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +103,7 @@ func (s *AnalyticsService) GetTimeSeries(ctx context.Context, req *connect.Reque
 		if err != nil {
 			return nil, err
 		}
+		q.needRaw(m.GetGroupBy())
 		limit := int(m.GetLimit())
 		if limit <= 0 || limit > 50 {
 			limit = 8
@@ -116,7 +117,7 @@ func (s *AnalyticsService) GetTimeSeries(ctx context.Context, req *connect.Reque
 	}
 	args = append(args, q.args...)
 	query := fmt.Sprintf(`SELECT toUnixTimestamp(toStartOfInterval(minute, INTERVAL %d SECOND)) AS t, %s AS k, %s
-		FROM events_1m WHERE %s GROUP BY t, k ORDER BY k, t`, step, keyExpr, statsSelect, q)
+		FROM %s GROUP BY t, k ORDER BY k, t`, step, keyExpr, statsSelect, q.rollupFrom())
 	rows, err := s.ch.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -176,12 +177,13 @@ func (s *AnalyticsService) GetBreakdown(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
+	q.needRaw(m.GetDimension())
 	limit := int(m.GetLimit())
 	if limit <= 0 || limit > 1000 {
 		limit = 50
 	}
-	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT %s AS k, %s FROM events_1m WHERE %s GROUP BY k ORDER BY s_calls DESC, k LIMIT %d`,
-		col, statsSelect, q, limit), q.args...)
+	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT %s AS k, %s FROM %s GROUP BY k ORDER BY s_calls DESC, k LIMIT %d`,
+		col, statsSelect, q.rollupFrom(), limit), q.args...)
 	if err != nil {
 		return nil, err
 	}
