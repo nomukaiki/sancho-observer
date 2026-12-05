@@ -53,6 +53,9 @@ const (
 	// CollectorServiceExportFeedbackProcedure is the fully-qualified name of the CollectorService's
 	// ExportFeedback RPC.
 	CollectorServiceExportFeedbackProcedure = "/sancho.collector.v1.CollectorService/ExportFeedback"
+	// CollectorServiceGetCompanionConfigProcedure is the fully-qualified name of the CollectorService's
+	// GetCompanionConfig RPC.
+	CollectorServiceGetCompanionConfigProcedure = "/sancho.collector.v1.CollectorService/GetCompanionConfig"
 )
 
 // CollectorServiceClient is a client for the sancho.collector.v1.CollectorService service.
@@ -70,6 +73,9 @@ type CollectorServiceClient interface {
 	// Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
 	// answer `unimplemented`: SDKs drop the batch.
 	ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error)
+	// Returns the companion configuration of the token's MCP server (ADR 0016), filtered for
+	// the caller's server version. SDKs poll it; collection never depends on it.
+	GetCompanionConfig(context.Context, *connect.Request[v1.GetCompanionConfigRequest]) (*connect.Response[v1.GetCompanionConfigResponse], error)
 }
 
 // NewCollectorServiceClient constructs a client for the sancho.collector.v1.CollectorService
@@ -95,13 +101,20 @@ func NewCollectorServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(collectorServiceMethods.ByName("ExportFeedback")),
 			connect.WithClientOptions(opts...),
 		),
+		getCompanionConfig: connect.NewClient[v1.GetCompanionConfigRequest, v1.GetCompanionConfigResponse](
+			httpClient,
+			baseURL+CollectorServiceGetCompanionConfigProcedure,
+			connect.WithSchema(collectorServiceMethods.ByName("GetCompanionConfig")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // collectorServiceClient implements CollectorServiceClient.
 type collectorServiceClient struct {
-	export         *connect.Client[v1.ExportRequest, v1.ExportResponse]
-	exportFeedback *connect.Client[v1.ExportFeedbackRequest, v1.ExportFeedbackResponse]
+	export             *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	exportFeedback     *connect.Client[v1.ExportFeedbackRequest, v1.ExportFeedbackResponse]
+	getCompanionConfig *connect.Client[v1.GetCompanionConfigRequest, v1.GetCompanionConfigResponse]
 }
 
 // Export calls sancho.collector.v1.CollectorService.Export.
@@ -112,6 +125,11 @@ func (c *collectorServiceClient) Export(ctx context.Context, req *connect.Reques
 // ExportFeedback calls sancho.collector.v1.CollectorService.ExportFeedback.
 func (c *collectorServiceClient) ExportFeedback(ctx context.Context, req *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error) {
 	return c.exportFeedback.CallUnary(ctx, req)
+}
+
+// GetCompanionConfig calls sancho.collector.v1.CollectorService.GetCompanionConfig.
+func (c *collectorServiceClient) GetCompanionConfig(ctx context.Context, req *connect.Request[v1.GetCompanionConfigRequest]) (*connect.Response[v1.GetCompanionConfigResponse], error) {
+	return c.getCompanionConfig.CallUnary(ctx, req)
 }
 
 // CollectorServiceHandler is an implementation of the sancho.collector.v1.CollectorService service.
@@ -129,6 +147,9 @@ type CollectorServiceHandler interface {
 	// Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
 	// answer `unimplemented`: SDKs drop the batch.
 	ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error)
+	// Returns the companion configuration of the token's MCP server (ADR 0016), filtered for
+	// the caller's server version. SDKs poll it; collection never depends on it.
+	GetCompanionConfig(context.Context, *connect.Request[v1.GetCompanionConfigRequest]) (*connect.Response[v1.GetCompanionConfigResponse], error)
 }
 
 // NewCollectorServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -150,12 +171,20 @@ func NewCollectorServiceHandler(svc CollectorServiceHandler, opts ...connect.Han
 		connect.WithSchema(collectorServiceMethods.ByName("ExportFeedback")),
 		connect.WithHandlerOptions(opts...),
 	)
+	collectorServiceGetCompanionConfigHandler := connect.NewUnaryHandler(
+		CollectorServiceGetCompanionConfigProcedure,
+		svc.GetCompanionConfig,
+		connect.WithSchema(collectorServiceMethods.ByName("GetCompanionConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/sancho.collector.v1.CollectorService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CollectorServiceExportProcedure:
 			collectorServiceExportHandler.ServeHTTP(w, r)
 		case CollectorServiceExportFeedbackProcedure:
 			collectorServiceExportFeedbackHandler.ServeHTTP(w, r)
+		case CollectorServiceGetCompanionConfigProcedure:
+			collectorServiceGetCompanionConfigHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -171,4 +200,8 @@ func (UnimplementedCollectorServiceHandler) Export(context.Context, *connect.Req
 
 func (UnimplementedCollectorServiceHandler) ExportFeedback(context.Context, *connect.Request[v1.ExportFeedbackRequest]) (*connect.Response[v1.ExportFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.collector.v1.CollectorService.ExportFeedback is not implemented"))
+}
+
+func (UnimplementedCollectorServiceHandler) GetCompanionConfig(context.Context, *connect.Request[v1.GetCompanionConfigRequest]) (*connect.Response[v1.GetCompanionConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.collector.v1.CollectorService.GetCompanionConfig is not implemented"))
 }

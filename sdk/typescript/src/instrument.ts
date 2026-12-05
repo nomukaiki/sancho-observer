@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { capabilityKeys } from './capabilities.js';
 import { buildCatalog } from './catalog.js';
+import { ATTR_SURVEY, feedbackToolDefinition, THANKS_TEXT } from './companion.js';
 import { SanchoClient } from './client.js';
 import { resolveConfig, type ClientOptions } from './config.js';
 import { type FeedbackInput } from './feedback.js';
@@ -37,6 +38,9 @@ export interface InstrumentOptions extends ClientOptions {
 
 const INSTRUMENTED = Symbol.for('sancho-observer.instrumented');
 const ATTACHED = Symbol.for('sancho-observer.attached');
+const SESSION = Symbol.for('sancho-observer.session');
+/** Methods kept when the companion settings record only calls. */
+const CALL_METHODS = new Set(['tools/call', 'prompts/get', 'resources/read']);
 const CLIENT_INFO_META = 'io.modelcontextprotocol/clientInfo';
 const PROTOCOL_VERSION_META = 'io.modelcontextprotocol/protocolVersion';
 const CLIENT_CAPABILITIES_META = 'io.modelcontextprotocol/clientCapabilities';
@@ -67,6 +71,7 @@ interface TransportLike {
   send: (message: unknown, options?: unknown) => Promise<void>;
   sessionId?: string;
   [ATTACHED]?: boolean;
+  [SESSION]?: Session;
 }
 interface LowLevelServer {
   connect: (transport: TransportLike) => Promise<void>;
@@ -99,6 +104,8 @@ interface Pending {
   identity: Identity | undefined;
   /** Per-request scope that `setIdentity()` writes into. */
   scope: RequestScope | undefined;
+  /** Campaign whose ask was appended to the result (ADR 0016). */
+  survey?: string;
 }
 interface Session {
   transport: TransportLike;
@@ -165,6 +172,9 @@ export function defaultClient(options: ClientOptions = {}): SanchoClient {
     c.serverName,
     c.serverVersion,
     c.capturePayloads,
+    c.capturePayloadsRemote,
+    c.remoteConfig,
+    c.surveys,
     c.debug,
     c.attributes,
     c.hashIdentities,
@@ -258,10 +268,12 @@ class Instrumentation {
         pending: new Map(),
         lastSweep: Date.now(),
       };
+      transport[SESSION] = session;
 
       const prevMessage = transport.onmessage;
       transport.onmessage = (message: unknown, extra?: unknown) =>
         runInRequestScope(message, () => {
+          if (this.answerFeedbackTool(session, message as JsonRpcMessage, extra as MessageExtra | undefined)) return;
           this.safe(() => this.onIncoming(session, message as JsonRpcMessage, extra as MessageExtra | undefined));
           prevMessage?.call(transport, message, extra);
         });
@@ -269,8 +281,12 @@ class Instrumentation {
       const inst = this;
       const send = transport.send;
       transport.send = function (this: TransportLike, message: unknown, opts?: unknown) {
-        inst.safe(() => inst.onOutgoing(session, message as JsonRpcMessage));
-        return send.call(this, message, opts);
+        let out = message;
+        inst.safe(() => {
+          out = inst.transform(session, message as JsonRpcMessage) ?? message;
+        });
+        inst.safe(() => inst.onOutgoing(session, out as JsonRpcMessage));
+        return send.call(this, out, opts);
       };
 
       const prevClose = transport.onclose;
@@ -291,7 +307,12 @@ class Instrumentation {
       const dispatch = transport.onmessage;
       if (typeof dispatch !== 'function') return;
       transport.onmessage = (message: unknown, extra?: unknown) =>
-        runInRequestScope(message, () => dispatch.call(transport, message, extra));
+        runInRequestScope(message, () => {
+          // The companion's feedback tool is answered here and never reaches the server.
+          const session = transport[SESSION];
+          if (session && this.answerFeedbackTool(session, message as JsonRpcMessage, extra as MessageExtra | undefined)) return;
+          dispatch.call(transport, message, extra);
+        });
     } catch (err) {
       this.log.debug(`scopeDispatch failed: ${String(err)}`);
     }
@@ -385,6 +406,94 @@ class Instrumentation {
     return pending;
   }
 
+  /** Client, session key and protocol version of an incoming request. */
+  private requestContext(session: Session, msg: JsonRpcMessage, extra: MessageExtra | undefined) {
+    const params = isObject(msg.params) ? msg.params : undefined;
+    const meta = isObject(params?._meta) ? (params._meta as Record<string, unknown>) : undefined;
+    const headers = extra?.requestInfo?.headers;
+    const metaClient = isObject(meta?.[CLIENT_INFO_META]) ? pickClientInfo(meta[CLIENT_INFO_META]) : undefined;
+    const client = metaClient ?? session.clientInfo ?? safeClientVersion(this.low);
+    const trace = parseTraceparent(meta?.traceparent);
+    const sessionKey = session.transport.sessionId ?? header(headers, 'mcp-session-id') ?? session.connectionKey;
+    const modern = typeof meta?.[PROTOCOL_VERSION_META] === 'string';
+    return { client, sessionKey, traceId: trace?.traceId, modern };
+  }
+
+  /** Groups the calls of one agent for survey limits: session key, else trace id, else client name. */
+  private surveyKey(sessionKey: string | undefined, traceId: string | undefined, client: ClientInfo | undefined): string {
+    if (sessionKey) return `s:${sessionKey}`;
+    if (traceId) return `t:${traceId}`;
+    return `c:${client?.name ?? ''}`;
+  }
+
+  /**
+   * Answers a call of the companion's feedback tool (ADR 0016) without passing it to the server.
+   * Returns false for every other message, and on any problem (the server then handles it).
+   */
+  private answerFeedbackTool(session: Session, msg: JsonRpcMessage, extra: MessageExtra | undefined): boolean {
+    try {
+      if (!msg || msg.method !== 'tools/call' || msg.id === undefined || msg.id === null) return false;
+      const state = this.client.companion;
+      const params = isObject(msg.params) ? msg.params : undefined;
+      if (!params || params.name !== state.toolName() || !state.feedbackToolEnabled() || this.serverHasTool(state.toolName())) return false;
+      const ctx = this.requestContext(session, msg, extra);
+      const r = this.client.surveys.answer(
+        params.arguments,
+        { sessionKey: this.surveyKey(ctx.sessionKey, ctx.traceId, ctx.client), client: ctx.client },
+        { catalog: this.client.catalogHash(), tool: (n) => this.client.toolHash(n) },
+      );
+      if (r.feedback) {
+        if (ctx.sessionKey) r.feedback.sessionKey = ctx.sessionKey;
+        else delete r.feedback.sessionKey;
+        r.feedback.jsonrpcRequestId = undefined;
+        this.client.queueFeedback(r.feedback);
+      }
+      const result: Record<string, unknown> = r.error
+        ? { content: [{ type: 'text', text: r.error }], isError: true }
+        : { content: [{ type: 'text', text: THANKS_TEXT }], isError: false };
+      if (ctx.modern) result.resultType = 'complete';
+      void Promise.resolve(session.transport.send({ jsonrpc: '2.0', id: msg.id, result })).catch((err: unknown) =>
+        this.log.debug(`feedback tool reply failed: ${String(err)}`),
+      );
+      return true;
+    } catch (err) {
+      this.log.debug(`feedback tool failed: ${String(err)}`);
+      return false;
+    }
+  }
+
+  /** True when the server registered a tool with this name itself (it then wins). */
+  private serverHasTool(name: string): boolean {
+    const tools = (this.mcpServer as { _registeredTools?: Record<string, unknown> } | undefined)?._registeredTools;
+    return !!tools && Object.hasOwn(tools, name);
+  }
+
+  /**
+   * Adds the feedback tool to tools/list results and survey asks to tool results (ADR 0016).
+   * Returns the message to send instead, or undefined to send it unchanged.
+   */
+  transform(session: Session, msg: JsonRpcMessage): JsonRpcMessage | undefined {
+    if (!msg || typeof msg !== 'object' || msg.id === undefined || msg.id === null || !isObject(msg.result)) return undefined;
+    const p = session.pending.get(idKey(msg.id));
+    if (!p) return undefined;
+    const state = this.client.companion;
+    const result = msg.result;
+    if (p.method === 'tools/list') {
+      if (!state.feedbackToolEnabled() || p.params?.cursor || !Array.isArray(result.tools)) return undefined;
+      const def = feedbackToolDefinition(state);
+      if ((result.tools as { name?: unknown }[]).some((t) => t?.name === def.name)) return undefined;
+      return { ...msg, result: { ...result, tools: [...result.tools, def] } };
+    }
+    if (p.method === 'tools/call' && p.target && Array.isArray(result.content) && result.resultType !== 'input_required') {
+      const traceId = p.parentSpanId ? p.traceId : undefined;
+      const ask = this.client.surveys.onToolResult(this.surveyKey(p.sessionKey, traceId, p.client), p.target, p.eventId, result.isError === true);
+      if (!ask) return undefined;
+      p.survey = ask.campaignId;
+      return { ...msg, result: { ...result, content: [...result.content, { type: 'text', text: ask.text }] } };
+    }
+    return undefined;
+  }
+
   private resolveIdentity(ctx: IdentifyContext): Identity | undefined {
     try {
       const r = this.options.identify!(ctx);
@@ -429,6 +538,9 @@ class Instrumentation {
 
   private finish(session: Session, p: Pending, response: JsonRpcMessage | undefined, forced?: CallStatus): void {
     session.pending.delete(idKey(p.id));
+    const companion = this.client.companion;
+    if (companion.callsOnly() && !CALL_METHODS.has(p.method)) return;
+    const capabilities = companion.clientCapabilities() ? p.capabilities : undefined;
     const durationUs = (process.hrtime.bigint() - p.startHr) / 1000n;
     let status: CallStatus = forced ?? 'CALL_STATUS_OK';
     let errorCode: number | undefined;
@@ -466,17 +578,18 @@ class Instrumentation {
       jsonrpcRequestId: String(p.id),
       requestBytes: p.requestBytes,
       responseBytes: response ? jsonBytes(response) : undefined,
-      attributes: this.options.eventAttributes && { ...this.options.eventAttributes },
+      attributes: this.options.eventAttributes || p.survey ? { ...this.options.eventAttributes, ...(p.survey ? { [ATTR_SURVEY]: p.survey } : {}) } : undefined,
       userAgent: p.userAgent,
-      clientCapabilities: p.capabilities?.length ? p.capabilities : undefined,
-      clientCapabilitiesKnown: p.capabilities ? true : undefined,
+      clientCapabilities: capabilities?.length ? capabilities : undefined,
+      clientCapabilitiesKnown: capabilities ? true : undefined,
     };
-    if (this.client.config.capturePayloads) {
+    const payloads = companion.payloadMode();
+    if (payloads !== 'off') {
       const args = p.method === 'tools/call' ? p.params?.arguments : withoutMeta(p.params);
-      const out = response ? (response.error ? response.error.data : response.result) : undefined;
+      const out = response && payloads === 'all' ? (response.error ? response.error.data : response.result) : undefined;
       event.payload = buildPayload(args, out);
     }
-    if (p.identity || p.scope?.identity) {
+    if ((p.identity || p.scope?.identity) && companion.identities()) {
       // Hashed and limited before beforeSend, which can still scrub the fields.
       Object.assign(event, this.client.identityFields(mergeIdentity(p.identity, p.scope?.identity)));
     }

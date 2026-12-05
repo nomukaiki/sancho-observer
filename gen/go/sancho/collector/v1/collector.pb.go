@@ -21,6 +21,7 @@
 package collectorv1
 
 import (
+	v11 "github.com/nomukaiki/sancho-observer/gen/go/sancho/companion/v1"
 	v1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/mcp/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -84,6 +85,121 @@ func (x FeedbackRating) Number() protoreflect.EnumNumber {
 // Deprecated: Use FeedbackRating.Descriptor instead.
 func (FeedbackRating) EnumDescriptor() ([]byte, []int) {
 	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{0}
+}
+
+type FeedbackSource int32
+
+const (
+	FeedbackSource_FEEDBACK_SOURCE_UNSPECIFIED FeedbackSource = 0
+	// feedback() called by the server author's code (ADR 0015).
+	FeedbackSource_FEEDBACK_SOURCE_SDK_API FeedbackSource = 1
+	// The agent called the companion's feedback tool on its own.
+	FeedbackSource_FEEDBACK_SOURCE_AGENT_TOOL FeedbackSource = 2
+	// The agent answered a follow-up ask appended to a tool result.
+	FeedbackSource_FEEDBACK_SOURCE_AGENT_FOLLOW_UP FeedbackSource = 3
+	// The agent answered a task debrief.
+	FeedbackSource_FEEDBACK_SOURCE_AGENT_DEBRIEF FeedbackSource = 4
+)
+
+// Enum value maps for FeedbackSource.
+var (
+	FeedbackSource_name = map[int32]string{
+		0: "FEEDBACK_SOURCE_UNSPECIFIED",
+		1: "FEEDBACK_SOURCE_SDK_API",
+		2: "FEEDBACK_SOURCE_AGENT_TOOL",
+		3: "FEEDBACK_SOURCE_AGENT_FOLLOW_UP",
+		4: "FEEDBACK_SOURCE_AGENT_DEBRIEF",
+	}
+	FeedbackSource_value = map[string]int32{
+		"FEEDBACK_SOURCE_UNSPECIFIED":     0,
+		"FEEDBACK_SOURCE_SDK_API":         1,
+		"FEEDBACK_SOURCE_AGENT_TOOL":      2,
+		"FEEDBACK_SOURCE_AGENT_FOLLOW_UP": 3,
+		"FEEDBACK_SOURCE_AGENT_DEBRIEF":   4,
+	}
+)
+
+func (x FeedbackSource) Enum() *FeedbackSource {
+	p := new(FeedbackSource)
+	*p = x
+	return p
+}
+
+func (x FeedbackSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FeedbackSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_sancho_collector_v1_collector_proto_enumTypes[1].Descriptor()
+}
+
+func (FeedbackSource) Type() protoreflect.EnumType {
+	return &file_sancho_collector_v1_collector_proto_enumTypes[1]
+}
+
+func (x FeedbackSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FeedbackSource.Descriptor instead.
+func (FeedbackSource) EnumDescriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{1}
+}
+
+type FeedbackOutcome int32
+
+const (
+	FeedbackOutcome_FEEDBACK_OUTCOME_UNSPECIFIED   FeedbackOutcome = 0
+	FeedbackOutcome_FEEDBACK_OUTCOME_USEFUL        FeedbackOutcome = 1
+	FeedbackOutcome_FEEDBACK_OUTCOME_PARTLY_USEFUL FeedbackOutcome = 2
+	FeedbackOutcome_FEEDBACK_OUTCOME_NOT_USEFUL    FeedbackOutcome = 3
+	// The agent should have used another tool.
+	FeedbackOutcome_FEEDBACK_OUTCOME_WRONG_TOOL FeedbackOutcome = 4
+)
+
+// Enum value maps for FeedbackOutcome.
+var (
+	FeedbackOutcome_name = map[int32]string{
+		0: "FEEDBACK_OUTCOME_UNSPECIFIED",
+		1: "FEEDBACK_OUTCOME_USEFUL",
+		2: "FEEDBACK_OUTCOME_PARTLY_USEFUL",
+		3: "FEEDBACK_OUTCOME_NOT_USEFUL",
+		4: "FEEDBACK_OUTCOME_WRONG_TOOL",
+	}
+	FeedbackOutcome_value = map[string]int32{
+		"FEEDBACK_OUTCOME_UNSPECIFIED":   0,
+		"FEEDBACK_OUTCOME_USEFUL":        1,
+		"FEEDBACK_OUTCOME_PARTLY_USEFUL": 2,
+		"FEEDBACK_OUTCOME_NOT_USEFUL":    3,
+		"FEEDBACK_OUTCOME_WRONG_TOOL":    4,
+	}
+)
+
+func (x FeedbackOutcome) Enum() *FeedbackOutcome {
+	p := new(FeedbackOutcome)
+	*p = x
+	return p
+}
+
+func (x FeedbackOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FeedbackOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_sancho_collector_v1_collector_proto_enumTypes[2].Descriptor()
+}
+
+func (FeedbackOutcome) Type() protoreflect.EnumType {
+	return &file_sancho_collector_v1_collector_proto_enumTypes[2]
+}
+
+func (x FeedbackOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FeedbackOutcome.Descriptor instead.
+func (FeedbackOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{2}
 }
 
 type ExportRequest struct {
@@ -1133,7 +1249,23 @@ type Feedback struct {
 	// Optional short explanation (max 1 KiB). Do not put personal data here.
 	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Free-form labels. Keep low cardinality.
-	Attributes    map[string]string `protobuf:"bytes,9,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Attributes map[string]string `protobuf:"bytes,9,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Who gave the feedback (ADR 0016). Unspecified = the server author's code (SDK_API).
+	Source FeedbackSource `protobuf:"varint,10,opt,name=source,proto3,enum=sancho.collector.v1.FeedbackSource" json:"source,omitempty"`
+	// Survey campaign that asked, if any.
+	CampaignId string `protobuf:"bytes,11,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	// Structured survey answers (built-in keys: data_fit, used_instead, missing, goal,
+	// error_actionable, task_complete, comment; plus custom question keys).
+	Answers []*FeedbackAnswer `protobuf:"bytes,12,rep,name=answers,proto3" json:"answers,omitempty"`
+	// Hash of the catalog the SDK advertised when the rated call happened.
+	CatalogHash string `protobuf:"bytes,13,opt,name=catalog_hash,json=catalogHash,proto3" json:"catalog_hash,omitempty"`
+	// Hash of the rated tool's definition (name, title, description, schemas).
+	ToolHash string `protobuf:"bytes,14,opt,name=tool_hash,json=toolHash,proto3" json:"tool_hash,omitempty"`
+	// Client (agent) that answered, when known.
+	Client *v1.ClientInfo `protobuf:"bytes,15,opt,name=client,proto3" json:"client,omitempty"`
+	// The agent's verdict on the rated call. When set, rating may be left unspecified; the
+	// collector derives it (useful: positive; not_useful, wrong_tool: negative).
+	Outcome       FeedbackOutcome `protobuf:"varint,16,opt,name=outcome,proto3,enum=sancho.collector.v1.FeedbackOutcome" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1231,11 +1363,259 @@ func (x *Feedback) GetAttributes() map[string]string {
 	return nil
 }
 
+func (x *Feedback) GetSource() FeedbackSource {
+	if x != nil {
+		return x.Source
+	}
+	return FeedbackSource_FEEDBACK_SOURCE_UNSPECIFIED
+}
+
+func (x *Feedback) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *Feedback) GetAnswers() []*FeedbackAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+func (x *Feedback) GetCatalogHash() string {
+	if x != nil {
+		return x.CatalogHash
+	}
+	return ""
+}
+
+func (x *Feedback) GetToolHash() string {
+	if x != nil {
+		return x.ToolHash
+	}
+	return ""
+}
+
+func (x *Feedback) GetClient() *v1.ClientInfo {
+	if x != nil {
+		return x.Client
+	}
+	return nil
+}
+
+func (x *Feedback) GetOutcome() FeedbackOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return FeedbackOutcome_FEEDBACK_OUTCOME_UNSPECIFIED
+}
+
+type FeedbackAnswer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Question key, e.g. "data_fit" or a custom key.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Chosen option ("too_much", "yes", ...), for choice and yes/no questions.
+	Choice string `protobuf:"bytes,2,opt,name=choice,proto3" json:"choice,omitempty"`
+	// Free text (max 500 bytes).
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// Tool names, for used_instead.
+	Tools         []string `protobuf:"bytes,4,rep,name=tools,proto3" json:"tools,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FeedbackAnswer) Reset() {
+	*x = FeedbackAnswer{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FeedbackAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FeedbackAnswer) ProtoMessage() {}
+
+func (x *FeedbackAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FeedbackAnswer.ProtoReflect.Descriptor instead.
+func (*FeedbackAnswer) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FeedbackAnswer) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *FeedbackAnswer) GetChoice() string {
+	if x != nil {
+		return x.Choice
+	}
+	return ""
+}
+
+func (x *FeedbackAnswer) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *FeedbackAnswer) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+type GetCompanionConfigRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Describes the SDK process; server_version selects the campaigns that apply.
+	Resource *Resource `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	// Revision the SDK already has; 0 = none.
+	KnownRevision uint64 `protobuf:"varint,2,opt,name=known_revision,json=knownRevision,proto3" json:"known_revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCompanionConfigRequest) Reset() {
+	*x = GetCompanionConfigRequest{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCompanionConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCompanionConfigRequest) ProtoMessage() {}
+
+func (x *GetCompanionConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCompanionConfigRequest.ProtoReflect.Descriptor instead.
+func (*GetCompanionConfigRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetCompanionConfigRequest) GetResource() *Resource {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *GetCompanionConfigRequest) GetKnownRevision() uint64 {
+	if x != nil {
+		return x.KnownRevision
+	}
+	return 0
+}
+
+type GetCompanionConfigResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when known_revision is current; config is then unset.
+	NotModified bool `protobuf:"varint,1,opt,name=not_modified,json=notModified,proto3" json:"not_modified,omitempty"`
+	// Revision of the stored configuration; 0 = defaults (nothing stored).
+	Revision uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Effective configuration for the caller: campaigns that are disabled, ended or for other
+	// server versions are left out.
+	Config *v11.CompanionConfig `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
+	// When to poll again, in milliseconds.
+	PollAfterMs   uint32 `protobuf:"varint,4,opt,name=poll_after_ms,json=pollAfterMs,proto3" json:"poll_after_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCompanionConfigResponse) Reset() {
+	*x = GetCompanionConfigResponse{}
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCompanionConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCompanionConfigResponse) ProtoMessage() {}
+
+func (x *GetCompanionConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_collector_v1_collector_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCompanionConfigResponse.ProtoReflect.Descriptor instead.
+func (*GetCompanionConfigResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_collector_v1_collector_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetCompanionConfigResponse) GetNotModified() bool {
+	if x != nil {
+		return x.NotModified
+	}
+	return false
+}
+
+func (x *GetCompanionConfigResponse) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *GetCompanionConfigResponse) GetConfig() *v11.CompanionConfig {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *GetCompanionConfigResponse) GetPollAfterMs() uint32 {
+	if x != nil {
+		return x.PollAfterMs
+	}
+	return 0
+}
+
 var File_sancho_collector_v1_collector_proto protoreflect.FileDescriptor
 
 const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\n" +
-	"#sancho/collector/v1/collector.proto\x12\x13sancho.collector.v1\x1a\x17sancho/mcp/v1/mcp.proto\"\xc3\x01\n" +
+	"#sancho/collector/v1/collector.proto\x12\x13sancho.collector.v1\x1a#sancho/companion/v1/companion.proto\x1a\x17sancho/mcp/v1/mcp.proto\"\xc3\x01\n" +
 	"\rExportRequest\x129\n" +
 	"\bresource\x18\x01 \x01(\v2\x1d.sancho.collector.v1.ResourceR\bresource\x125\n" +
 	"\x06events\x18\x02 \x03(\v2\x1d.sancho.collector.v1.McpEventR\x06events\x12@\n" +
@@ -1343,7 +1723,7 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\x11accepted_feedback\x18\x01 \x01(\rR\x10acceptedFeedback\x12O\n" +
 	"\x11rejected_feedback\x18\x02 \x03(\v2\".sancho.collector.v1.RejectedEventR\x10rejectedFeedback\x12\x1d\n" +
 	"\n" +
-	"backoff_ms\x18\x03 \x01(\rR\tbackoffMs\"\xb6\x03\n" +
+	"backoff_ms\x18\x03 \x01(\rR\tbackoffMs\"\x86\x06\n" +
 	"\bFeedback\x12\x1f\n" +
 	"\vfeedback_id\x18\x01 \x01(\tR\n" +
 	"feedbackId\x12$\n" +
@@ -1357,17 +1737,52 @@ const file_sancho_collector_v1_collector_proto_rawDesc = "" +
 	"\x06reason\x18\b \x01(\tR\x06reason\x12M\n" +
 	"\n" +
 	"attributes\x18\t \x03(\v2-.sancho.collector.v1.Feedback.AttributesEntryR\n" +
-	"attributes\x1a=\n" +
+	"attributes\x12;\n" +
+	"\x06source\x18\n" +
+	" \x01(\x0e2#.sancho.collector.v1.FeedbackSourceR\x06source\x12\x1f\n" +
+	"\vcampaign_id\x18\v \x01(\tR\n" +
+	"campaignId\x12=\n" +
+	"\aanswers\x18\f \x03(\v2#.sancho.collector.v1.FeedbackAnswerR\aanswers\x12!\n" +
+	"\fcatalog_hash\x18\r \x01(\tR\vcatalogHash\x12\x1b\n" +
+	"\ttool_hash\x18\x0e \x01(\tR\btoolHash\x121\n" +
+	"\x06client\x18\x0f \x01(\v2\x19.sancho.mcp.v1.ClientInfoR\x06client\x12>\n" +
+	"\aoutcome\x18\x10 \x01(\x0e2$.sancho.collector.v1.FeedbackOutcomeR\aoutcome\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*m\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"d\n" +
+	"\x0eFeedbackAnswer\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x16\n" +
+	"\x06choice\x18\x02 \x01(\tR\x06choice\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x14\n" +
+	"\x05tools\x18\x04 \x03(\tR\x05tools\"}\n" +
+	"\x19GetCompanionConfigRequest\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.sancho.collector.v1.ResourceR\bresource\x12%\n" +
+	"\x0eknown_revision\x18\x02 \x01(\x04R\rknownRevision\"\xbd\x01\n" +
+	"\x1aGetCompanionConfigResponse\x12!\n" +
+	"\fnot_modified\x18\x01 \x01(\bR\vnotModified\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x04R\brevision\x12<\n" +
+	"\x06config\x18\x03 \x01(\v2$.sancho.companion.v1.CompanionConfigR\x06config\x12\"\n" +
+	"\rpoll_after_ms\x18\x04 \x01(\rR\vpollAfterMs*m\n" +
 	"\x0eFeedbackRating\x12\x1f\n" +
 	"\x1bFEEDBACK_RATING_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18FEEDBACK_RATING_POSITIVE\x10\x01\x12\x1c\n" +
-	"\x18FEEDBACK_RATING_NEGATIVE\x10\x022\xd4\x01\n" +
+	"\x18FEEDBACK_RATING_NEGATIVE\x10\x02*\xb6\x01\n" +
+	"\x0eFeedbackSource\x12\x1f\n" +
+	"\x1bFEEDBACK_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17FEEDBACK_SOURCE_SDK_API\x10\x01\x12\x1e\n" +
+	"\x1aFEEDBACK_SOURCE_AGENT_TOOL\x10\x02\x12#\n" +
+	"\x1fFEEDBACK_SOURCE_AGENT_FOLLOW_UP\x10\x03\x12!\n" +
+	"\x1dFEEDBACK_SOURCE_AGENT_DEBRIEF\x10\x04*\xb6\x01\n" +
+	"\x0fFeedbackOutcome\x12 \n" +
+	"\x1cFEEDBACK_OUTCOME_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17FEEDBACK_OUTCOME_USEFUL\x10\x01\x12\"\n" +
+	"\x1eFEEDBACK_OUTCOME_PARTLY_USEFUL\x10\x02\x12\x1f\n" +
+	"\x1bFEEDBACK_OUTCOME_NOT_USEFUL\x10\x03\x12\x1f\n" +
+	"\x1bFEEDBACK_OUTCOME_WRONG_TOOL\x10\x042\xcd\x02\n" +
 	"\x10CollectorService\x12S\n" +
 	"\x06Export\x12\".sancho.collector.v1.ExportRequest\x1a#.sancho.collector.v1.ExportResponse\"\x00\x12k\n" +
-	"\x0eExportFeedback\x12*.sancho.collector.v1.ExportFeedbackRequest\x1a+.sancho.collector.v1.ExportFeedbackResponse\"\x00BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/collector/v1;collectorv1b\x06proto3"
+	"\x0eExportFeedback\x12*.sancho.collector.v1.ExportFeedbackRequest\x1a+.sancho.collector.v1.ExportFeedbackResponse\"\x00\x12w\n" +
+	"\x12GetCompanionConfig\x12..sancho.collector.v1.GetCompanionConfigRequest\x1a/.sancho.collector.v1.GetCompanionConfigResponse\"\x00BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/collector/v1;collectorv1b\x06proto3"
 
 var (
 	file_sancho_collector_v1_collector_proto_rawDescOnce sync.Once
@@ -1381,60 +1796,74 @@ func file_sancho_collector_v1_collector_proto_rawDescGZIP() []byte {
 	return file_sancho_collector_v1_collector_proto_rawDescData
 }
 
-var file_sancho_collector_v1_collector_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_sancho_collector_v1_collector_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_sancho_collector_v1_collector_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_sancho_collector_v1_collector_proto_goTypes = []any{
-	(FeedbackRating)(0),            // 0: sancho.collector.v1.FeedbackRating
-	(*ExportRequest)(nil),          // 1: sancho.collector.v1.ExportRequest
-	(*ExportResponse)(nil),         // 2: sancho.collector.v1.ExportResponse
-	(*RejectedEvent)(nil),          // 3: sancho.collector.v1.RejectedEvent
-	(*Resource)(nil),               // 4: sancho.collector.v1.Resource
-	(*McpEvent)(nil),               // 5: sancho.collector.v1.McpEvent
-	(*Payload)(nil),                // 6: sancho.collector.v1.Payload
-	(*CatalogSnapshot)(nil),        // 7: sancho.collector.v1.CatalogSnapshot
-	(*CatalogTool)(nil),            // 8: sancho.collector.v1.CatalogTool
-	(*CatalogPrompt)(nil),          // 9: sancho.collector.v1.CatalogPrompt
-	(*CatalogResource)(nil),        // 10: sancho.collector.v1.CatalogResource
-	(*ExportFeedbackRequest)(nil),  // 11: sancho.collector.v1.ExportFeedbackRequest
-	(*ExportFeedbackResponse)(nil), // 12: sancho.collector.v1.ExportFeedbackResponse
-	(*Feedback)(nil),               // 13: sancho.collector.v1.Feedback
-	nil,                            // 14: sancho.collector.v1.Resource.AttributesEntry
-	nil,                            // 15: sancho.collector.v1.McpEvent.AttributesEntry
-	nil,                            // 16: sancho.collector.v1.McpEvent.TraitsEntry
-	nil,                            // 17: sancho.collector.v1.Feedback.AttributesEntry
-	(v1.CallStatus)(0),             // 18: sancho.mcp.v1.CallStatus
-	(*v1.ClientInfo)(nil),          // 19: sancho.mcp.v1.ClientInfo
-	(v1.Transport)(0),              // 20: sancho.mcp.v1.Transport
+	(FeedbackRating)(0),                // 0: sancho.collector.v1.FeedbackRating
+	(FeedbackSource)(0),                // 1: sancho.collector.v1.FeedbackSource
+	(FeedbackOutcome)(0),               // 2: sancho.collector.v1.FeedbackOutcome
+	(*ExportRequest)(nil),              // 3: sancho.collector.v1.ExportRequest
+	(*ExportResponse)(nil),             // 4: sancho.collector.v1.ExportResponse
+	(*RejectedEvent)(nil),              // 5: sancho.collector.v1.RejectedEvent
+	(*Resource)(nil),                   // 6: sancho.collector.v1.Resource
+	(*McpEvent)(nil),                   // 7: sancho.collector.v1.McpEvent
+	(*Payload)(nil),                    // 8: sancho.collector.v1.Payload
+	(*CatalogSnapshot)(nil),            // 9: sancho.collector.v1.CatalogSnapshot
+	(*CatalogTool)(nil),                // 10: sancho.collector.v1.CatalogTool
+	(*CatalogPrompt)(nil),              // 11: sancho.collector.v1.CatalogPrompt
+	(*CatalogResource)(nil),            // 12: sancho.collector.v1.CatalogResource
+	(*ExportFeedbackRequest)(nil),      // 13: sancho.collector.v1.ExportFeedbackRequest
+	(*ExportFeedbackResponse)(nil),     // 14: sancho.collector.v1.ExportFeedbackResponse
+	(*Feedback)(nil),                   // 15: sancho.collector.v1.Feedback
+	(*FeedbackAnswer)(nil),             // 16: sancho.collector.v1.FeedbackAnswer
+	(*GetCompanionConfigRequest)(nil),  // 17: sancho.collector.v1.GetCompanionConfigRequest
+	(*GetCompanionConfigResponse)(nil), // 18: sancho.collector.v1.GetCompanionConfigResponse
+	nil,                                // 19: sancho.collector.v1.Resource.AttributesEntry
+	nil,                                // 20: sancho.collector.v1.McpEvent.AttributesEntry
+	nil,                                // 21: sancho.collector.v1.McpEvent.TraitsEntry
+	nil,                                // 22: sancho.collector.v1.Feedback.AttributesEntry
+	(v1.CallStatus)(0),                 // 23: sancho.mcp.v1.CallStatus
+	(*v1.ClientInfo)(nil),              // 24: sancho.mcp.v1.ClientInfo
+	(v1.Transport)(0),                  // 25: sancho.mcp.v1.Transport
+	(*v11.CompanionConfig)(nil),        // 26: sancho.companion.v1.CompanionConfig
 }
 var file_sancho_collector_v1_collector_proto_depIdxs = []int32{
-	4,  // 0: sancho.collector.v1.ExportRequest.resource:type_name -> sancho.collector.v1.Resource
-	5,  // 1: sancho.collector.v1.ExportRequest.events:type_name -> sancho.collector.v1.McpEvent
-	7,  // 2: sancho.collector.v1.ExportRequest.catalogs:type_name -> sancho.collector.v1.CatalogSnapshot
-	3,  // 3: sancho.collector.v1.ExportResponse.rejected_events:type_name -> sancho.collector.v1.RejectedEvent
-	14, // 4: sancho.collector.v1.Resource.attributes:type_name -> sancho.collector.v1.Resource.AttributesEntry
-	18, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
-	19, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
-	20, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
-	15, // 8: sancho.collector.v1.McpEvent.attributes:type_name -> sancho.collector.v1.McpEvent.AttributesEntry
-	6,  // 9: sancho.collector.v1.McpEvent.payload:type_name -> sancho.collector.v1.Payload
-	16, // 10: sancho.collector.v1.McpEvent.traits:type_name -> sancho.collector.v1.McpEvent.TraitsEntry
-	8,  // 11: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
-	9,  // 12: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
-	10, // 13: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
-	4,  // 14: sancho.collector.v1.ExportFeedbackRequest.resource:type_name -> sancho.collector.v1.Resource
-	13, // 15: sancho.collector.v1.ExportFeedbackRequest.feedback:type_name -> sancho.collector.v1.Feedback
-	3,  // 16: sancho.collector.v1.ExportFeedbackResponse.rejected_feedback:type_name -> sancho.collector.v1.RejectedEvent
+	6,  // 0: sancho.collector.v1.ExportRequest.resource:type_name -> sancho.collector.v1.Resource
+	7,  // 1: sancho.collector.v1.ExportRequest.events:type_name -> sancho.collector.v1.McpEvent
+	9,  // 2: sancho.collector.v1.ExportRequest.catalogs:type_name -> sancho.collector.v1.CatalogSnapshot
+	5,  // 3: sancho.collector.v1.ExportResponse.rejected_events:type_name -> sancho.collector.v1.RejectedEvent
+	19, // 4: sancho.collector.v1.Resource.attributes:type_name -> sancho.collector.v1.Resource.AttributesEntry
+	23, // 5: sancho.collector.v1.McpEvent.status:type_name -> sancho.mcp.v1.CallStatus
+	24, // 6: sancho.collector.v1.McpEvent.client:type_name -> sancho.mcp.v1.ClientInfo
+	25, // 7: sancho.collector.v1.McpEvent.transport:type_name -> sancho.mcp.v1.Transport
+	20, // 8: sancho.collector.v1.McpEvent.attributes:type_name -> sancho.collector.v1.McpEvent.AttributesEntry
+	8,  // 9: sancho.collector.v1.McpEvent.payload:type_name -> sancho.collector.v1.Payload
+	21, // 10: sancho.collector.v1.McpEvent.traits:type_name -> sancho.collector.v1.McpEvent.TraitsEntry
+	10, // 11: sancho.collector.v1.CatalogSnapshot.tools:type_name -> sancho.collector.v1.CatalogTool
+	11, // 12: sancho.collector.v1.CatalogSnapshot.prompts:type_name -> sancho.collector.v1.CatalogPrompt
+	12, // 13: sancho.collector.v1.CatalogSnapshot.resources:type_name -> sancho.collector.v1.CatalogResource
+	6,  // 14: sancho.collector.v1.ExportFeedbackRequest.resource:type_name -> sancho.collector.v1.Resource
+	15, // 15: sancho.collector.v1.ExportFeedbackRequest.feedback:type_name -> sancho.collector.v1.Feedback
+	5,  // 16: sancho.collector.v1.ExportFeedbackResponse.rejected_feedback:type_name -> sancho.collector.v1.RejectedEvent
 	0,  // 17: sancho.collector.v1.Feedback.rating:type_name -> sancho.collector.v1.FeedbackRating
-	17, // 18: sancho.collector.v1.Feedback.attributes:type_name -> sancho.collector.v1.Feedback.AttributesEntry
-	1,  // 19: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
-	11, // 20: sancho.collector.v1.CollectorService.ExportFeedback:input_type -> sancho.collector.v1.ExportFeedbackRequest
-	2,  // 21: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
-	12, // 22: sancho.collector.v1.CollectorService.ExportFeedback:output_type -> sancho.collector.v1.ExportFeedbackResponse
-	21, // [21:23] is the sub-list for method output_type
-	19, // [19:21] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	22, // 18: sancho.collector.v1.Feedback.attributes:type_name -> sancho.collector.v1.Feedback.AttributesEntry
+	1,  // 19: sancho.collector.v1.Feedback.source:type_name -> sancho.collector.v1.FeedbackSource
+	16, // 20: sancho.collector.v1.Feedback.answers:type_name -> sancho.collector.v1.FeedbackAnswer
+	24, // 21: sancho.collector.v1.Feedback.client:type_name -> sancho.mcp.v1.ClientInfo
+	2,  // 22: sancho.collector.v1.Feedback.outcome:type_name -> sancho.collector.v1.FeedbackOutcome
+	6,  // 23: sancho.collector.v1.GetCompanionConfigRequest.resource:type_name -> sancho.collector.v1.Resource
+	26, // 24: sancho.collector.v1.GetCompanionConfigResponse.config:type_name -> sancho.companion.v1.CompanionConfig
+	3,  // 25: sancho.collector.v1.CollectorService.Export:input_type -> sancho.collector.v1.ExportRequest
+	13, // 26: sancho.collector.v1.CollectorService.ExportFeedback:input_type -> sancho.collector.v1.ExportFeedbackRequest
+	17, // 27: sancho.collector.v1.CollectorService.GetCompanionConfig:input_type -> sancho.collector.v1.GetCompanionConfigRequest
+	4,  // 28: sancho.collector.v1.CollectorService.Export:output_type -> sancho.collector.v1.ExportResponse
+	14, // 29: sancho.collector.v1.CollectorService.ExportFeedback:output_type -> sancho.collector.v1.ExportFeedbackResponse
+	18, // 30: sancho.collector.v1.CollectorService.GetCompanionConfig:output_type -> sancho.collector.v1.GetCompanionConfigResponse
+	28, // [28:31] is the sub-list for method output_type
+	25, // [25:28] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_sancho_collector_v1_collector_proto_init() }
@@ -1448,8 +1877,8 @@ func file_sancho_collector_v1_collector_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_collector_v1_collector_proto_rawDesc), len(file_sancho_collector_v1_collector_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   17,
+			NumEnums:      3,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

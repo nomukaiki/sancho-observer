@@ -17,6 +17,11 @@ service SignalsService {
   rpc GetFeedbackSummary(GetFeedbackSummaryRequest) returns (GetFeedbackSummaryResponse) {}
   // Individual feedback, newest first.
   rpc ListFeedback(ListFeedbackRequest) returns (ListFeedbackResponse) {}
+  // What agents said about each tool in survey answers (ADR 0016), by server version.
+  rpc GetAgentFeedback(GetAgentFeedbackRequest) returns (GetAgentFeedbackResponse) {}
+  // A Markdown brief for a coding agent: agent feedback, usability flags and the current
+  // tool definitions, with instructions (ADR 0016).
+  rpc GetImprovementBrief(GetImprovementBriefRequest) returns (GetImprovementBriefResponse) {}
 }
 
 message GetClientCapabilitiesRequest {
@@ -93,6 +98,12 @@ message ListFeedbackRequest {
   uint32 page_size = 5;
   // From a previous response.
   string page_token = 6;
+  // "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief"; empty = all.
+  string source = 7;
+  // Only this server version; empty = all.
+  string server_version = 8;
+  // Only this campaign; empty = all.
+  string campaign_id = 9;
 }
 
 message FeedbackItem {
@@ -106,9 +117,131 @@ message FeedbackItem {
   string event_id = 6;
   string session_key = 7;
   map<string, string> attributes = 8;
+  // ADR 0016 fields: who answered, how, and about which version.
+  string source = 9;
+  string outcome = 10;
+  string campaign_id = 11;
+  string server_version = 12;
+  string client_name = 13;
+  repeated AgentAnswer answers = 14;
+}
+
+message AgentAnswer {
+  string key = 1;
+  string choice = 2;
+  string text = 3;
+  repeated string tools = 4;
 }
 
 message ListFeedbackResponse {
   repeated FeedbackItem feedback = 1;
   string next_page_token = 2;
+}
+
+message GetAgentFeedbackRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Only this server version; empty = all versions.
+  string server_version = 3;
+  // Only these tools; empty = all ("*" is the whole-server debrief row).
+  repeated string tools = 4;
+  // Only this campaign; empty = all.
+  string campaign_id = 5;
+}
+
+message CountedText {
+  string text = 1;
+  uint64 count = 2;
+}
+
+message ChoiceCount {
+  string choice = 1;
+  uint64 count = 2;
+}
+
+message CustomAnswerSummary {
+  string key = 1;
+  // Counts per choice (yes/no and choice questions).
+  repeated ChoiceCount choices = 2;
+  // Most frequent texts (text questions), grouped case- and whitespace-insensitively.
+  repeated CountedText texts = 3;
+}
+
+message AgentFeedbackRow {
+  // Tool name; "*" for whole-server debriefs; empty in the total row.
+  string tool = 1;
+  // Distinct answers with an outcome or answers.
+  uint64 answers = 2;
+  uint64 useful = 3;
+  uint64 partly_useful = 4;
+  uint64 not_useful = 5;
+  uint64 wrong_tool = 6;
+  // (not_useful + wrong_tool) / answers with an outcome, 0..1.
+  double unhelpful_share = 7;
+  // data_fit answers: right, too_much, too_little, wrong_shape.
+  repeated ChoiceCount data_fit = 8;
+  // error_actionable answers: yes / no.
+  repeated ChoiceCount error_actionable = 9;
+  // task_complete answers (debriefs): yes / partly / no.
+  repeated ChoiceCount task_complete = 10;
+  // Tools agents used instead, most frequent first (max 10).
+  repeated CountedText used_instead = 11;
+  // What was missing / the tool agents wished existed, grouped (max 10).
+  repeated CountedText missing = 12;
+  // Goals agents stated, grouped (max 10).
+  repeated CountedText goals = 13;
+  // Most recent comments (max 5).
+  repeated string comments = 14;
+  repeated CustomAnswerSummary custom = 15;
+  // Distinct tool definitions (tool_hash) the answers refer to; > 1 means the definition
+  // changed within the selected versions.
+  uint32 definitions = 16;
+}
+
+message VersionFeedbackRow {
+  string server_version = 1;
+  // Empty for the version's total.
+  string tool = 2;
+  uint64 answers = 3;
+  double useful_share = 4;
+  double unhelpful_share = 5;
+  // Share of data_fit answers that were too_much.
+  double too_much_share = 6;
+  google.protobuf.Timestamp first_answer = 7;
+  google.protobuf.Timestamp last_answer = 8;
+  uint32 definitions = 9;
+}
+
+message CampaignStats {
+  string campaign_id = 1;
+  // Tool results that carried an ask of this campaign.
+  uint64 asks = 2;
+  // Answers that name the campaign.
+  uint64 answers = 3;
+  // answers / asks, 0..1.
+  double response_rate = 4;
+}
+
+message GetAgentFeedbackResponse {
+  AgentFeedbackRow total = 1;
+  repeated AgentFeedbackRow tools = 2;
+  // Per server version (newest answer first): totals and per tool, for comparisons.
+  repeated VersionFeedbackRow versions = 3;
+  repeated CampaignStats campaigns = 4;
+}
+
+message GetImprovementBriefRequest {
+  string server_id = 1;
+  TimeRange range = 2;
+  // Version the brief is about; empty = the newest version with answers.
+  string server_version = 3;
+  // Only this tool; empty = the whole server.
+  string tool = 4;
+}
+
+message GetImprovementBriefResponse {
+  // Markdown, ready to paste into a coding agent.
+  string markdown = 1;
+  string server_version = 2;
+  uint64 answers = 3;
 }

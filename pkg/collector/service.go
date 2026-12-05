@@ -50,6 +50,8 @@ type Service struct {
 	ch       driver.Conn
 	log      *slog.Logger
 	hints    *clientHints
+
+	companion CompanionConfigs // nil: defaults for every server
 }
 
 var _ collectorv1connect.CollectorServiceHandler = (*Service)(nil)

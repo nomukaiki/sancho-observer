@@ -98,7 +98,7 @@ over the analytics RPCs, edited from the UI and from MCP tools.
 | `events_1m` | AggregatingMergeTree | `(server_id, minute, dims…)` | TTL = row's `retention_days` (org rollup setting, default 400 d) |
 | `catalog_snapshots` | ReplacingMergeTree(time) | `(server_id, hash)` | TTL = row's `retention_days` (rollup setting) |
 | `catalog_versions` | AggregatingMergeTree (min/max time, MV from `catalog_snapshots`) | `(server_id, hash)` | TTL = row's `retention_days` (rollup setting) |
-| `feedback` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, feedback_id)` | TTL = row's `retention_days` (event setting); [ADR 0015](adr/0015-client-capabilities-and-feedback.md) |
+| `feedback` | ReplacingMergeTree(ingested_at) | `(server_id, timestamp, feedback_id)` | TTL = row's `retention_days` (event setting); [ADR 0015](adr/0015-client-capabilities-and-feedback.md); agent survey answers in the same table ([ADR 0016](adr/0016-agent-companion-and-agent-surveys.md)) |
 
 Retention is per organization ([ADR 0007](adr/0007-per-org-retention.md)): the collector
 writes it into every row and the TTLs read that column. Owners change it in the UI
@@ -107,7 +107,7 @@ re-stamps the organization's existing rows with background `ALTER TABLE … UPDA
 
 Postgres (control plane): `organizations`, `users`, `memberships`, `audit_log`,
 `mcp_servers` (with `org_id`),
-`ingest_tokens`, `org_bigquery_exports`. (`storage_settings` and `bigquery_export` are the
+`ingest_tokens`, `org_bigquery_exports`, `companion_configs` (agent companion settings per server, ADR 0016). (`storage_settings` and `bigquery_export` are the
 pre-tenancy tables, kept unused so the previous release can still start after a rollback.)
 
 Duplicates from SDK retries are collapsed in `events` during merges, but the rollup counts

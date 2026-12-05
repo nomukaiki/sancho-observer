@@ -66,7 +66,9 @@ sancho_observer.instrument(
 | `SANCHO_ENDPOINT` | `endpoint` | – | Collector base URL. Required; there is no built-in default. |
 | `SANCHO_SERVER_NAME` | `server_name` | the server's own name | Name shown in Sancho. |
 | `SANCHO_SERVER_VERSION` | `server_version` | the server's own version | Version shown in Sancho. |
-| `SANCHO_CAPTURE_PAYLOADS` | `capture_payloads` | off | Also record tool arguments and results (redacted, truncated). |
+| `SANCHO_CAPTURE_PAYLOADS` | `capture_payloads` | off | Also record tool arguments and results (redacted, truncated). `"remote"`: the agent companion settings decide. |
+| `SANCHO_SURVEYS` | `surveys` | on | Allow agent surveys when they are switched on in Sancho (see [Agent companion](#agent-companion)). |
+| `SANCHO_REMOTE_CONFIG` | `remote_config` | on | Fetch the agent companion settings from the collector. |
 | `SANCHO_DEBUG` | `debug` | off | Diagnostic logs on stderr. |
 | `SANCHO_IDENTITY_SALT` | `identity_salt` | – | Secret key for hashing user/account ids (see [User and account context](#user-and-account-context)). |
 | | `identify` | – | `fn(IdentifyContext) -> Identity \| None`: the user/account behind a request. |
@@ -200,6 +202,41 @@ None when it was dropped (no `SANCHO_TOKEN`, invalid rating, ...). `Client.feedb
 same arguments. Feedback is batched and retried like events, through the collector's
 `ExportFeedback` RPC; a collector too old to know it makes the SDK drop the feedback, events are
 unaffected. **Do not put personal data in `reason`.**
+
+## Agent companion
+
+Inside your MCP server this SDK is the **Sancho agent companion**: it rides along with the
+server, records how agents use it and, when you ask it to, asks the agents how it went
+([ADR 0016](https://github.com/nomukaiki/sancho-observer/blob/main/docs/adr/0016-agent-companion-and-agent-surveys.md)).
+You configure it per server on the server's **Agent companion** page in Sancho (or with the
+Sancho MCP tool `update_companion_config`); the SDK fetches the settings at start-up and polls
+for changes, so no release is needed.
+
+What the settings control:
+
+- **Collection**: payload capture (off, arguments only, arguments and results), user and
+  account ids, client capabilities, catalog snapshots, and recording only calls
+  (`tools/call`, `prompts/get`, `resources/read`).
+- **Agent surveys**, all off until you switch them on:
+  - a feedback tool, `report_tool_feedback`, that agents can call to say whether a tool helped,
+    what they used instead, whether the data was too much or too little, and what was missing;
+  - campaigns that append a short, sampled question to tool results (at most 20 % of calls,
+    3 asks per session by default) and a debrief after a task-finishing tool.
+
+  The SDK answers the feedback tool itself: your handlers never see those calls and they are
+  not counted as usage. Each answer carries the server version and a hash of the tool
+  definition the agent saw, so feedback on 1.3 is never mixed with feedback on 1.4. Set
+  `SANCHO_SERVER_VERSION` to your release version or git SHA.
+
+Your code stays the ceiling:
+
+- Payload capture is off unless the code allows it: with `capture_payloads="remote"` (or `SANCHO_CAPTURE_PAYLOADS=remote`) the settings decide; with
+  `capture_payloads=True` they can only turn it down.
+- `surveys=False` (or `SANCHO_SURVEYS=off`) never offers the feedback tool or asks agents, whatever the settings say.
+- `remote_config=False` (or `SANCHO_REMOTE_CONFIG=off`) stops fetching settings; only local options apply.
+
+The SDK reports the settings revision it applied, and anything your code blocked, so the
+settings page shows each running instance.
 
 ## Self-hosting
 

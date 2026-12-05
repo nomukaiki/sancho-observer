@@ -37,6 +37,10 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `get_tool_transitions` | `analytics:read` | Which tool agents call after which |
 | `get_client_capabilities` | `analytics:read` | Share of requests whose client supports elicitation, sampling, roots, MCP Apps UI, … (ADR 0015) |
 | `get_feedback` | `analytics:read` | Outcome feedback per tool (feedback rate, positive share) and recent reasons (ADR 0015) |
+| `get_agent_feedback` | `analytics:read` | What agents said about each tool through the agent companion's surveys, per tool, server version and campaign (ADR 0016) |
+| `get_improvement_brief` | `analytics:read` | A Markdown brief for the agent that maintains the server: ranked problems, agents' words, the current definitions and what to deliver |
+| `get_companion_config` | `analytics:read` | The server's agent companion settings and the SDK instances applying them |
+| `update_companion_config` | `servers:write` | Change what the SDK collects and the agent surveys (feedback tool, campaigns, questions) |
 | `list_events` | `analytics:read` | Raw requests, newest first (never arguments/results) |
 | `get_health_report` | `analytics:read` | For agents: status, headline numbers vs the previous period, ranked findings, next calls |
 | `compare_periods` | `analytics:read` | For agents: per-tool (or any dimension) before/after with flags; judges a release |
@@ -64,6 +68,12 @@ sent data most recently.
 Widgets: `stat`, `time_series`, `breakdown`, `transitions`, `catalog`, `events`, each with
 optional `metric`, `dimension`, `filters`, `limit`, `width` (1–12 grid columns) and
 `server_id`. Dashboard tools return the dashboard's web URL (`/#/dashboards/<id>`).
+
+## Prompts
+
+`improve_mcp_server` (arguments `server_id`, optional `server_version`, `tool`, `last`) returns
+the improvement brief as a user message, so a person can start the work from their client's
+prompt menu. The web app's *Agent feedback* tab has the same brief behind a copy button.
 
 ## Tools written for agents
 

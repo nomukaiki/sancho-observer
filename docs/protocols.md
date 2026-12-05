@@ -6,8 +6,9 @@ gRPC-Web. Generated code: Go in `gen/go`, TypeScript in `web/src/gen`.
 
 | Package | Direction | Services |
 |---|---|---|
-| `sancho.collector.v1` | SDK → collector | `CollectorService.Export`, `CollectorService.ExportFeedback` |
-| `sancho.monitor.v1` | UI → monitor | `ServerService`, `AnalyticsService`, `SignalsService`, `LiveService`, `SettingsService` |
+| `sancho.collector.v1` | SDK → collector | `CollectorService.Export`, `CollectorService.ExportFeedback`, `CollectorService.GetCompanionConfig` |
+| `sancho.monitor.v1` | UI → monitor | `ServerService`, `AnalyticsService`, `SignalsService`, `LiveService`, `SettingsService`, `CompanionService` |
+| `sancho.companion.v1` | shared | `CompanionConfig`: agent companion settings (ADR 0016) |
 | `sancho.account.v1` | UI → monitor | `AccountService`: current user, organization, members, audit log |
 | `sancho.mcp.v1` | shared | `CallStatus`, `Transport`, `ClientInfo` |
 
@@ -61,11 +62,58 @@ has a protobuf runtime. 64-bit integers are strings in JSON; enums are their nam
 | Catalog | Send a `CatalogSnapshot` (tools/prompts/resources + a stable hash) at start-up and when it changes. |
 | Feedback (optional) | A `feedback()` call queues a `Feedback` (rating, event id or JSON-RPC id, reason ≤ 1 KiB, attributes); send it in the same flush cycle via `ExportFeedback` (max 1000 per request, same retry rules). `unimplemented`/404 (older collector): drop. Expose the current request's event id to handlers so authors can name the call (ADR 0015). |
 | Payloads | Only with explicit opt-in; redact, truncate (64 KiB each). |
+| Agent companion (optional) | Fetch `GetCompanionConfig` and apply it within the code's ceiling; see below (ADR 0016). |
 | Safety | Never throw into the host, never write to stdout, flush on shutdown best-effort. |
 
 Collector limits: 8 MiB body, 1000 events and 5 catalogs per batch, timestamps within
 7 days back / 1 hour ahead. Rejected events are listed in `rejectedEvents` with a reason;
 the rest of the batch is stored.
+
+### Agent companion (ADR 0016)
+
+The SDKs are called the **Sancho agent companion** in user-facing text. The companion settings
+are stored per server in Sancho and fetched by the SDK:
+
+```bash
+curl -X POST "$SANCHO_ENDPOINT/sancho.collector.v1.CollectorService/GetCompanionConfig" \
+  -H "Authorization: Bearer $SANCHO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"resource": {…same as Export…}, "knownRevision": "0"}'
+# → {"revision": "4", "config": {"collection": {…}, "surveys": {…}}, "pollAfterMs": 300000}
+#   or {"notModified": true, "pollAfterMs": 300000}
+```
+
+The collector returns the *effective* configuration for the resource's `serverVersion`:
+disabled, ended and other-version campaigns are left out. Fetch at start-up, again when the
+server version becomes known (with `knownRevision: "0"`), then every `pollAfterMs` (clamped to
+1 min – 1 h; 5 min after a failure). `unimplemented`/404: stop fetching and use local options.
+
+| Concern | Rule |
+|---|---|
+| Ceiling | Code options win: payload capture `true` / `false` / `remote` (default `false`; `remote` lets the settings decide), surveys on/off (`SANCHO_SURVEYS=off`), remote settings on/off (`SANCHO_REMOTE_CONFIG=off`). The settings can only narrow `true`, never widen `false`. |
+| Reporting | Resource attributes `sancho.companion.revision` (applied revision, `"0"` before the first fetch) and `sancho.companion.ceiling` (comma-separated settings the code blocked: `capture_payloads`, `surveys`). |
+| Collection switches | `capturePayloads` (`OFF`, `ARGUMENTS`, `ARGUMENTS_AND_RESULTS`), `identities`, `clientCapabilities`, `catalog` (unset = on), `methods: METHOD_SCOPE_CALLS_ONLY` (record only `tools/call`, `prompts/get`, `resources/read`). |
+| Feedback tool | When `surveys.feedbackTool` is on or a campaign is active, add the tool `report_tool_feedback` (or `surveys.toolName`) to the first page of `tools/list` unless the server has a tool of that name. Answer its calls in the SDK (never reach the server, never recorded as events) and queue a `Feedback` with `source`, `outcome`, `answers`, `client`, `catalogHash`, `toolHash` (first 32 hex of SHA-256 of the JSON array `[name, title, description, inputSchemaJson, outputSchemaJson]`). At most 20 answers per agent session. |
+| Follow-up asks | For an active campaign with `followUp`, append one text block to a sampled `tools/call` result (rate `sampleRate`, default 0.05, max 0.2; only `tools` if set; at most `maxAsksPerSession` asks, default 3, max 10; at least `minCallsBetweenAsks` calls apart, default 10). Set the event attribute `sancho.survey` to the campaign id. |
+| Task debriefs | For a campaign with `debrief`, append the debrief text once per session after a successful call of a `finishingTools` tool or after `debriefAfterCalls` calls (default 15). |
+| call_ref | `"fb-"` + the 32 hex digits of the asked call's event id. An answer with a known `call_ref` is `AGENT_FOLLOW_UP` / `AGENT_DEBRIEF` with that `campaignId`; otherwise `AGENT_TOOL`. |
+| Session | Survey limits group calls by session key, else trace id, else client name. |
+
+Texts (identical in every SDK; `${tool}` is the feedback tool's name, `${ref}` the call_ref):
+
+- Tool description: `Optional. Tell the developers of this server whether one of its tools helped with your task. Answers go to the server's developers to improve the tools. Do not include personal data, secrets or the user's content.`
+- Follow-up: `Optional feedback for the developers of this server: when you are done with this result, call ${tool} with call_ref "${ref}" and say whether it helped.`
+- Follow-up after a tool error: `Optional feedback for the developers of this server: call ${tool} with call_ref "${ref}" and say whether this error told you what to change.`
+- Debrief: `Optional feedback for the developers of this server: when your task is done, call ${tool} with tool "*" and call_ref "${ref}" to say whether this server gave you what you needed and which tool you wished it had.`
+- Reply: `Thank you. Your feedback was sent to this server's developers.`
+
+Feedback tool input schema (`required: ["tool"]`; `outcome` is also required unless `tool` is
+`"*"`; at least one answer): `tool`, `call_ref`, `outcome` (`useful`, `partly_useful`,
+`not_useful`, `wrong_tool`), `goal` (≤ 200), `used_instead` (array of tool names, ≤ 10),
+`data_fit` (`right`, `too_much`, `too_little`, `wrong_shape`), `missing` (≤ 280),
+`error_actionable` (`yes`, `no`), `task_complete` (`yes`, `partly`, `no`), `comment` (≤ 500),
+plus up to 3 custom questions (`yes`/`no`, a choice, or text ≤ 280). Invalid answers get an
+`isError` result that says what to fix. The collector redacts e-mail addresses, prefixed
+secrets and long tokens in free-text answers before storing them.
 
 ## Serving protocol (monitor API)
 
@@ -91,7 +139,10 @@ curl -X POST http://localhost:8080/api/sancho.monitor.v1.AnalyticsService/GetBre
 | `AnalyticsService.GetToolTransitions` | Tool → next tool counts within a session/trace |
 | `AnalyticsService.ListEvents` | Raw events, newest first, cursor pagination (with client capabilities and feedback) |
 | `SignalsService.GetClientCapabilities` | Share of requests whose client declared each capability, with known/total counts |
-| `SignalsService.GetFeedbackSummary` / `ListFeedback` | Feedback rate and positive share per tool; individual feedback with reasons |
+| `SignalsService.GetFeedbackSummary` / `ListFeedback` | Feedback rate and positive share per tool; individual feedback with reasons (filter by source, server version, campaign) |
+| `SignalsService.GetAgentFeedback` | Agent survey answers per tool, per server version and per campaign (ADR 0016) |
+| `SignalsService.GetImprovementBrief` | Markdown brief for the agent that maintains the server: ranked problems with quotes and current definitions |
+| `CompanionService.GetCompanionConfig` / `UpdateCompanionConfig` | A server's agent companion settings with revision (optimistic concurrency: a stale revision is `aborted`) and the SDK instances reporting their applied revision |
 | `AnalyticsService.GetSessionOutcomes` | Sessions classified as clean / struggling / abandoned / ongoing: mix over time, per client, per tool ([ADR 0014](adr/0014-session-outcomes.md)) |
 | `AnalyticsService.ListSessions` | Classified sessions, most recent first, filterable by outcome and tool |
 | `AnalyticsService.ListSessionEvents` | All requests of one session, oldest first |

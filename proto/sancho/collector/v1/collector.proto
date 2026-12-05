@@ -15,6 +15,7 @@ syntax = "proto3";
 // the store deduplicates on event_id.
 package sancho.collector.v1;
 
+import "sancho/companion/v1/companion.proto";
 import "sancho/mcp/v1/mcp.proto";
 
 option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/collector/v1;collectorv1";
@@ -33,6 +34,10 @@ service CollectorService {
   // Idempotent per feedback_id. Same error codes as Export. Collectors older than this RPC
   // answer `unimplemented`: SDKs drop the batch.
   rpc ExportFeedback(ExportFeedbackRequest) returns (ExportFeedbackResponse) {}
+
+  // Returns the companion configuration of the token's MCP server (ADR 0016), filtered for
+  // the caller's server version. SDKs poll it; collection never depends on it.
+  rpc GetCompanionConfig(GetCompanionConfigRequest) returns (GetCompanionConfigResponse) {}
 }
 
 message ExportRequest {
@@ -235,4 +240,72 @@ message Feedback {
   string reason = 8;
   // Free-form labels. Keep low cardinality.
   map<string, string> attributes = 9;
+
+  // Who gave the feedback (ADR 0016). Unspecified = the server author's code (SDK_API).
+  FeedbackSource source = 10;
+  // Survey campaign that asked, if any.
+  string campaign_id = 11;
+  // Structured survey answers (built-in keys: data_fit, used_instead, missing, goal,
+  // error_actionable, task_complete, comment; plus custom question keys).
+  repeated FeedbackAnswer answers = 12;
+  // Hash of the catalog the SDK advertised when the rated call happened.
+  string catalog_hash = 13;
+  // Hash of the rated tool's definition (name, title, description, schemas).
+  string tool_hash = 14;
+  // Client (agent) that answered, when known.
+  sancho.mcp.v1.ClientInfo client = 15;
+  // The agent's verdict on the rated call. When set, rating may be left unspecified; the
+  // collector derives it (useful: positive; not_useful, wrong_tool: negative).
+  FeedbackOutcome outcome = 16;
+}
+
+enum FeedbackSource {
+  FEEDBACK_SOURCE_UNSPECIFIED = 0;
+  // feedback() called by the server author's code (ADR 0015).
+  FEEDBACK_SOURCE_SDK_API = 1;
+  // The agent called the companion's feedback tool on its own.
+  FEEDBACK_SOURCE_AGENT_TOOL = 2;
+  // The agent answered a follow-up ask appended to a tool result.
+  FEEDBACK_SOURCE_AGENT_FOLLOW_UP = 3;
+  // The agent answered a task debrief.
+  FEEDBACK_SOURCE_AGENT_DEBRIEF = 4;
+}
+
+enum FeedbackOutcome {
+  FEEDBACK_OUTCOME_UNSPECIFIED = 0;
+  FEEDBACK_OUTCOME_USEFUL = 1;
+  FEEDBACK_OUTCOME_PARTLY_USEFUL = 2;
+  FEEDBACK_OUTCOME_NOT_USEFUL = 3;
+  // The agent should have used another tool.
+  FEEDBACK_OUTCOME_WRONG_TOOL = 4;
+}
+
+message FeedbackAnswer {
+  // Question key, e.g. "data_fit" or a custom key.
+  string key = 1;
+  // Chosen option ("too_much", "yes", ...), for choice and yes/no questions.
+  string choice = 2;
+  // Free text (max 500 bytes).
+  string text = 3;
+  // Tool names, for used_instead.
+  repeated string tools = 4;
+}
+
+message GetCompanionConfigRequest {
+  // Describes the SDK process; server_version selects the campaigns that apply.
+  Resource resource = 1;
+  // Revision the SDK already has; 0 = none.
+  uint64 known_revision = 2;
+}
+
+message GetCompanionConfigResponse {
+  // True when known_revision is current; config is then unset.
+  bool not_modified = 1;
+  // Revision of the stored configuration; 0 = defaults (nothing stored).
+  uint64 revision = 2;
+  // Effective configuration for the caller: campaigns that are disabled, ended or for other
+  // server versions are left out.
+  sancho.companion.v1.CompanionConfig config = 3;
+  // When to poll again, in milliseconds.
+  uint32 poll_after_ms = 4;
 }

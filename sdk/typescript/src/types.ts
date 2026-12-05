@@ -133,6 +133,82 @@ export interface Feedback {
   rating: FeedbackRating;
   reason?: string;
   attributes?: Record<string, string>;
+  /** Who gave the feedback (ADR 0016). */
+  source?: FeedbackSource;
+  campaignId?: string;
+  answers?: FeedbackAnswer[];
+  catalogHash?: string;
+  toolHash?: string;
+  /** The client (agent) that answered. */
+  client?: ClientInfo;
+  outcome?: FeedbackOutcome;
+}
+
+export type FeedbackSource =
+  | 'FEEDBACK_SOURCE_UNSPECIFIED'
+  | 'FEEDBACK_SOURCE_SDK_API'
+  | 'FEEDBACK_SOURCE_AGENT_TOOL'
+  | 'FEEDBACK_SOURCE_AGENT_FOLLOW_UP'
+  | 'FEEDBACK_SOURCE_AGENT_DEBRIEF';
+
+export type FeedbackOutcome =
+  | 'FEEDBACK_OUTCOME_UNSPECIFIED'
+  | 'FEEDBACK_OUTCOME_USEFUL'
+  | 'FEEDBACK_OUTCOME_PARTLY_USEFUL'
+  | 'FEEDBACK_OUTCOME_NOT_USEFUL'
+  | 'FEEDBACK_OUTCOME_WRONG_TOOL';
+
+export interface FeedbackAnswer {
+  key: string;
+  choice?: string;
+  text?: string;
+  tools?: string[];
+}
+
+/** Agent companion configuration (sancho.companion.v1.CompanionConfig, ADR 0016), Connect JSON form. */
+export interface CompanionConfig {
+  collection?: {
+    capturePayloads?: 'PAYLOAD_CAPTURE_UNSPECIFIED' | 'PAYLOAD_CAPTURE_OFF' | 'PAYLOAD_CAPTURE_ARGUMENTS' | 'PAYLOAD_CAPTURE_ARGUMENTS_AND_RESULTS';
+    identities?: boolean;
+    clientCapabilities?: boolean;
+    catalog?: boolean;
+    methods?: 'METHOD_SCOPE_UNSPECIFIED' | 'METHOD_SCOPE_CALLS_ONLY';
+  };
+  surveys?: {
+    feedbackTool?: boolean;
+    toolName?: string;
+    questions?: {
+      key?: string;
+      text?: string;
+      type?: 'ANSWER_TYPE_UNSPECIFIED' | 'ANSWER_TYPE_YES_NO' | 'ANSWER_TYPE_CHOICE' | 'ANSWER_TYPE_TEXT';
+      choices?: string[];
+      tools?: string[];
+    }[];
+    campaigns?: {
+      id?: string;
+      name?: string;
+      enabled?: boolean;
+      followUp?: boolean;
+      debrief?: boolean;
+      tools?: string[];
+      finishingTools?: string[];
+      debriefAfterCalls?: number;
+      sampleRate?: number;
+      serverVersions?: string[];
+      startTime?: string;
+      endTime?: string;
+    }[];
+    maxAsksPerSession?: number;
+    minCallsBetweenAsks?: number;
+  };
+}
+
+export interface GetCompanionConfigResponse {
+  notModified?: boolean;
+  /** uint64 as a decimal string. */
+  revision?: string;
+  config?: CompanionConfig;
+  pollAfterMs?: number;
 }
 
 export interface ExportFeedbackRequest {

@@ -42,6 +42,12 @@ const (
 	// SignalsServiceListFeedbackProcedure is the fully-qualified name of the SignalsService's
 	// ListFeedback RPC.
 	SignalsServiceListFeedbackProcedure = "/sancho.monitor.v1.SignalsService/ListFeedback"
+	// SignalsServiceGetAgentFeedbackProcedure is the fully-qualified name of the SignalsService's
+	// GetAgentFeedback RPC.
+	SignalsServiceGetAgentFeedbackProcedure = "/sancho.monitor.v1.SignalsService/GetAgentFeedback"
+	// SignalsServiceGetImprovementBriefProcedure is the fully-qualified name of the SignalsService's
+	// GetImprovementBrief RPC.
+	SignalsServiceGetImprovementBriefProcedure = "/sancho.monitor.v1.SignalsService/GetImprovementBrief"
 )
 
 // SignalsServiceClient is a client for the sancho.monitor.v1.SignalsService service.
@@ -53,6 +59,11 @@ type SignalsServiceClient interface {
 	GetFeedbackSummary(context.Context, *connect.Request[v1.GetFeedbackSummaryRequest]) (*connect.Response[v1.GetFeedbackSummaryResponse], error)
 	// Individual feedback, newest first.
 	ListFeedback(context.Context, *connect.Request[v1.ListFeedbackRequest]) (*connect.Response[v1.ListFeedbackResponse], error)
+	// What agents said about each tool in survey answers (ADR 0016), by server version.
+	GetAgentFeedback(context.Context, *connect.Request[v1.GetAgentFeedbackRequest]) (*connect.Response[v1.GetAgentFeedbackResponse], error)
+	// A Markdown brief for a coding agent: agent feedback, usability flags and the current
+	// tool definitions, with instructions (ADR 0016).
+	GetImprovementBrief(context.Context, *connect.Request[v1.GetImprovementBriefRequest]) (*connect.Response[v1.GetImprovementBriefResponse], error)
 }
 
 // NewSignalsServiceClient constructs a client for the sancho.monitor.v1.SignalsService service. By
@@ -84,6 +95,18 @@ func NewSignalsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(signalsServiceMethods.ByName("ListFeedback")),
 			connect.WithClientOptions(opts...),
 		),
+		getAgentFeedback: connect.NewClient[v1.GetAgentFeedbackRequest, v1.GetAgentFeedbackResponse](
+			httpClient,
+			baseURL+SignalsServiceGetAgentFeedbackProcedure,
+			connect.WithSchema(signalsServiceMethods.ByName("GetAgentFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		getImprovementBrief: connect.NewClient[v1.GetImprovementBriefRequest, v1.GetImprovementBriefResponse](
+			httpClient,
+			baseURL+SignalsServiceGetImprovementBriefProcedure,
+			connect.WithSchema(signalsServiceMethods.ByName("GetImprovementBrief")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -92,6 +115,8 @@ type signalsServiceClient struct {
 	getClientCapabilities *connect.Client[v1.GetClientCapabilitiesRequest, v1.GetClientCapabilitiesResponse]
 	getFeedbackSummary    *connect.Client[v1.GetFeedbackSummaryRequest, v1.GetFeedbackSummaryResponse]
 	listFeedback          *connect.Client[v1.ListFeedbackRequest, v1.ListFeedbackResponse]
+	getAgentFeedback      *connect.Client[v1.GetAgentFeedbackRequest, v1.GetAgentFeedbackResponse]
+	getImprovementBrief   *connect.Client[v1.GetImprovementBriefRequest, v1.GetImprovementBriefResponse]
 }
 
 // GetClientCapabilities calls sancho.monitor.v1.SignalsService.GetClientCapabilities.
@@ -109,6 +134,16 @@ func (c *signalsServiceClient) ListFeedback(ctx context.Context, req *connect.Re
 	return c.listFeedback.CallUnary(ctx, req)
 }
 
+// GetAgentFeedback calls sancho.monitor.v1.SignalsService.GetAgentFeedback.
+func (c *signalsServiceClient) GetAgentFeedback(ctx context.Context, req *connect.Request[v1.GetAgentFeedbackRequest]) (*connect.Response[v1.GetAgentFeedbackResponse], error) {
+	return c.getAgentFeedback.CallUnary(ctx, req)
+}
+
+// GetImprovementBrief calls sancho.monitor.v1.SignalsService.GetImprovementBrief.
+func (c *signalsServiceClient) GetImprovementBrief(ctx context.Context, req *connect.Request[v1.GetImprovementBriefRequest]) (*connect.Response[v1.GetImprovementBriefResponse], error) {
+	return c.getImprovementBrief.CallUnary(ctx, req)
+}
+
 // SignalsServiceHandler is an implementation of the sancho.monitor.v1.SignalsService service.
 type SignalsServiceHandler interface {
 	// Share of calls from clients that declared each capability (elicitation, sampling, roots,
@@ -118,6 +153,11 @@ type SignalsServiceHandler interface {
 	GetFeedbackSummary(context.Context, *connect.Request[v1.GetFeedbackSummaryRequest]) (*connect.Response[v1.GetFeedbackSummaryResponse], error)
 	// Individual feedback, newest first.
 	ListFeedback(context.Context, *connect.Request[v1.ListFeedbackRequest]) (*connect.Response[v1.ListFeedbackResponse], error)
+	// What agents said about each tool in survey answers (ADR 0016), by server version.
+	GetAgentFeedback(context.Context, *connect.Request[v1.GetAgentFeedbackRequest]) (*connect.Response[v1.GetAgentFeedbackResponse], error)
+	// A Markdown brief for a coding agent: agent feedback, usability flags and the current
+	// tool definitions, with instructions (ADR 0016).
+	GetImprovementBrief(context.Context, *connect.Request[v1.GetImprovementBriefRequest]) (*connect.Response[v1.GetImprovementBriefResponse], error)
 }
 
 // NewSignalsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -145,6 +185,18 @@ func NewSignalsServiceHandler(svc SignalsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(signalsServiceMethods.ByName("ListFeedback")),
 		connect.WithHandlerOptions(opts...),
 	)
+	signalsServiceGetAgentFeedbackHandler := connect.NewUnaryHandler(
+		SignalsServiceGetAgentFeedbackProcedure,
+		svc.GetAgentFeedback,
+		connect.WithSchema(signalsServiceMethods.ByName("GetAgentFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	signalsServiceGetImprovementBriefHandler := connect.NewUnaryHandler(
+		SignalsServiceGetImprovementBriefProcedure,
+		svc.GetImprovementBrief,
+		connect.WithSchema(signalsServiceMethods.ByName("GetImprovementBrief")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/sancho.monitor.v1.SignalsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SignalsServiceGetClientCapabilitiesProcedure:
@@ -153,6 +205,10 @@ func NewSignalsServiceHandler(svc SignalsServiceHandler, opts ...connect.Handler
 			signalsServiceGetFeedbackSummaryHandler.ServeHTTP(w, r)
 		case SignalsServiceListFeedbackProcedure:
 			signalsServiceListFeedbackHandler.ServeHTTP(w, r)
+		case SignalsServiceGetAgentFeedbackProcedure:
+			signalsServiceGetAgentFeedbackHandler.ServeHTTP(w, r)
+		case SignalsServiceGetImprovementBriefProcedure:
+			signalsServiceGetImprovementBriefHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -172,4 +228,12 @@ func (UnimplementedSignalsServiceHandler) GetFeedbackSummary(context.Context, *c
 
 func (UnimplementedSignalsServiceHandler) ListFeedback(context.Context, *connect.Request[v1.ListFeedbackRequest]) (*connect.Response[v1.ListFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.SignalsService.ListFeedback is not implemented"))
+}
+
+func (UnimplementedSignalsServiceHandler) GetAgentFeedback(context.Context, *connect.Request[v1.GetAgentFeedbackRequest]) (*connect.Response[v1.GetAgentFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.SignalsService.GetAgentFeedback is not implemented"))
+}
+
+func (UnimplementedSignalsServiceHandler) GetImprovementBrief(context.Context, *connect.Request[v1.GetImprovementBriefRequest]) (*connect.Response[v1.GetImprovementBriefResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.monitor.v1.SignalsService.GetImprovementBrief is not implemented"))
 }

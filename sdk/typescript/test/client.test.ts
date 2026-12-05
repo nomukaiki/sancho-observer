@@ -51,7 +51,7 @@ describe('SanchoClient', () => {
     assert.equal(r.body.resource.sdkLanguage, 'typescript');
     assert.equal(r.body.resource.serverName, 'issues');
     assert.equal(r.body.resource.serverVersion, '1.4.0');
-    assert.deepEqual(r.body.resource.attributes, { env: 'test' });
+    assert.deepEqual(r.body.resource.attributes, { env: 'test', 'sancho.companion.revision': '0' });
     assert.match(r.body.resource.instanceId, /^[0-9a-f-]{36}$/);
     assert.equal(r.body.events.length, 1);
     assert.equal(r.body.events[0]!.status, 'CALL_STATUS_OK');

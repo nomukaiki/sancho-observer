@@ -6,6 +6,17 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
 
 ## [Unreleased]
 
+### Added
+
+- The Sancho agent companion (ADR 0016): the client fetches per-server settings from the
+  collector (`GetCompanionConfig`, on a daemon thread) and applies them within the code's
+  ceiling. Collection switches (payload capture, identities, client capabilities, catalog,
+  calls only); agent surveys: the `report_tool_feedback` tool (answered by the SDK, never
+  recorded as an event), sampled follow-up asks on tool results and task debriefs, for mcp 2.x
+  and 1.x. New options `capture_payloads="remote"`, `surveys`, `remote_config` (env
+  `SANCHO_CAPTURE_PAYLOADS=remote`, `SANCHO_SURVEYS`, `SANCHO_REMOTE_CONFIG`).
+- Feedback items carry `source`, `outcome`, `answers`, `client`, `catalogHash` and `toolHash`.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

@@ -47,7 +47,7 @@ def test_export_json_body(collector: FakeCollector) -> None:
     assert resource["sdkVersion"] == sancho_observer.__version__
     assert resource["serverName"] == "demo"
     assert resource["serverVersion"] == "1.4.0"
-    assert resource["attributes"] == {"env": "test"}
+    assert resource["attributes"] == {"env": "test", "sancho.companion.revision": "0"}
     assert re.fullmatch(r"[0-9a-f]{32}", resource["instanceId"])
     (event,) = req.body["events"]
     # 64-bit integers travel as strings in Connect JSON.

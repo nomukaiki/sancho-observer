@@ -83,7 +83,9 @@ func (s *SignalsService) GetClientCapabilities(ctx context.Context, req *connect
 }
 
 // resolvedFeedback returns a subquery over the server's feedback in w with columns s_id,
-// s_time, s_rating, s_reason, s_target, s_event, s_session and s_attrs. Feedback without a
+// s_time, s_rating, s_reason, s_target, s_event, s_session, s_attrs and the agent survey
+// columns (s_source, s_outcome, s_campaign, s_version, s_client, s_keys, s_choices, s_texts,
+// s_used; ADR 0016). Feedback without a
 // target takes the target of the event it names.
 func resolvedFeedback(serverID string, w window) (string, []any) {
 	from, to := w.start.UnixMilli(), w.end.UnixMilli()
@@ -91,7 +93,10 @@ func resolvedFeedback(serverID string, w window) (string, []any) {
 	sql := `SELECT toString(f.feedback_id) AS s_id, f.timestamp AS s_time, f.rating AS s_rating, f.reason AS s_reason,
 			if(f.target != '', f.target, e.s_event_target) AS s_target,
 			if(f.event_id = toUUID('` + nilUUID + `'), '', toString(f.event_id)) AS s_event,
-			f.session_key AS s_session, f.attributes AS s_attrs
+			f.session_key AS s_session, f.attributes AS s_attrs,
+			if(f.source = '', 'sdk_api', f.source) AS s_source, f.outcome AS s_outcome, f.campaign_id AS s_campaign,
+			f.server_version AS s_version, f.client_name AS s_client,
+			f.answer_keys AS s_keys, f.answer_choices AS s_choices, f.answer_texts AS s_texts, f.used_instead AS s_used
 		FROM feedback AS f
 		LEFT JOIN (
 			SELECT event_id AS s_join_id, any(target) AS s_event_target FROM events
@@ -229,6 +234,19 @@ func (s *SignalsService) ListFeedback(ctx context.Context, req *connect.Request[
 	if m.GetRating() != "" {
 		q.add("s_rating = ?", m.GetRating())
 	}
+	switch m.GetSource() {
+	case "":
+	case "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief":
+		q.add("s_source = ?", m.GetSource())
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(`source must be "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief" or empty`))
+	}
+	if m.GetServerVersion() != "" {
+		q.add("s_version = ?", m.GetServerVersion())
+	}
+	if m.GetCampaignId() != "" {
+		q.add("s_campaign = ?", m.GetCampaignId())
+	}
 	if tok := m.GetPageToken(); tok != "" {
 		ts, id, err := decodePageToken(tok)
 		if err != nil {
@@ -236,7 +254,8 @@ func (s *SignalsService) ListFeedback(ctx context.Context, req *connect.Request[
 		}
 		q.add("(s_time, s_id) < (fromUnixTimestamp64Micro(?, 'UTC'), ?)", ts, id)
 	}
-	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT s_id, s_time, s_rating, s_reason, s_target, s_event, s_session, s_attrs
+	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT s_id, s_time, s_rating, s_reason, s_target, s_event, s_session, s_attrs,
+			s_source, s_outcome, s_campaign, s_version, s_client, s_keys, s_choices, s_texts, s_used
 		FROM (%s) WHERE %s ORDER BY s_time DESC, s_id DESC LIMIT 1 BY s_id LIMIT %d`, sub, q, size+1), append(args, q.args...)...)
 	if err != nil {
 		return nil, err
@@ -247,9 +266,12 @@ func (s *SignalsService) ListFeedback(ctx context.Context, req *connect.Request[
 	for rows.Next() {
 		it := &monitorv1.FeedbackItem{}
 		var ts time.Time
-		if err := rows.Scan(&it.FeedbackId, &ts, &it.Rating, &it.Reason, &it.Target, &it.EventId, &it.SessionKey, &it.Attributes); err != nil {
+		var keys, choices, texts, used []string
+		if err := rows.Scan(&it.FeedbackId, &ts, &it.Rating, &it.Reason, &it.Target, &it.EventId, &it.SessionKey, &it.Attributes,
+			&it.Source, &it.Outcome, &it.CampaignId, &it.ServerVersion, &it.ClientName, &keys, &choices, &texts, &used); err != nil {
 			return nil, err
 		}
+		it.Answers = agentAnswers(keys, choices, texts, used)
 		if len(res.Feedback) == size {
 			res.NextPageToken = encodePageToken(lastTS, res.Feedback[size-1].FeedbackId)
 			break
@@ -304,4 +326,20 @@ func attachFeedback(ctx context.Context, ch driver.Conn, serverID string, events
 		}
 	}
 	return rows.Err()
+}
+
+// agentAnswers rebuilds survey answers from the stored parallel arrays; used_instead tools
+// are attached to the used_instead answer.
+func agentAnswers(keys, choices, texts, used []string) []*monitorv1.AgentAnswer {
+	if len(choices) != len(keys) || len(texts) != len(keys) {
+		return nil
+	}
+	out := make([]*monitorv1.AgentAnswer, len(keys))
+	for i, k := range keys {
+		out[i] = &monitorv1.AgentAnswer{Key: k, Choice: choices[i], Text: texts[i]}
+		if k == "used_instead" {
+			out[i].Tools = used
+		}
+	}
+	return out
 }

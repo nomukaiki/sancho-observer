@@ -12,6 +12,7 @@ from typing import Any
 from ._identity import IdentifyContext, Identity
 
 _TRUE = {"1", "true", "yes", "on"}
+_FALSE = {"0", "false", "no", "off"}
 
 Redactor = Callable[[str, Any], Any]
 """Payload redaction hook: called with ``(kind, value)`` where kind is ``"arguments"`` or
@@ -47,7 +48,10 @@ class Options:
     ``endpoint``           ``SANCHO_ENDPOINT``         Collector base URL (required).
     ``server_name``        ``SANCHO_SERVER_NAME``      Overrides the MCP server's own name.
     ``server_version``     ``SANCHO_SERVER_VERSION``   Overrides the MCP server's own version.
-    ``capture_payloads``   ``SANCHO_CAPTURE_PAYLOADS`` Record redacted arguments/results (off).
+    ``capture_payloads``   ``SANCHO_CAPTURE_PAYLOADS`` Record redacted arguments/results (off);
+                                                       ``"remote"``: the Sancho settings decide.
+    ``remote_config``      ``SANCHO_REMOTE_CONFIG``    Fetch the agent companion settings (on).
+    ``surveys``            ``SANCHO_SURVEYS``          Allow agent surveys (on).
     ``debug``              ``SANCHO_DEBUG``            Diagnostic logs on stderr.
     ``identity_salt``      ``SANCHO_IDENTITY_SALT``    HMAC key for hashing user/account ids.
     =====================  ==========================  ===========================================
@@ -57,8 +61,15 @@ class Options:
     endpoint: str | None = None
     server_name: str | None = None
     server_version: str | None = None
-    capture_payloads: bool | None = None
+    #: ``True``/``False``, or ``"remote"`` to let the agent companion settings in Sancho decide.
+    #: The settings can turn capture off (or down to arguments only) but never on when False.
+    capture_payloads: bool | str | None = None
     debug: bool | None = None
+    #: Fetch the agent companion settings from the collector (default ``True``).
+    remote_config: bool | None = None
+    #: Allow agent surveys: the feedback tool, follow-up asks and task debriefs, when they are
+    #: switched on in Sancho (default ``True``). ``False`` is a code-level opt-out.
+    surveys: bool | None = None
     #: Low-cardinality labels sent with every batch (deployment environment, region, ...).
     attributes: Mapping[str, str] = field(default_factory=dict)
     #: Extra redaction applied to captured payloads after the built-in key-based redaction.
@@ -91,7 +102,7 @@ class Resolved:
     endpoint: str | None
     server_name: str | None
     server_version: str | None
-    capture_payloads: bool
+    capture_payloads: bool | str  # True, False or "remote"
     debug: bool
     attributes: Mapping[str, str]
     redact: Redactor | None
@@ -104,6 +115,8 @@ class Resolved:
     identify: Identify | None = None
     hash_identities: bool = True
     identity_salt: str | None = None
+    remote_config: bool = True
+    surveys: bool = True
 
     @property
     def enabled(self) -> bool:
@@ -116,7 +129,14 @@ def resolve(options: Options | None) -> Resolved:
     def pick(value: Any, env: Any) -> Any:
         return value if value is not None else env
 
-    capture = pick(o.capture_payloads, _env_bool("SANCHO_CAPTURE_PAYLOADS"))
+    capture: bool | str
+    raw_capture = o.capture_payloads if o.capture_payloads is not None else _env("SANCHO_CAPTURE_PAYLOADS")
+    if isinstance(raw_capture, str):
+        capture = (
+            "remote" if raw_capture.strip().lower() == "remote" else raw_capture.strip().lower() in _TRUE
+        )
+    else:
+        capture = bool(raw_capture)
     debug = pick(o.debug, _env_bool("SANCHO_DEBUG"))
     endpoint = pick(o.endpoint, _env("SANCHO_ENDPOINT"))
     if isinstance(endpoint, str):
@@ -126,7 +146,7 @@ def resolve(options: Options | None) -> Resolved:
         endpoint=endpoint,
         server_name=pick(o.server_name, _env("SANCHO_SERVER_NAME")),
         server_version=pick(o.server_version, _env("SANCHO_SERVER_VERSION")),
-        capture_payloads=bool(capture),
+        capture_payloads=capture,
         debug=bool(debug),
         attributes=dict(o.attributes),
         redact=o.redact,
@@ -140,7 +160,16 @@ def resolve(options: Options | None) -> Resolved:
         hash_identities=o.hash_identities is not False,
         identity_salt=(o.identity_salt if o.identity_salt is not None else _env("SANCHO_IDENTITY_SALT"))
         or None,
+        remote_config=o.remote_config
+        if o.remote_config is not None
+        else not _env_off("SANCHO_REMOTE_CONFIG"),
+        surveys=o.surveys if o.surveys is not None else not _env_off("SANCHO_SURVEYS"),
     )
+
+
+def _env_off(name: str) -> bool:
+    value = _env(name)
+    return value is not None and value.lower() in _FALSE
 
 
 class Logger:

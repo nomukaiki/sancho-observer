@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+// Configuration of the Sancho agent companion (the SDK running inside an MCP server), edited
+// per MCP server in the monitor and fetched by SDKs from the collector (ADR 0016).
+//
+// Code is the ceiling: remote settings can switch collection off and surveys on or off, but
+// payload capture and identities can only be switched on where the server's code allows it.
+// Unset fields mean "as configured in code".
+package sancho.companion.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/companion/v1;companionv1";
+
+message CompanionConfig {
+  Collection collection = 1;
+  Surveys surveys = 2;
+}
+
+enum PayloadCapture {
+  // As configured in code.
+  PAYLOAD_CAPTURE_UNSPECIFIED = 0;
+  PAYLOAD_CAPTURE_OFF = 1;
+  // Only when the code allows remote control (capturePayloads: 'remote').
+  PAYLOAD_CAPTURE_ARGUMENTS = 2;
+  PAYLOAD_CAPTURE_ARGUMENTS_AND_RESULTS = 3;
+}
+
+enum MethodScope {
+  // All methods.
+  METHOD_SCOPE_UNSPECIFIED = 0;
+  // Only tools/call, prompts/get and resources/read.
+  METHOD_SCOPE_CALLS_ONLY = 1;
+}
+
+message Collection {
+  PayloadCapture capture_payloads = 1;
+  // false: drop user/account ids and traits. Unset: as in code.
+  optional bool identities = 2;
+  // false: do not send client capability keys. Unset: on.
+  optional bool client_capabilities = 3;
+  // false: do not send catalog snapshots. Unset: as in code.
+  optional bool catalog = 4;
+  MethodScope methods = 5;
+}
+
+enum AnswerType {
+  ANSWER_TYPE_UNSPECIFIED = 0;
+  ANSWER_TYPE_YES_NO = 1;
+  // One of `choices`.
+  ANSWER_TYPE_CHOICE = 2;
+  // Short text, max 280 characters.
+  ANSWER_TYPE_TEXT = 3;
+}
+
+// A question the developer adds to the feedback tool. Max 3 per server.
+message SurveyQuestion {
+  // Lowercase letters, digits and underscores, max 32; not a built-in key.
+  string key = 1;
+  // Shown to the agent, max 200 characters.
+  string text = 2;
+  AnswerType type = 3;
+  // For ANSWER_TYPE_CHOICE: 2 to 6 choices, max 40 characters each.
+  repeated string choices = 4;
+  // Tools the question applies to; empty = all.
+  repeated string tools = 5;
+}
+
+// A survey campaign: when and how often the companion asks agents for feedback.
+message Campaign {
+  // Lowercase letters, digits, '-' and '_', max 40. Stored with every answer.
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  // Append a follow-up ask to a sample of tool results (channel B).
+  bool follow_up = 4;
+  // Ask about the whole task after a finishing tool or many calls (channel C).
+  bool debrief = 5;
+  // Tools whose results get follow-up asks; empty = all.
+  repeated string tools = 6;
+  // Tools that finish a task; a successful call triggers a debrief.
+  repeated string finishing_tools = 7;
+  // A debrief after this many calls in a session; 0 = 15, also used when no finishing tool is set.
+  uint32 debrief_after_calls = 8;
+  // Share of eligible tool results that get a follow-up ask, 0 < x <= 0.2. 0 = 0.05.
+  double sample_rate = 9;
+  // Server versions (exact, or a prefix ending in '*'); empty = all versions.
+  repeated string server_versions = 10;
+  // Optional window.
+  google.protobuf.Timestamp start_time = 11;
+  google.protobuf.Timestamp end_time = 12;
+}
+
+message Surveys {
+  // Add the feedback tool to tools/list (channel A). Implied while a campaign is enabled.
+  bool feedback_tool = 1;
+  // Name of the feedback tool. Default "report_tool_feedback".
+  string tool_name = 2;
+  repeated SurveyQuestion questions = 3;
+  repeated Campaign campaigns = 4;
+  // Max asks (follow-ups and debriefs) per session. 0 = 3; max 10.
+  uint32 max_asks_per_session = 5;
+  // Min tool calls between two asks in a session. 0 = 10.
+  uint32 min_calls_between_asks = 6;
+}

@@ -62,11 +62,23 @@ func (c *Client) Middleware() mcp.Middleware {
 			if strings.HasPrefix(method, "notifications/") || c.isInternal(req) {
 				return next(ctx, method, req)
 			}
+			if method == "tools/call" {
+				if res, ok := c.answerFeedbackTool(req); ok {
+					return res, nil
+				}
+			}
 			start := time.Now()
 			ctx, ids := withIdentityHolder(ctx)
 			eventID := newUUID()
 			res, err := next(context.WithValue(ctx, eventIDKey{}, eventID), method, req)
-			c.observe(ctx, eventID, method, req, res, err, start, time.Since(start), ids)
+			var survey string
+			if err == nil {
+				res, survey = c.companionResult(method, req, res, eventID)
+			}
+			if c.state().callsOnly() && !callMethods[method] {
+				return res, err
+			}
+			c.observe(ctx, eventID, method, req, res, err, start, time.Since(start), ids, survey)
 			return res, err
 		}
 	}
@@ -114,11 +126,20 @@ const (
 	responseEnvelope = len(`{"jsonrpc":"2.0","id":1,"result":}`)
 )
 
-func (c *Client) observe(ctx context.Context, eventID, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration, ids *identityHolder) {
+// callMethods are the methods recorded when the settings limit recording to calls.
+var callMethods = map[string]bool{"tools/call": true, "prompts/get": true, "resources/read": true}
+
+func (c *Client) observe(ctx context.Context, eventID, method string, req mcp.Request, res mcp.Result, err error, start time.Time, d time.Duration, ids *identityHolder, survey string) {
 	defer c.recoverPanic("middleware")
+	st := c.state()
 	e := Event{EventID: eventID, StartTime: start, Duration: d, Method: method, Transport: c.cfg.transport}
-	id := mergeIdentity(c.resolveIdentity(ctx, req), ids.get())
-	e.UserID, e.AccountID, e.Traits = id.UserID, id.AccountID, id.Traits
+	if st.identities() {
+		id := mergeIdentity(c.resolveIdentity(ctx, req), ids.get())
+		e.UserID, e.AccountID, e.Traits = id.UserID, id.AccountID, id.Traits
+	}
+	if survey != "" {
+		e.Attributes = map[string]string{attrSurvey: survey}
+	}
 
 	var params mcp.Params
 	if req != nil && !isNil(req.GetParams()) {
@@ -144,7 +165,9 @@ func (c *Client) observe(ctx context.Context, eventID, method string, req mcp.Re
 		}
 	}
 
-	e.ClientCapabilities = clientCapabilities(req, params, meta)
+	if st.clientCapabilities() {
+		e.ClientCapabilities = clientCapabilities(req, params, meta)
+	}
 
 	if tp, ok := meta["traceparent"].(string); ok {
 		e.TraceID, e.ParentSpanID = parseTraceparent(tp)
@@ -248,8 +271,11 @@ func (c *Client) observe(ctx context.Context, eventID, method string, req mcp.Re
 		e.ResponseBytes = responseEnvelope + 2
 	}
 
-	if c.cfg.capture {
+	switch st.payloadMode() {
+	case payloadsAll:
 		e.Payload = &Payload{ArgumentsJSON: string(args), ResultJSON: string(resultJSON)}
+	case payloadsArguments:
+		e.Payload = &Payload{ArgumentsJSON: string(args)}
 	}
 	c.Record(e)
 }

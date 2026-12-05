@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import importlib
 import threading
 import time
 import uuid
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from . import _companion as comp
 from . import _events as ev
 from . import _identity as ident
 from ._client import Client, _reset_current_event, _set_current_event
@@ -55,6 +57,7 @@ class _Call:
         "session_key",
         "span_id",
         "start_ns",
+        "survey",
         "target",
         "trace_id",
         "transport",
@@ -78,6 +81,7 @@ class _Call:
         self.session_key = ""
         self.span_id = ""
         self.start_ns = 0
+        self.survey = ""
         self.target = ""
         self.trace_id = ""
         self.transport = ev.TRANSPORT_OTHER
@@ -152,7 +156,7 @@ class _Recorder:
         if params:
             body["params"] = ev.to_jsonable(params)
         call.request_bytes = ev.message_size(request_id, body)
-        if self.client.config.capture_payloads:
+        if self.client.companion.payload_mode() != comp.PAYLOADS_OFF:
             call.arguments = ev.payload_arguments(method, params)
         identify = self.client.config.identify
         if identify is not None:
@@ -247,6 +251,9 @@ class _Recorder:
         response_bytes: int,
         response: Any,
     ) -> None:
+        state = self.client.companion
+        if state.calls_only() and call.method not in comp.CALL_METHODS:
+            return
         duration_us = max(0, (time.perf_counter_ns() - call.perf_start) // 1000)
         event: dict[str, Any] = {
             "eventId": call.event_id or str(uuid.uuid4()),
@@ -274,10 +281,12 @@ class _Recorder:
             event["sessionKey"] = call.session_key
         if call.user_agent:
             event["userAgent"] = call.user_agent
-        if call.capabilities:
-            event["clientCapabilities"] = call.capabilities
-        if call.capabilities is not None:
+        if call.capabilities is not None and state.client_capabilities():
+            if call.capabilities:
+                event["clientCapabilities"] = call.capabilities
             event["clientCapabilitiesKnown"] = True
+        if call.survey:
+            event["attributes"] = {comp.ATTR_SURVEY: call.survey}
         if call.request_id is not None:
             event["jsonrpcRequestId"] = str(call.request_id)
         if call.request_bytes:
@@ -287,18 +296,93 @@ class _Recorder:
         # Hashed here, when the event is built: nothing raw is queued.
         call.identity_slot.closed = True
         cfg = self.client.config
-        try:
-            event.update(
-                ident.wire_fields(call.identity, call.identity_slot, cfg.hash_identities, cfg.identity_salt)
-            )
-        except Exception as exc:
-            self.client.log.debug(f"identity failed: {exc!r}")
-        if self.client.config.capture_payloads:
+        if state.identities():
             try:
-                event["payload"] = ev.build_payload(call.arguments, response, self.client.config.redact)
+                event.update(
+                    ident.wire_fields(
+                        call.identity, call.identity_slot, cfg.hash_identities, cfg.identity_salt
+                    )
+                )
+            except Exception as exc:
+                self.client.log.debug(f"identity failed: {exc!r}")
+        mode = state.payload_mode()
+        if mode != comp.PAYLOADS_OFF:
+            try:
+                out = response if mode == comp.PAYLOADS_ALL else None
+                payload = ev.build_payload(call.arguments, out, self.client.config.redact)
+                if mode == comp.PAYLOADS_ARGUMENTS:
+                    payload.pop("resultJson", None)
+                event["payload"] = payload
             except Exception as exc:
                 self.client.log.debug(f"payload capture failed: {exc!r}")
         self.client.record(event)
+
+    # ------------------------------------------------------- agent companion
+
+    def _survey_key(self, call: _Call) -> str:
+        return comp.survey_key(call.session_key, call.trace_id if call.parent_span_id else "", call.client)
+
+    def feedback_tool_call(self, call: _Call, params: Any) -> dict[str, Any] | None:
+        """The result of a call of the agent companion's feedback tool (ADR 0016), or None
+        when ``call`` is not one (the server then handles it). The call is not recorded."""
+        try:
+            if call.method != "tools/call":
+                return None
+            state = self.client.companion
+            name = state.tool_name()
+            if call.target != name or not state.feedback_tool_enabled() or self.client.server_has_tool(name):
+                return None
+            args = ev.to_jsonable(ev.get(params, "arguments"))
+            item, problem = self.client.surveys.answer(
+                state, args if args is not None else {}, self._survey_key(call)
+            )
+            call.done = True  # the feedback tool's own calls are not recorded
+            if problem:
+                return {"content": [{"type": "text", "text": problem}], "isError": True}
+            if item is not None:
+                if call.session_key:
+                    item["sessionKey"] = call.session_key
+                if call.client:
+                    item["client"] = call.client
+                catalog_hash, tool_h = self.client.hashes(item["target"])
+                if catalog_hash:
+                    item["catalogHash"] = catalog_hash
+                if tool_h:
+                    item["toolHash"] = tool_h
+                self.client.queue_feedback(item)
+            return {"content": [{"type": "text", "text": comp.THANKS_TEXT}], "isError": False}
+        except Exception as exc:
+            self.client.log.debug(f"feedback tool failed: {exc!r}")
+            return None
+
+    def ask(self, call: _Call, is_error: bool) -> str | None:
+        """The survey ask to append to a tool result, if any (sets the call's campaign)."""
+        try:
+            if call.method != "tools/call" or not call.target:
+                return None
+            got = self.client.surveys.on_tool_result(
+                self.client.companion, self._survey_key(call), call.target, call.event_id, is_error
+            )
+            if got is None:
+                return None
+            call.survey = got[1]
+            return got[0]
+        except Exception as exc:
+            self.client.log.debug(f"survey failed: {exc!r}")
+            return None
+
+    def list_addition(self, call: _Call, params: Any) -> dict[str, Any] | None:
+        """The feedback tool's definition to add to this tools/list result, or None."""
+        try:
+            if call.method != "tools/list" or ev.get(params, "cursor"):
+                return None
+            state = self.client.companion
+            if not state.feedback_tool_enabled() or self.client.server_has_tool(state.tool_name()):
+                return None
+            return comp.feedback_tool_definition(state)
+        except Exception as exc:
+            self.client.log.debug(f"feedback tool listing failed: {exc!r}")
+            return None
 
     def stdio_session_key(self) -> str:
         """One stdio process serves exactly one client: the process instance id groups its calls."""
@@ -427,6 +511,11 @@ class SanchoMiddleware:
         token: Any = None
         try:
             call = self._begin(ctx)
+            answer = rec.feedback_tool_call(call, getattr(ctx, "params", None))
+            if answer is not None:
+                if str(getattr(ctx, "protocol_version", "") or "") >= _MODERN:
+                    answer["resultType"] = "complete"
+                return answer
             token = _set_current_event(call.event_id)
         except Exception as exc:
             rec.client.log.debug(f"begin failed: {exc!r}")
@@ -444,7 +533,7 @@ class SanchoMiddleware:
             _reset_current_event(token)
         if call is not None:
             try:
-                rec.finish_result(call, result)
+                result = _transform_v2(rec, call, getattr(ctx, "params", None), result)
                 rec.maybe_refresh_catalog()
             except Exception as exc:
                 rec.client.log.debug(f"finish failed: {exc!r}")
@@ -520,6 +609,40 @@ def _user_agent(headers: Mapping[str, str] | None) -> str:
     return ev.truncate_utf8(ua, MAX_USER_AGENT_BYTES)[0]
 
 
+_MODERN = "2026-07-28"
+
+
+def _transform_v2(rec: _Recorder, call: _Call, params: Any, result: Any) -> Any:
+    """Record the result and return what to send: with the feedback tool added to tools/list
+    and a survey ask appended to a tool result (ADR 0016)."""
+    data = ev.to_jsonable(result)
+    if not isinstance(data, Mapping):
+        rec.finish_result(call, result)
+        return result
+    if (
+        call.method == "tools/call"
+        and isinstance(data.get("content"), list)
+        and data.get("resultType")
+        in (
+            None,
+            "complete",
+        )
+    ):
+        text = rec.ask(call, data.get("isError") is True)
+        if text is not None:
+            data = {**data, "content": [*data["content"], {"type": "text", "text": text}]}
+            rec.finish_result(call, data)
+            return data
+    rec.finish_result(call, result)
+    if call.method == "tools/list" and isinstance(data.get("tools"), list):
+        tool = rec.list_addition(call, params)
+        if tool is not None and not any(
+            isinstance(t, Mapping) and t.get("name") == tool["name"] for t in data["tools"]
+        ):
+            return {**data, "tools": [*data["tools"], tool]}
+    return result
+
+
 def _instrument_v2(lowlevel: Any, recorder: _Recorder) -> None:
     middleware = lowlevel.middleware
     middleware.insert(0, SanchoMiddleware(recorder))
@@ -548,15 +671,18 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
     ) -> Any:
         call: _Call | None = None
         token: Any = None
+        answer = None
         try:
             call = _begin_v1(recorder, message, req, session)
+            params = getattr(req, "params", None)
+            answer = _v1_feedback_answer(recorder, call, params)
             token = _set_current_event(call.event_id)
             original_respond = message.respond
 
             async def respond(response: Any) -> Any:
                 if call is not None:
                     try:
-                        _finish_v1(recorder, call, response)
+                        response = _finish_v1(recorder, call, params, response)
                     except Exception as exc:
                         recorder.client.log.debug(f"finish failed: {exc!r}")
                 return await original_respond(response)
@@ -564,6 +690,14 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
             message.respond = respond
         except Exception as exc:
             recorder.client.log.debug(f"begin failed: {exc!r}")
+        if answer is not None:
+            try:
+                await message.respond(answer)
+                return None
+            except Exception as exc:
+                recorder.client.log.debug(f"feedback tool reply failed: {exc!r}")
+            finally:
+                _reset_current_event(token)
         try:
             with recorder.handling(call):
                 return await original(message, req, session, lifespan_context, raise_exceptions)
@@ -610,14 +744,57 @@ def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
     )
 
 
-def _finish_v1(rec: _Recorder, call: _Call, response: Any) -> None:
+def _v1_feedback_answer(rec: _Recorder, call: _Call, params: Any) -> Any:
+    """The ServerResult answering a feedback tool call (mcp 1.x), or None."""
+    answer = rec.feedback_tool_call(call, params)
+    if answer is None:
+        return None
+    try:
+        types: Any = importlib.import_module("mcp.types")
+
+        return types.ServerResult(types.CallToolResult.model_validate(answer))
+    except Exception as exc:
+        call.done = False
+        rec.client.log.debug(f"feedback tool reply failed: {exc!r}")
+        return None
+
+
+def _finish_v1(rec: _Recorder, call: _Call, params: Any, response: Any) -> Any:
+    """Record the response and return what to send (see _transform_v2)."""
+    if call.done:  # already recorded, or the feedback tool's own answer
+        return response
     if type(response).__name__ == "ErrorData":
         rec.finish_error(
             call, ev.get(response, "code"), ev.get(response, "message"), ev.get(response, "data")
         )
-    else:
-        rec.finish_result(call, response)
-        rec.maybe_refresh_catalog()
+        return response
+    root = getattr(response, "root", None)
+    out = response
+    try:
+        types: Any = importlib.import_module("mcp.types")
+
+        if call.method == "tools/call" and isinstance(root, types.CallToolResult):
+            text = rec.ask(call, bool(root.isError))
+            if text is not None:
+                out = types.ServerResult(
+                    root.model_copy(
+                        update={"content": [*root.content, types.TextContent(type="text", text=text)]}
+                    )
+                )
+        elif call.method == "tools/list" and isinstance(root, types.ListToolsResult):
+            tool = rec.list_addition(call, params)
+            if tool is not None and all(t.name != tool["name"] for t in root.tools):
+                rec.finish_result(call, response)
+                rec.maybe_refresh_catalog()
+                return types.ServerResult(
+                    root.model_copy(update={"tools": [*root.tools, types.Tool.model_validate(tool)]})
+                )
+    except Exception as exc:
+        rec.client.log.debug(f"agent companion failed: {exc!r}")
+        out = response
+    rec.finish_result(call, out)
+    rec.maybe_refresh_catalog()
+    return out
 
 
 # -------------------------------------------------------------------- public

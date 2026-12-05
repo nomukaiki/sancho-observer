@@ -5,6 +5,15 @@ All notable changes to the `sancho-observer` npm package. Versions follow
 
 ## Unreleased
 
+- The Sancho agent companion (ADR 0016): the SDK fetches per-server settings from the collector
+  (`GetCompanionConfig`) and applies them within the code's ceiling. Collection switches
+  (payload capture, identities, client capabilities, catalog, calls only); agent surveys: the
+  `report_tool_feedback` tool, sampled follow-up asks on tool results and task debriefs. Answers
+  are sent with `ExportFeedback` with `source`, `outcome`, `answers`, `client`, `catalogHash`
+  and `toolHash`. New options `capturePayloads: 'remote'`, `surveys`, `remoteConfig` (env
+  `SANCHO_CAPTURE_PAYLOADS=remote`, `SANCHO_SURVEYS`, `SANCHO_REMOTE_CONFIG`).
+  `SanchoClient.companion`, `refreshCompanion()` and `companionLoaded()`.
+
 ## 0.2.0 — 2026-12-04
 
 - User and account context (ADR 0012): `identify` option (resolver called once per request with

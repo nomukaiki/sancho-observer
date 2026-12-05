@@ -21,12 +21,17 @@ from collections import OrderedDict, deque
 from collections.abc import Mapping
 from typing import Any
 
+from ._companion import ATTR_CEILING, ATTR_REVISION, CompanionState, Surveys, tool_hash
 from ._config import Logger, Options, Resolved, resolve
 from ._events import truncate_utf8
 from ._version import __version__
 
 EXPORT_PATH = "/sancho.collector.v1.CollectorService/Export"
 EXPORT_FEEDBACK_PATH = "/sancho.collector.v1.CollectorService/ExportFeedback"
+COMPANION_PATH = "/sancho.collector.v1.CollectorService/GetCompanionConfig"
+_COMPANION_POLL_MIN = 60.0
+_COMPANION_POLL_MAX = 3600.0
+_COMPANION_RETRY = 300.0
 SDK_NAME = "sancho-python"
 SDK_LANGUAGE = "python"
 
@@ -130,6 +135,14 @@ class Client:
         self._inflight = False
         self._dropped = 0
         self.enabled = self.config.enabled
+        # Agent companion (ADR 0016).
+        self.companion = CompanionState(0, {}, self.config.capture_payloads, self.config.surveys)
+        self.surveys = Surveys()
+        self._catalog_hash = ""
+        self._tool_hashes: dict[str, str] = {}
+        self._companion_wake = threading.Event()
+        self._companion_force = False
+        self._companion_thread: threading.Thread | None = None
         if self.config.token and not self.config.endpoint:
             self.log.warn_once(
                 "no-endpoint", "SANCHO_TOKEN is set but SANCHO_ENDPOINT is not; telemetry is disabled"
@@ -137,6 +150,15 @@ class Client:
         if self.enabled:
             self.log.debug(f"enabled, endpoint={self.config.endpoint}")
             _enabled_clients.add(self)
+            if self.config.remote_config:
+                # The thread holds the client weakly, so an abandoned client can be collected.
+                self._companion_thread = threading.Thread(
+                    target=_companion_loop,
+                    args=(weakref.ref(self), self._companion_wake),
+                    name="sancho-companion",
+                    daemon=True,
+                )
+                self._companion_thread.start()
 
     # ----------------------------------------------------------------- identity
 
@@ -144,8 +166,11 @@ class Client:
         """Server identity reported with every batch. Explicit options and env vars win."""
         if not self.config.server_name and name:
             self._server_name = str(name)
-        if not self.config.server_version and version:
+        if not self.config.server_version and version and str(version) != self._server_version:
             self._server_version = str(version)
+            # Campaigns can target server versions: fetch the settings for this one.
+            self._companion_force = True
+            self._companion_wake.set()
 
     def resource(self) -> dict[str, Any]:
         res: dict[str, Any] = {
@@ -156,8 +181,14 @@ class Client:
             "serverVersion": self._server_version,
             "instanceId": self.instance_id,
         }
-        if self.config.attributes:
-            res["attributes"] = {str(k): str(v) for k, v in self.config.attributes.items()}
+        attrs = {str(k): str(v) for k, v in self.config.attributes.items()}
+        if self.config.remote_config:
+            state = self.companion
+            attrs[ATTR_REVISION] = str(state.revision)
+            if state.blocked:
+                attrs[ATTR_CEILING] = ",".join(state.blocked)
+        if attrs:
+            res["attributes"] = attrs
         return res
 
     # ------------------------------------------------------------------ record
@@ -196,6 +227,13 @@ class Client:
         if not self.enabled or self._stopped:
             return
         try:
+            tools = snapshot.get("tools") or []
+            self._tool_hashes = {
+                str(t.get("name")): tool_hash(t) for t in tools if isinstance(t, Mapping) and t.get("name")
+            }
+            self._catalog_hash = str(snapshot.get("hash") or "")
+            if not self.companion.catalog():
+                return
             with self._cond:
                 self._catalogs.append(dict(snapshot))
                 self._ensure_thread()
@@ -274,6 +312,82 @@ class Client:
             self.log.debug(f"feedback failed: {exc!r}")
             return None
 
+    def hashes(self, tool: str) -> tuple[str, str]:
+        """(catalog hash, tool definition hash) of the newest catalog; empty when unknown."""
+        return self._catalog_hash, ("" if tool == "*" else self._tool_hashes.get(tool, ""))
+
+    def server_has_tool(self, name: str) -> bool:
+        return name in self._tool_hashes
+
+    def queue_feedback(self, item: dict[str, Any]) -> None:
+        """Queue feedback built by the agent companion (wire form). Never raises."""
+        if not self.enabled or self._stopped or self._closing:
+            return
+        try:
+            event_id = str(item.get("eventId") or "")
+            if event_id and not item.get("target"):
+                with self._recent_lock:
+                    known = self._recent.get(event_id)
+                if known is not None:
+                    item["target"] = known.target
+            with self._cond:
+                self._feedback.append(item)
+                self._ensure_thread()
+        except Exception as exc:  # pragma: no cover - defensive
+            self.log.debug(f"queue_feedback failed: {exc!r}")
+
+    # ------------------------------------------------------- agent companion
+
+    def refresh_companion(self) -> float | None:
+        """Fetch the agent companion settings once. Returns the seconds until the next poll, or
+        None when the collector has no settings to offer. Never raises."""
+        force, self._companion_force = self._companion_force, False
+        known = 0 if force else self.companion.revision
+        body = json.dumps({"resource": self.resource(), "knownRevision": str(known)}).encode("utf-8")
+        req = urllib.request.Request(
+            (self.config.endpoint or "") + COMPANION_PATH,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.config.token}",
+                "User-Agent": f"{SDK_NAME}/{__version__}",
+                "Connect-Protocol-Version": "1",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.config.request_timeout) as resp:
+                data = _json(resp.read())
+        except urllib.error.HTTPError as err:
+            try:
+                code = str(_json(err.read()).get("code") or "")
+            except Exception:
+                code = ""
+            if code in ("unimplemented", "unauthenticated", "permission_denied") or err.code in (
+                401,
+                403,
+                404,
+            ):
+                self.log.debug("the collector has no agent companion settings; using local options only")
+                return None
+            self.log.debug(f"companion settings fetch failed: HTTP {err.code} {code}")
+            return _COMPANION_RETRY
+        except Exception as exc:
+            self.log.debug(f"companion settings fetch failed: {exc!r}")
+            return _COMPANION_RETRY
+        if not data.get("notModified"):
+            try:
+                revision = int(data.get("revision") or 0)
+            except (TypeError, ValueError):
+                revision = 0
+            config = data.get("config") if isinstance(data.get("config"), Mapping) else {}
+            self.companion = CompanionState(
+                revision, config, self.config.capture_payloads, self.config.surveys
+            )
+            self.log.debug(f"applied companion settings revision {revision}")
+        poll = _as_float(data.get("pollAfterMs")) / 1000.0
+        return min(max(poll, _COMPANION_POLL_MIN), _COMPANION_POLL_MAX) if poll else _COMPANION_RETRY
+
     def _remember(self, event_id: str, target: str, session_key: str, request_id: Any) -> None:
         """Index a recorded event for feedback (bounded: the most recent 10,000)."""
         if not self.enabled or not event_id:
@@ -347,6 +461,7 @@ class Client:
             with self._cond:
                 self._closing = True
                 self._cond.notify_all()
+            self._companion_wake.set()
             thread = self._thread
             if thread is not None and thread is not threading.current_thread():
                 thread.join(min(timeout, 0.5))
@@ -543,6 +658,23 @@ class Client:
             return _Result("drop", message=message, unimplemented=unimplemented)
         except Exception as err:  # network errors, timeouts, bad URLs
             return _Result("retry", message=repr(err))
+
+
+def _companion_loop(ref: weakref.ref[Client], wake: threading.Event) -> None:
+    """Poll the agent companion settings until the client shuts down or is collected."""
+    try:
+        while True:
+            client = ref()
+            if client is None or client._closing or client._stopped:
+                return
+            delay = client.refresh_companion()
+            del client
+            if delay is None:
+                return
+            wake.wait(delay)
+            wake.clear()
+    except Exception:  # pragma: no cover - defensive
+        return
 
 
 def _rating(value: Any) -> str | None:

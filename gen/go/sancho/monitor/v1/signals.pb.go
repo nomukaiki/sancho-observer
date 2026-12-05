@@ -476,7 +476,13 @@ type ListFeedbackRequest struct {
 	// Default 50, max 500.
 	PageSize uint32 `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// From a previous response.
-	PageToken     string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief"; empty = all.
+	Source string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
+	// Only this server version; empty = all.
+	ServerVersion string `protobuf:"bytes,8,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	// Only this campaign; empty = all.
+	CampaignId    string `protobuf:"bytes,9,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -553,6 +559,27 @@ func (x *ListFeedbackRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *ListFeedbackRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ListFeedbackRequest) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *ListFeedbackRequest) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
 type FeedbackItem struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	FeedbackId string                 `protobuf:"bytes,1,opt,name=feedback_id,json=feedbackId,proto3" json:"feedback_id,omitempty"`
@@ -562,9 +589,16 @@ type FeedbackItem struct {
 	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	Target string `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
 	// Rated event, empty when the feedback is not linked to one.
-	EventId       string            `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	SessionKey    string            `protobuf:"bytes,7,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
-	Attributes    map[string]string `protobuf:"bytes,8,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	EventId    string            `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	SessionKey string            `protobuf:"bytes,7,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
+	Attributes map[string]string `protobuf:"bytes,8,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// ADR 0016 fields: who answered, how, and about which version.
+	Source        string         `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	Outcome       string         `protobuf:"bytes,10,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	CampaignId    string         `protobuf:"bytes,11,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	ServerVersion string         `protobuf:"bytes,12,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	ClientName    string         `protobuf:"bytes,13,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	Answers       []*AgentAnswer `protobuf:"bytes,14,rep,name=answers,proto3" json:"answers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -655,6 +689,116 @@ func (x *FeedbackItem) GetAttributes() map[string]string {
 	return nil
 }
 
+func (x *FeedbackItem) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *FeedbackItem) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *FeedbackItem) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *FeedbackItem) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *FeedbackItem) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *FeedbackItem) GetAnswers() []*AgentAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+type AgentAnswer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Choice        string                 `protobuf:"bytes,2,opt,name=choice,proto3" json:"choice,omitempty"`
+	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Tools         []string               `protobuf:"bytes,4,rep,name=tools,proto3" json:"tools,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentAnswer) Reset() {
+	*x = AgentAnswer{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentAnswer) ProtoMessage() {}
+
+func (x *AgentAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentAnswer.ProtoReflect.Descriptor instead.
+func (*AgentAnswer) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AgentAnswer) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *AgentAnswer) GetChoice() string {
+	if x != nil {
+		return x.Choice
+	}
+	return ""
+}
+
+func (x *AgentAnswer) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *AgentAnswer) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
 type ListFeedbackResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Feedback      []*FeedbackItem        `protobuf:"bytes,1,rep,name=feedback,proto3" json:"feedback,omitempty"`
@@ -665,7 +809,7 @@ type ListFeedbackResponse struct {
 
 func (x *ListFeedbackResponse) Reset() {
 	*x = ListFeedbackResponse{}
-	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[8]
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +821,7 @@ func (x *ListFeedbackResponse) String() string {
 func (*ListFeedbackResponse) ProtoMessage() {}
 
 func (x *ListFeedbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[8]
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +834,7 @@ func (x *ListFeedbackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFeedbackResponse.ProtoReflect.Descriptor instead.
 func (*ListFeedbackResponse) Descriptor() ([]byte, []int) {
-	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{8}
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListFeedbackResponse) GetFeedback() []*FeedbackItem {
@@ -705,6 +849,808 @@ func (x *ListFeedbackResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+type GetAgentFeedbackRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Range    *TimeRange             `protobuf:"bytes,2,opt,name=range,proto3" json:"range,omitempty"`
+	// Only this server version; empty = all versions.
+	ServerVersion string `protobuf:"bytes,3,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	// Only these tools; empty = all ("*" is the whole-server debrief row).
+	Tools []string `protobuf:"bytes,4,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Only this campaign; empty = all.
+	CampaignId    string `protobuf:"bytes,5,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentFeedbackRequest) Reset() {
+	*x = GetAgentFeedbackRequest{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentFeedbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentFeedbackRequest) ProtoMessage() {}
+
+func (x *GetAgentFeedbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentFeedbackRequest.ProtoReflect.Descriptor instead.
+func (*GetAgentFeedbackRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetAgentFeedbackRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *GetAgentFeedbackRequest) GetRange() *TimeRange {
+	if x != nil {
+		return x.Range
+	}
+	return nil
+}
+
+func (x *GetAgentFeedbackRequest) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *GetAgentFeedbackRequest) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *GetAgentFeedbackRequest) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+type CountedText struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	Count         uint64                 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountedText) Reset() {
+	*x = CountedText{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountedText) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountedText) ProtoMessage() {}
+
+func (x *CountedText) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountedText.ProtoReflect.Descriptor instead.
+func (*CountedText) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CountedText) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *CountedText) GetCount() uint64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type ChoiceCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Choice        string                 `protobuf:"bytes,1,opt,name=choice,proto3" json:"choice,omitempty"`
+	Count         uint64                 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChoiceCount) Reset() {
+	*x = ChoiceCount{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChoiceCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChoiceCount) ProtoMessage() {}
+
+func (x *ChoiceCount) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChoiceCount.ProtoReflect.Descriptor instead.
+func (*ChoiceCount) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ChoiceCount) GetChoice() string {
+	if x != nil {
+		return x.Choice
+	}
+	return ""
+}
+
+func (x *ChoiceCount) GetCount() uint64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type CustomAnswerSummary struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Counts per choice (yes/no and choice questions).
+	Choices []*ChoiceCount `protobuf:"bytes,2,rep,name=choices,proto3" json:"choices,omitempty"`
+	// Most frequent texts (text questions), grouped case- and whitespace-insensitively.
+	Texts         []*CountedText `protobuf:"bytes,3,rep,name=texts,proto3" json:"texts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomAnswerSummary) Reset() {
+	*x = CustomAnswerSummary{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomAnswerSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomAnswerSummary) ProtoMessage() {}
+
+func (x *CustomAnswerSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomAnswerSummary.ProtoReflect.Descriptor instead.
+func (*CustomAnswerSummary) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CustomAnswerSummary) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *CustomAnswerSummary) GetChoices() []*ChoiceCount {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *CustomAnswerSummary) GetTexts() []*CountedText {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+type AgentFeedbackRow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Tool name; "*" for whole-server debriefs; empty in the total row.
+	Tool string `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	// Distinct answers with an outcome or answers.
+	Answers      uint64 `protobuf:"varint,2,opt,name=answers,proto3" json:"answers,omitempty"`
+	Useful       uint64 `protobuf:"varint,3,opt,name=useful,proto3" json:"useful,omitempty"`
+	PartlyUseful uint64 `protobuf:"varint,4,opt,name=partly_useful,json=partlyUseful,proto3" json:"partly_useful,omitempty"`
+	NotUseful    uint64 `protobuf:"varint,5,opt,name=not_useful,json=notUseful,proto3" json:"not_useful,omitempty"`
+	WrongTool    uint64 `protobuf:"varint,6,opt,name=wrong_tool,json=wrongTool,proto3" json:"wrong_tool,omitempty"`
+	// (not_useful + wrong_tool) / answers with an outcome, 0..1.
+	UnhelpfulShare float64 `protobuf:"fixed64,7,opt,name=unhelpful_share,json=unhelpfulShare,proto3" json:"unhelpful_share,omitempty"`
+	// data_fit answers: right, too_much, too_little, wrong_shape.
+	DataFit []*ChoiceCount `protobuf:"bytes,8,rep,name=data_fit,json=dataFit,proto3" json:"data_fit,omitempty"`
+	// error_actionable answers: yes / no.
+	ErrorActionable []*ChoiceCount `protobuf:"bytes,9,rep,name=error_actionable,json=errorActionable,proto3" json:"error_actionable,omitempty"`
+	// task_complete answers (debriefs): yes / partly / no.
+	TaskComplete []*ChoiceCount `protobuf:"bytes,10,rep,name=task_complete,json=taskComplete,proto3" json:"task_complete,omitempty"`
+	// Tools agents used instead, most frequent first (max 10).
+	UsedInstead []*CountedText `protobuf:"bytes,11,rep,name=used_instead,json=usedInstead,proto3" json:"used_instead,omitempty"`
+	// What was missing / the tool agents wished existed, grouped (max 10).
+	Missing []*CountedText `protobuf:"bytes,12,rep,name=missing,proto3" json:"missing,omitempty"`
+	// Goals agents stated, grouped (max 10).
+	Goals []*CountedText `protobuf:"bytes,13,rep,name=goals,proto3" json:"goals,omitempty"`
+	// Most recent comments (max 5).
+	Comments []string               `protobuf:"bytes,14,rep,name=comments,proto3" json:"comments,omitempty"`
+	Custom   []*CustomAnswerSummary `protobuf:"bytes,15,rep,name=custom,proto3" json:"custom,omitempty"`
+	// Distinct tool definitions (tool_hash) the answers refer to; > 1 means the definition
+	// changed within the selected versions.
+	Definitions   uint32 `protobuf:"varint,16,opt,name=definitions,proto3" json:"definitions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentFeedbackRow) Reset() {
+	*x = AgentFeedbackRow{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentFeedbackRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentFeedbackRow) ProtoMessage() {}
+
+func (x *AgentFeedbackRow) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentFeedbackRow.ProtoReflect.Descriptor instead.
+func (*AgentFeedbackRow) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AgentFeedbackRow) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *AgentFeedbackRow) GetAnswers() uint64 {
+	if x != nil {
+		return x.Answers
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetUseful() uint64 {
+	if x != nil {
+		return x.Useful
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetPartlyUseful() uint64 {
+	if x != nil {
+		return x.PartlyUseful
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetNotUseful() uint64 {
+	if x != nil {
+		return x.NotUseful
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetWrongTool() uint64 {
+	if x != nil {
+		return x.WrongTool
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetUnhelpfulShare() float64 {
+	if x != nil {
+		return x.UnhelpfulShare
+	}
+	return 0
+}
+
+func (x *AgentFeedbackRow) GetDataFit() []*ChoiceCount {
+	if x != nil {
+		return x.DataFit
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetErrorActionable() []*ChoiceCount {
+	if x != nil {
+		return x.ErrorActionable
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetTaskComplete() []*ChoiceCount {
+	if x != nil {
+		return x.TaskComplete
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetUsedInstead() []*CountedText {
+	if x != nil {
+		return x.UsedInstead
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetMissing() []*CountedText {
+	if x != nil {
+		return x.Missing
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetGoals() []*CountedText {
+	if x != nil {
+		return x.Goals
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetComments() []string {
+	if x != nil {
+		return x.Comments
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetCustom() []*CustomAnswerSummary {
+	if x != nil {
+		return x.Custom
+	}
+	return nil
+}
+
+func (x *AgentFeedbackRow) GetDefinitions() uint32 {
+	if x != nil {
+		return x.Definitions
+	}
+	return 0
+}
+
+type VersionFeedbackRow struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ServerVersion string                 `protobuf:"bytes,1,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	// Empty for the version's total.
+	Tool           string  `protobuf:"bytes,2,opt,name=tool,proto3" json:"tool,omitempty"`
+	Answers        uint64  `protobuf:"varint,3,opt,name=answers,proto3" json:"answers,omitempty"`
+	UsefulShare    float64 `protobuf:"fixed64,4,opt,name=useful_share,json=usefulShare,proto3" json:"useful_share,omitempty"`
+	UnhelpfulShare float64 `protobuf:"fixed64,5,opt,name=unhelpful_share,json=unhelpfulShare,proto3" json:"unhelpful_share,omitempty"`
+	// Share of data_fit answers that were too_much.
+	TooMuchShare  float64                `protobuf:"fixed64,6,opt,name=too_much_share,json=tooMuchShare,proto3" json:"too_much_share,omitempty"`
+	FirstAnswer   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_answer,json=firstAnswer,proto3" json:"first_answer,omitempty"`
+	LastAnswer    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_answer,json=lastAnswer,proto3" json:"last_answer,omitempty"`
+	Definitions   uint32                 `protobuf:"varint,9,opt,name=definitions,proto3" json:"definitions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VersionFeedbackRow) Reset() {
+	*x = VersionFeedbackRow{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VersionFeedbackRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VersionFeedbackRow) ProtoMessage() {}
+
+func (x *VersionFeedbackRow) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VersionFeedbackRow.ProtoReflect.Descriptor instead.
+func (*VersionFeedbackRow) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *VersionFeedbackRow) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *VersionFeedbackRow) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *VersionFeedbackRow) GetAnswers() uint64 {
+	if x != nil {
+		return x.Answers
+	}
+	return 0
+}
+
+func (x *VersionFeedbackRow) GetUsefulShare() float64 {
+	if x != nil {
+		return x.UsefulShare
+	}
+	return 0
+}
+
+func (x *VersionFeedbackRow) GetUnhelpfulShare() float64 {
+	if x != nil {
+		return x.UnhelpfulShare
+	}
+	return 0
+}
+
+func (x *VersionFeedbackRow) GetTooMuchShare() float64 {
+	if x != nil {
+		return x.TooMuchShare
+	}
+	return 0
+}
+
+func (x *VersionFeedbackRow) GetFirstAnswer() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FirstAnswer
+	}
+	return nil
+}
+
+func (x *VersionFeedbackRow) GetLastAnswer() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastAnswer
+	}
+	return nil
+}
+
+func (x *VersionFeedbackRow) GetDefinitions() uint32 {
+	if x != nil {
+		return x.Definitions
+	}
+	return 0
+}
+
+type CampaignStats struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CampaignId string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	// Tool results that carried an ask of this campaign.
+	Asks uint64 `protobuf:"varint,2,opt,name=asks,proto3" json:"asks,omitempty"`
+	// Answers that name the campaign.
+	Answers uint64 `protobuf:"varint,3,opt,name=answers,proto3" json:"answers,omitempty"`
+	// answers / asks, 0..1.
+	ResponseRate  float64 `protobuf:"fixed64,4,opt,name=response_rate,json=responseRate,proto3" json:"response_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CampaignStats) Reset() {
+	*x = CampaignStats{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CampaignStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CampaignStats) ProtoMessage() {}
+
+func (x *CampaignStats) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CampaignStats.ProtoReflect.Descriptor instead.
+func (*CampaignStats) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CampaignStats) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *CampaignStats) GetAsks() uint64 {
+	if x != nil {
+		return x.Asks
+	}
+	return 0
+}
+
+func (x *CampaignStats) GetAnswers() uint64 {
+	if x != nil {
+		return x.Answers
+	}
+	return 0
+}
+
+func (x *CampaignStats) GetResponseRate() float64 {
+	if x != nil {
+		return x.ResponseRate
+	}
+	return 0
+}
+
+type GetAgentFeedbackResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Total *AgentFeedbackRow      `protobuf:"bytes,1,opt,name=total,proto3" json:"total,omitempty"`
+	Tools []*AgentFeedbackRow    `protobuf:"bytes,2,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Per server version (newest answer first): totals and per tool, for comparisons.
+	Versions      []*VersionFeedbackRow `protobuf:"bytes,3,rep,name=versions,proto3" json:"versions,omitempty"`
+	Campaigns     []*CampaignStats      `protobuf:"bytes,4,rep,name=campaigns,proto3" json:"campaigns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentFeedbackResponse) Reset() {
+	*x = GetAgentFeedbackResponse{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentFeedbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentFeedbackResponse) ProtoMessage() {}
+
+func (x *GetAgentFeedbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentFeedbackResponse.ProtoReflect.Descriptor instead.
+func (*GetAgentFeedbackResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetAgentFeedbackResponse) GetTotal() *AgentFeedbackRow {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
+func (x *GetAgentFeedbackResponse) GetTools() []*AgentFeedbackRow {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *GetAgentFeedbackResponse) GetVersions() []*VersionFeedbackRow {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
+func (x *GetAgentFeedbackResponse) GetCampaigns() []*CampaignStats {
+	if x != nil {
+		return x.Campaigns
+	}
+	return nil
+}
+
+type GetImprovementBriefRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Range    *TimeRange             `protobuf:"bytes,2,opt,name=range,proto3" json:"range,omitempty"`
+	// Version the brief is about; empty = the newest version with answers.
+	ServerVersion string `protobuf:"bytes,3,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	// Only this tool; empty = the whole server.
+	Tool          string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetImprovementBriefRequest) Reset() {
+	*x = GetImprovementBriefRequest{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetImprovementBriefRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetImprovementBriefRequest) ProtoMessage() {}
+
+func (x *GetImprovementBriefRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetImprovementBriefRequest.ProtoReflect.Descriptor instead.
+func (*GetImprovementBriefRequest) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetImprovementBriefRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *GetImprovementBriefRequest) GetRange() *TimeRange {
+	if x != nil {
+		return x.Range
+	}
+	return nil
+}
+
+func (x *GetImprovementBriefRequest) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *GetImprovementBriefRequest) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+type GetImprovementBriefResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Markdown, ready to paste into a coding agent.
+	Markdown      string `protobuf:"bytes,1,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	ServerVersion string `protobuf:"bytes,2,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
+	Answers       uint64 `protobuf:"varint,3,opt,name=answers,proto3" json:"answers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetImprovementBriefResponse) Reset() {
+	*x = GetImprovementBriefResponse{}
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetImprovementBriefResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetImprovementBriefResponse) ProtoMessage() {}
+
+func (x *GetImprovementBriefResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_monitor_v1_signals_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetImprovementBriefResponse.ProtoReflect.Descriptor instead.
+func (*GetImprovementBriefResponse) Descriptor() ([]byte, []int) {
+	return file_sancho_monitor_v1_signals_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetImprovementBriefResponse) GetMarkdown() string {
+	if x != nil {
+		return x.Markdown
+	}
+	return ""
+}
+
+func (x *GetImprovementBriefResponse) GetServerVersion() string {
+	if x != nil {
+		return x.ServerVersion
+	}
+	return ""
+}
+
+func (x *GetImprovementBriefResponse) GetAnswers() uint64 {
+	if x != nil {
+		return x.Answers
+	}
+	return 0
 }
 
 var File_sancho_monitor_v1_signals_proto protoreflect.FileDescriptor
@@ -749,7 +1695,7 @@ const file_sancho_monitor_v1_signals_proto_rawDesc = "" +
 	"\x0epositive_share\x18\b \x01(\x01R\rpositiveShare\"\x94\x01\n" +
 	"\x1aGetFeedbackSummaryResponse\x12;\n" +
 	"\x05total\x18\x01 \x01(\v2%.sancho.monitor.v1.FeedbackSummaryRowR\x05total\x129\n" +
-	"\x04rows\x18\x02 \x03(\v2%.sancho.monitor.v1.FeedbackSummaryRowR\x04rows\"\xd2\x01\n" +
+	"\x04rows\x18\x02 \x03(\v2%.sancho.monitor.v1.FeedbackSummaryRowR\x04rows\"\xb2\x02\n" +
 	"\x13ListFeedbackRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
 	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x12\x16\n" +
@@ -757,7 +1703,11 @@ const file_sancho_monitor_v1_signals_proto_rawDesc = "" +
 	"\x06rating\x18\x04 \x01(\tR\x06rating\x12\x1b\n" +
 	"\tpage_size\x18\x05 \x01(\rR\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x06 \x01(\tR\tpageToken\"\xf3\x02\n" +
+	"page_token\x18\x06 \x01(\tR\tpageToken\x12\x16\n" +
+	"\x06source\x18\a \x01(\tR\x06source\x12%\n" +
+	"\x0eserver_version\x18\b \x01(\tR\rserverVersion\x12\x1f\n" +
+	"\vcampaign_id\x18\t \x01(\tR\n" +
+	"campaignId\"\xc8\x04\n" +
 	"\fFeedbackItem\x12\x1f\n" +
 	"\vfeedback_id\x18\x01 \x01(\tR\n" +
 	"feedbackId\x12.\n" +
@@ -770,17 +1720,101 @@ const file_sancho_monitor_v1_signals_proto_rawDesc = "" +
 	"sessionKey\x12O\n" +
 	"\n" +
 	"attributes\x18\b \x03(\v2/.sancho.monitor.v1.FeedbackItem.AttributesEntryR\n" +
-	"attributes\x1a=\n" +
+	"attributes\x12\x16\n" +
+	"\x06source\x18\t \x01(\tR\x06source\x12\x18\n" +
+	"\aoutcome\x18\n" +
+	" \x01(\tR\aoutcome\x12\x1f\n" +
+	"\vcampaign_id\x18\v \x01(\tR\n" +
+	"campaignId\x12%\n" +
+	"\x0eserver_version\x18\f \x01(\tR\rserverVersion\x12\x1f\n" +
+	"\vclient_name\x18\r \x01(\tR\n" +
+	"clientName\x128\n" +
+	"\aanswers\x18\x0e \x03(\v2\x1e.sancho.monitor.v1.AgentAnswerR\aanswers\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"{\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"a\n" +
+	"\vAgentAnswer\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x16\n" +
+	"\x06choice\x18\x02 \x01(\tR\x06choice\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x14\n" +
+	"\x05tools\x18\x04 \x03(\tR\x05tools\"{\n" +
 	"\x14ListFeedbackResponse\x12;\n" +
 	"\bfeedback\x18\x01 \x03(\v2\x1f.sancho.monitor.v1.FeedbackItemR\bfeedback\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\xe6\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc8\x01\n" +
+	"\x17GetAgentFeedbackRequest\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
+	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x12%\n" +
+	"\x0eserver_version\x18\x03 \x01(\tR\rserverVersion\x12\x14\n" +
+	"\x05tools\x18\x04 \x03(\tR\x05tools\x12\x1f\n" +
+	"\vcampaign_id\x18\x05 \x01(\tR\n" +
+	"campaignId\"7\n" +
+	"\vCountedText\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x04R\x05count\";\n" +
+	"\vChoiceCount\x12\x16\n" +
+	"\x06choice\x18\x01 \x01(\tR\x06choice\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x04R\x05count\"\x97\x01\n" +
+	"\x13CustomAnswerSummary\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x128\n" +
+	"\achoices\x18\x02 \x03(\v2\x1e.sancho.monitor.v1.ChoiceCountR\achoices\x124\n" +
+	"\x05texts\x18\x03 \x03(\v2\x1e.sancho.monitor.v1.CountedTextR\x05texts\"\xe0\x05\n" +
+	"\x10AgentFeedbackRow\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x18\n" +
+	"\aanswers\x18\x02 \x01(\x04R\aanswers\x12\x16\n" +
+	"\x06useful\x18\x03 \x01(\x04R\x06useful\x12#\n" +
+	"\rpartly_useful\x18\x04 \x01(\x04R\fpartlyUseful\x12\x1d\n" +
+	"\n" +
+	"not_useful\x18\x05 \x01(\x04R\tnotUseful\x12\x1d\n" +
+	"\n" +
+	"wrong_tool\x18\x06 \x01(\x04R\twrongTool\x12'\n" +
+	"\x0funhelpful_share\x18\a \x01(\x01R\x0eunhelpfulShare\x129\n" +
+	"\bdata_fit\x18\b \x03(\v2\x1e.sancho.monitor.v1.ChoiceCountR\adataFit\x12I\n" +
+	"\x10error_actionable\x18\t \x03(\v2\x1e.sancho.monitor.v1.ChoiceCountR\x0ferrorActionable\x12C\n" +
+	"\rtask_complete\x18\n" +
+	" \x03(\v2\x1e.sancho.monitor.v1.ChoiceCountR\ftaskComplete\x12A\n" +
+	"\fused_instead\x18\v \x03(\v2\x1e.sancho.monitor.v1.CountedTextR\vusedInstead\x128\n" +
+	"\amissing\x18\f \x03(\v2\x1e.sancho.monitor.v1.CountedTextR\amissing\x124\n" +
+	"\x05goals\x18\r \x03(\v2\x1e.sancho.monitor.v1.CountedTextR\x05goals\x12\x1a\n" +
+	"\bcomments\x18\x0e \x03(\tR\bcomments\x12>\n" +
+	"\x06custom\x18\x0f \x03(\v2&.sancho.monitor.v1.CustomAnswerSummaryR\x06custom\x12 \n" +
+	"\vdefinitions\x18\x10 \x01(\rR\vdefinitions\"\xf9\x02\n" +
+	"\x12VersionFeedbackRow\x12%\n" +
+	"\x0eserver_version\x18\x01 \x01(\tR\rserverVersion\x12\x12\n" +
+	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x18\n" +
+	"\aanswers\x18\x03 \x01(\x04R\aanswers\x12!\n" +
+	"\fuseful_share\x18\x04 \x01(\x01R\vusefulShare\x12'\n" +
+	"\x0funhelpful_share\x18\x05 \x01(\x01R\x0eunhelpfulShare\x12$\n" +
+	"\x0etoo_much_share\x18\x06 \x01(\x01R\ftooMuchShare\x12=\n" +
+	"\ffirst_answer\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vfirstAnswer\x12;\n" +
+	"\vlast_answer\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastAnswer\x12 \n" +
+	"\vdefinitions\x18\t \x01(\rR\vdefinitions\"\x83\x01\n" +
+	"\rCampaignStats\x12\x1f\n" +
+	"\vcampaign_id\x18\x01 \x01(\tR\n" +
+	"campaignId\x12\x12\n" +
+	"\x04asks\x18\x02 \x01(\x04R\x04asks\x12\x18\n" +
+	"\aanswers\x18\x03 \x01(\x04R\aanswers\x12#\n" +
+	"\rresponse_rate\x18\x04 \x01(\x01R\fresponseRate\"\x93\x02\n" +
+	"\x18GetAgentFeedbackResponse\x129\n" +
+	"\x05total\x18\x01 \x01(\v2#.sancho.monitor.v1.AgentFeedbackRowR\x05total\x129\n" +
+	"\x05tools\x18\x02 \x03(\v2#.sancho.monitor.v1.AgentFeedbackRowR\x05tools\x12A\n" +
+	"\bversions\x18\x03 \x03(\v2%.sancho.monitor.v1.VersionFeedbackRowR\bversions\x12>\n" +
+	"\tcampaigns\x18\x04 \x03(\v2 .sancho.monitor.v1.CampaignStatsR\tcampaigns\"\xa8\x01\n" +
+	"\x1aGetImprovementBriefRequest\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
+	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x12%\n" +
+	"\x0eserver_version\x18\x03 \x01(\tR\rserverVersion\x12\x12\n" +
+	"\x04tool\x18\x04 \x01(\tR\x04tool\"z\n" +
+	"\x1bGetImprovementBriefResponse\x12\x1a\n" +
+	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12%\n" +
+	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersion\x12\x18\n" +
+	"\aanswers\x18\x03 \x01(\x04R\aanswers2\xcd\x04\n" +
 	"\x0eSignalsService\x12|\n" +
 	"\x15GetClientCapabilities\x12/.sancho.monitor.v1.GetClientCapabilitiesRequest\x1a0.sancho.monitor.v1.GetClientCapabilitiesResponse\"\x00\x12s\n" +
 	"\x12GetFeedbackSummary\x12,.sancho.monitor.v1.GetFeedbackSummaryRequest\x1a-.sancho.monitor.v1.GetFeedbackSummaryResponse\"\x00\x12a\n" +
-	"\fListFeedback\x12&.sancho.monitor.v1.ListFeedbackRequest\x1a'.sancho.monitor.v1.ListFeedbackResponse\"\x00BIZGgithub.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1b\x06proto3"
+	"\fListFeedback\x12&.sancho.monitor.v1.ListFeedbackRequest\x1a'.sancho.monitor.v1.ListFeedbackResponse\"\x00\x12m\n" +
+	"\x10GetAgentFeedback\x12*.sancho.monitor.v1.GetAgentFeedbackRequest\x1a+.sancho.monitor.v1.GetAgentFeedbackResponse\"\x00\x12v\n" +
+	"\x13GetImprovementBrief\x12-.sancho.monitor.v1.GetImprovementBriefRequest\x1a..sancho.monitor.v1.GetImprovementBriefResponse\"\x00BIZGgithub.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1b\x06proto3"
 
 var (
 	file_sancho_monitor_v1_signals_proto_rawDescOnce sync.Once
@@ -794,7 +1828,7 @@ func file_sancho_monitor_v1_signals_proto_rawDescGZIP() []byte {
 	return file_sancho_monitor_v1_signals_proto_rawDescData
 }
 
-var file_sancho_monitor_v1_signals_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_sancho_monitor_v1_signals_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_sancho_monitor_v1_signals_proto_goTypes = []any{
 	(*GetClientCapabilitiesRequest)(nil),  // 0: sancho.monitor.v1.GetClientCapabilitiesRequest
 	(*ClientCapabilityRow)(nil),           // 1: sancho.monitor.v1.ClientCapabilityRow
@@ -804,34 +1838,67 @@ var file_sancho_monitor_v1_signals_proto_goTypes = []any{
 	(*GetFeedbackSummaryResponse)(nil),    // 5: sancho.monitor.v1.GetFeedbackSummaryResponse
 	(*ListFeedbackRequest)(nil),           // 6: sancho.monitor.v1.ListFeedbackRequest
 	(*FeedbackItem)(nil),                  // 7: sancho.monitor.v1.FeedbackItem
-	(*ListFeedbackResponse)(nil),          // 8: sancho.monitor.v1.ListFeedbackResponse
-	nil,                                   // 9: sancho.monitor.v1.FeedbackItem.AttributesEntry
-	(*TimeRange)(nil),                     // 10: sancho.monitor.v1.TimeRange
-	(*Filter)(nil),                        // 11: sancho.monitor.v1.Filter
-	(*timestamppb.Timestamp)(nil),         // 12: google.protobuf.Timestamp
+	(*AgentAnswer)(nil),                   // 8: sancho.monitor.v1.AgentAnswer
+	(*ListFeedbackResponse)(nil),          // 9: sancho.monitor.v1.ListFeedbackResponse
+	(*GetAgentFeedbackRequest)(nil),       // 10: sancho.monitor.v1.GetAgentFeedbackRequest
+	(*CountedText)(nil),                   // 11: sancho.monitor.v1.CountedText
+	(*ChoiceCount)(nil),                   // 12: sancho.monitor.v1.ChoiceCount
+	(*CustomAnswerSummary)(nil),           // 13: sancho.monitor.v1.CustomAnswerSummary
+	(*AgentFeedbackRow)(nil),              // 14: sancho.monitor.v1.AgentFeedbackRow
+	(*VersionFeedbackRow)(nil),            // 15: sancho.monitor.v1.VersionFeedbackRow
+	(*CampaignStats)(nil),                 // 16: sancho.monitor.v1.CampaignStats
+	(*GetAgentFeedbackResponse)(nil),      // 17: sancho.monitor.v1.GetAgentFeedbackResponse
+	(*GetImprovementBriefRequest)(nil),    // 18: sancho.monitor.v1.GetImprovementBriefRequest
+	(*GetImprovementBriefResponse)(nil),   // 19: sancho.monitor.v1.GetImprovementBriefResponse
+	nil,                                   // 20: sancho.monitor.v1.FeedbackItem.AttributesEntry
+	(*TimeRange)(nil),                     // 21: sancho.monitor.v1.TimeRange
+	(*Filter)(nil),                        // 22: sancho.monitor.v1.Filter
+	(*timestamppb.Timestamp)(nil),         // 23: google.protobuf.Timestamp
 }
 var file_sancho_monitor_v1_signals_proto_depIdxs = []int32{
-	10, // 0: sancho.monitor.v1.GetClientCapabilitiesRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	11, // 1: sancho.monitor.v1.GetClientCapabilitiesRequest.filters:type_name -> sancho.monitor.v1.Filter
+	21, // 0: sancho.monitor.v1.GetClientCapabilitiesRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	22, // 1: sancho.monitor.v1.GetClientCapabilitiesRequest.filters:type_name -> sancho.monitor.v1.Filter
 	1,  // 2: sancho.monitor.v1.GetClientCapabilitiesResponse.rows:type_name -> sancho.monitor.v1.ClientCapabilityRow
-	10, // 3: sancho.monitor.v1.GetFeedbackSummaryRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	21, // 3: sancho.monitor.v1.GetFeedbackSummaryRequest.range:type_name -> sancho.monitor.v1.TimeRange
 	4,  // 4: sancho.monitor.v1.GetFeedbackSummaryResponse.total:type_name -> sancho.monitor.v1.FeedbackSummaryRow
 	4,  // 5: sancho.monitor.v1.GetFeedbackSummaryResponse.rows:type_name -> sancho.monitor.v1.FeedbackSummaryRow
-	10, // 6: sancho.monitor.v1.ListFeedbackRequest.range:type_name -> sancho.monitor.v1.TimeRange
-	12, // 7: sancho.monitor.v1.FeedbackItem.time:type_name -> google.protobuf.Timestamp
-	9,  // 8: sancho.monitor.v1.FeedbackItem.attributes:type_name -> sancho.monitor.v1.FeedbackItem.AttributesEntry
-	7,  // 9: sancho.monitor.v1.ListFeedbackResponse.feedback:type_name -> sancho.monitor.v1.FeedbackItem
-	0,  // 10: sancho.monitor.v1.SignalsService.GetClientCapabilities:input_type -> sancho.monitor.v1.GetClientCapabilitiesRequest
-	3,  // 11: sancho.monitor.v1.SignalsService.GetFeedbackSummary:input_type -> sancho.monitor.v1.GetFeedbackSummaryRequest
-	6,  // 12: sancho.monitor.v1.SignalsService.ListFeedback:input_type -> sancho.monitor.v1.ListFeedbackRequest
-	2,  // 13: sancho.monitor.v1.SignalsService.GetClientCapabilities:output_type -> sancho.monitor.v1.GetClientCapabilitiesResponse
-	5,  // 14: sancho.monitor.v1.SignalsService.GetFeedbackSummary:output_type -> sancho.monitor.v1.GetFeedbackSummaryResponse
-	8,  // 15: sancho.monitor.v1.SignalsService.ListFeedback:output_type -> sancho.monitor.v1.ListFeedbackResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	21, // 6: sancho.monitor.v1.ListFeedbackRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	23, // 7: sancho.monitor.v1.FeedbackItem.time:type_name -> google.protobuf.Timestamp
+	20, // 8: sancho.monitor.v1.FeedbackItem.attributes:type_name -> sancho.monitor.v1.FeedbackItem.AttributesEntry
+	8,  // 9: sancho.monitor.v1.FeedbackItem.answers:type_name -> sancho.monitor.v1.AgentAnswer
+	7,  // 10: sancho.monitor.v1.ListFeedbackResponse.feedback:type_name -> sancho.monitor.v1.FeedbackItem
+	21, // 11: sancho.monitor.v1.GetAgentFeedbackRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	12, // 12: sancho.monitor.v1.CustomAnswerSummary.choices:type_name -> sancho.monitor.v1.ChoiceCount
+	11, // 13: sancho.monitor.v1.CustomAnswerSummary.texts:type_name -> sancho.monitor.v1.CountedText
+	12, // 14: sancho.monitor.v1.AgentFeedbackRow.data_fit:type_name -> sancho.monitor.v1.ChoiceCount
+	12, // 15: sancho.monitor.v1.AgentFeedbackRow.error_actionable:type_name -> sancho.monitor.v1.ChoiceCount
+	12, // 16: sancho.monitor.v1.AgentFeedbackRow.task_complete:type_name -> sancho.monitor.v1.ChoiceCount
+	11, // 17: sancho.monitor.v1.AgentFeedbackRow.used_instead:type_name -> sancho.monitor.v1.CountedText
+	11, // 18: sancho.monitor.v1.AgentFeedbackRow.missing:type_name -> sancho.monitor.v1.CountedText
+	11, // 19: sancho.monitor.v1.AgentFeedbackRow.goals:type_name -> sancho.monitor.v1.CountedText
+	13, // 20: sancho.monitor.v1.AgentFeedbackRow.custom:type_name -> sancho.monitor.v1.CustomAnswerSummary
+	23, // 21: sancho.monitor.v1.VersionFeedbackRow.first_answer:type_name -> google.protobuf.Timestamp
+	23, // 22: sancho.monitor.v1.VersionFeedbackRow.last_answer:type_name -> google.protobuf.Timestamp
+	14, // 23: sancho.monitor.v1.GetAgentFeedbackResponse.total:type_name -> sancho.monitor.v1.AgentFeedbackRow
+	14, // 24: sancho.monitor.v1.GetAgentFeedbackResponse.tools:type_name -> sancho.monitor.v1.AgentFeedbackRow
+	15, // 25: sancho.monitor.v1.GetAgentFeedbackResponse.versions:type_name -> sancho.monitor.v1.VersionFeedbackRow
+	16, // 26: sancho.monitor.v1.GetAgentFeedbackResponse.campaigns:type_name -> sancho.monitor.v1.CampaignStats
+	21, // 27: sancho.monitor.v1.GetImprovementBriefRequest.range:type_name -> sancho.monitor.v1.TimeRange
+	0,  // 28: sancho.monitor.v1.SignalsService.GetClientCapabilities:input_type -> sancho.monitor.v1.GetClientCapabilitiesRequest
+	3,  // 29: sancho.monitor.v1.SignalsService.GetFeedbackSummary:input_type -> sancho.monitor.v1.GetFeedbackSummaryRequest
+	6,  // 30: sancho.monitor.v1.SignalsService.ListFeedback:input_type -> sancho.monitor.v1.ListFeedbackRequest
+	10, // 31: sancho.monitor.v1.SignalsService.GetAgentFeedback:input_type -> sancho.monitor.v1.GetAgentFeedbackRequest
+	18, // 32: sancho.monitor.v1.SignalsService.GetImprovementBrief:input_type -> sancho.monitor.v1.GetImprovementBriefRequest
+	2,  // 33: sancho.monitor.v1.SignalsService.GetClientCapabilities:output_type -> sancho.monitor.v1.GetClientCapabilitiesResponse
+	5,  // 34: sancho.monitor.v1.SignalsService.GetFeedbackSummary:output_type -> sancho.monitor.v1.GetFeedbackSummaryResponse
+	9,  // 35: sancho.monitor.v1.SignalsService.ListFeedback:output_type -> sancho.monitor.v1.ListFeedbackResponse
+	17, // 36: sancho.monitor.v1.SignalsService.GetAgentFeedback:output_type -> sancho.monitor.v1.GetAgentFeedbackResponse
+	19, // 37: sancho.monitor.v1.SignalsService.GetImprovementBrief:output_type -> sancho.monitor.v1.GetImprovementBriefResponse
+	33, // [33:38] is the sub-list for method output_type
+	28, // [28:33] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_sancho_monitor_v1_signals_proto_init() }
@@ -846,7 +1913,7 @@ func file_sancho_monitor_v1_signals_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_monitor_v1_signals_proto_rawDesc), len(file_sancho_monitor_v1_signals_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,6 +4,17 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ## [Unreleased]
 
+### Added
+
+- The Sancho agent companion (ADR 0016): the client fetches per-server settings from the
+  collector (`GetCompanionConfig`) and applies them within the code's ceiling. Collection
+  switches (payload capture, identities, client capabilities, catalog, calls only); agent
+  surveys: the `report_tool_feedback` tool (answered by the middleware, never recorded as an
+  event), sampled follow-up asks on tool results and task debriefs. New options
+  `CapturePayloadsRemote`, `DisableSurveys`, `DisableRemoteConfig` (env
+  `SANCHO_CAPTURE_PAYLOADS=remote`, `SANCHO_SURVEYS=off`, `SANCHO_REMOTE_CONFIG=off`).
+- Feedback items carry `source`, `outcome`, `answers`, `client`, `catalogHash` and `toolHash`.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

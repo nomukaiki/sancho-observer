@@ -19,6 +19,10 @@ type fakeCollector struct {
 	mu       sync.Mutex
 	requests []capturedRequest
 	respond  func(n int, w http.ResponseWriter) // n: 0-based request number
+	// Agent companion settings requests are kept apart; without configRespond the
+	// collector answers 404 (no settings), which stops the SDK from polling.
+	configRequests []capturedRequest
+	configRespond  func(w http.ResponseWriter)
 }
 
 type capturedRequest struct {
@@ -40,6 +44,17 @@ func newFakeCollector(t *testing.T) *fakeCollector {
 		}
 		_ = json.Unmarshal(data, &cr.body)
 		fc.mu.Lock()
+		if r.URL.Path == companionPath {
+			fc.configRequests = append(fc.configRequests, cr)
+			respond := fc.configRespond
+			fc.mu.Unlock()
+			if respond == nil {
+				http.NotFound(w, r)
+				return
+			}
+			respond(w)
+			return
+		}
 		n := len(fc.requests)
 		fc.requests = append(fc.requests, cr)
 		respond := fc.respond
@@ -434,11 +449,11 @@ func TestEnvConfig(t *testing.T) {
 	t.Setenv("SANCHO_CAPTURE_PAYLOADS", "true")
 	t.Setenv("SANCHO_DEBUG", "1")
 	cfg := resolveConfig(nil)
-	if cfg.token != "env-token" || cfg.endpoint != "https://collector.example.com" || cfg.serverName != "env-name" || !cfg.capture || !cfg.debug {
+	if cfg.token != "env-token" || cfg.endpoint != "https://collector.example.com" || cfg.serverName != "env-name" || cfg.capture != captureOn || !cfg.debug {
 		t.Errorf("env not applied: %+v", cfg)
 	}
 	cfg = resolveConfig(&Options{Token: "code", ServerName: "code-name", CapturePayloads: Bool(false), Debug: Bool(false)})
-	if cfg.token != "code" || cfg.serverName != "code-name" || cfg.capture || cfg.debug {
+	if cfg.token != "code" || cfg.serverName != "code-name" || cfg.capture != captureOff || cfg.debug {
 		t.Errorf("options must override env: %+v", cfg)
 	}
 }

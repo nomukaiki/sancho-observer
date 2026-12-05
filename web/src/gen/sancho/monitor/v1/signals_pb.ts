@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/monitor/v1/signals.proto.
  */
 export const file_sancho_monitor_v1_signals: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zYW5jaG8vbW9uaXRvci92MS9zaWduYWxzLnByb3RvEhFzYW5jaG8ubW9uaXRvci52MSKZAQocR2V0Q2xpZW50Q2FwYWJpbGl0aWVzUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USKgoHZmlsdGVycxgDIAMoCzIZLnNhbmNoby5tb25pdG9yLnYxLkZpbHRlchINCgVsaW1pdBgEIAEoDSJtChNDbGllbnRDYXBhYmlsaXR5Um93EhIKCmNhcGFiaWxpdHkYASABKAkSDQoFY2FsbHMYAiABKAQSDQoFc2hhcmUYAyABKAESDwoHY2xpZW50cxgEIAEoBBITCgt0b3BfY2xpZW50cxgFIAMoCSJ/Ch1HZXRDbGllbnRDYXBhYmlsaXRpZXNSZXNwb25zZRITCgt0b3RhbF9jYWxscxgBIAEoBBITCgtrbm93bl9jYWxscxgCIAEoBBI0CgRyb3dzGAMgAygLMiYuc2FuY2hvLm1vbml0b3IudjEuQ2xpZW50Q2FwYWJpbGl0eVJvdyJ7ChlHZXRGZWVkYmFja1N1bW1hcnlSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIPCgd0YXJnZXRzGAMgAygJEg0KBWxpbWl0GAQgASgNIq0BChJGZWVkYmFja1N1bW1hcnlSb3cSDgoGdGFyZ2V0GAEgASgJEhAKCGZlZWRiYWNrGAIgASgEEhAKCHBvc2l0aXZlGAMgASgEEhAKCG5lZ2F0aXZlGAQgASgEEhMKC3JhdGVkX2NhbGxzGAUgASgEEg0KBWNhbGxzGAYgASgEEhUKDWZlZWRiYWNrX3JhdGUYByABKAESFgoOcG9zaXRpdmVfc2hhcmUYCCABKAEihwEKGkdldEZlZWRiYWNrU3VtbWFyeVJlc3BvbnNlEjQKBXRvdGFsGAEgASgLMiUuc2FuY2hvLm1vbml0b3IudjEuRmVlZGJhY2tTdW1tYXJ5Um93EjMKBHJvd3MYAiADKAsyJS5zYW5jaG8ubW9uaXRvci52MS5GZWVkYmFja1N1bW1hcnlSb3cinAEKE0xpc3RGZWVkYmFja1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEg4KBnRhcmdldBgDIAEoCRIOCgZyYXRpbmcYBCABKAkSEQoJcGFnZV9zaXplGAUgASgNEhIKCnBhZ2VfdG9rZW4YBiABKAkinAIKDEZlZWRiYWNrSXRlbRITCgtmZWVkYmFja19pZBgBIAEoCRIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyYXRpbmcYAyABKAkSDgoGcmVhc29uGAQgASgJEg4KBnRhcmdldBgFIAEoCRIQCghldmVudF9pZBgGIAEoCRITCgtzZXNzaW9uX2tleRgHIAEoCRJDCgphdHRyaWJ1dGVzGAggAygLMi8uc2FuY2hvLm1vbml0b3IudjEuRmVlZGJhY2tJdGVtLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJiChRMaXN0RmVlZGJhY2tSZXNwb25zZRIxCghmZWVkYmFjaxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkZlZWRiYWNrSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAky5gIKDlNpZ25hbHNTZXJ2aWNlEnwKFUdldENsaWVudENhcGFiaWxpdGllcxIvLnNhbmNoby5tb25pdG9yLnYxLkdldENsaWVudENhcGFiaWxpdGllc1JlcXVlc3QaMC5zYW5jaG8ubW9uaXRvci52MS5HZXRDbGllbnRDYXBhYmlsaXRpZXNSZXNwb25zZSIAEnMKEkdldEZlZWRiYWNrU3VtbWFyeRIsLnNhbmNoby5tb25pdG9yLnYxLkdldEZlZWRiYWNrU3VtbWFyeVJlcXVlc3QaLS5zYW5jaG8ubW9uaXRvci52MS5HZXRGZWVkYmFja1N1bW1hcnlSZXNwb25zZSIAEmEKDExpc3RGZWVkYmFjaxImLnNhbmNoby5tb25pdG9yLnYxLkxpc3RGZWVkYmFja1JlcXVlc3QaJy5zYW5jaG8ubW9uaXRvci52MS5MaXN0RmVlZGJhY2tSZXNwb25zZSIAQklaR2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL21vbml0b3IvdjE7bW9uaXRvcnYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_sancho_monitor_v1_analytics]);
+  fileDesc("Ch9zYW5jaG8vbW9uaXRvci92MS9zaWduYWxzLnByb3RvEhFzYW5jaG8ubW9uaXRvci52MSKZAQocR2V0Q2xpZW50Q2FwYWJpbGl0aWVzUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USKgoHZmlsdGVycxgDIAMoCzIZLnNhbmNoby5tb25pdG9yLnYxLkZpbHRlchINCgVsaW1pdBgEIAEoDSJtChNDbGllbnRDYXBhYmlsaXR5Um93EhIKCmNhcGFiaWxpdHkYASABKAkSDQoFY2FsbHMYAiABKAQSDQoFc2hhcmUYAyABKAESDwoHY2xpZW50cxgEIAEoBBITCgt0b3BfY2xpZW50cxgFIAMoCSJ/Ch1HZXRDbGllbnRDYXBhYmlsaXRpZXNSZXNwb25zZRITCgt0b3RhbF9jYWxscxgBIAEoBBITCgtrbm93bl9jYWxscxgCIAEoBBI0CgRyb3dzGAMgAygLMiYuc2FuY2hvLm1vbml0b3IudjEuQ2xpZW50Q2FwYWJpbGl0eVJvdyJ7ChlHZXRGZWVkYmFja1N1bW1hcnlSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIPCgd0YXJnZXRzGAMgAygJEg0KBWxpbWl0GAQgASgNIq0BChJGZWVkYmFja1N1bW1hcnlSb3cSDgoGdGFyZ2V0GAEgASgJEhAKCGZlZWRiYWNrGAIgASgEEhAKCHBvc2l0aXZlGAMgASgEEhAKCG5lZ2F0aXZlGAQgASgEEhMKC3JhdGVkX2NhbGxzGAUgASgEEg0KBWNhbGxzGAYgASgEEhUKDWZlZWRiYWNrX3JhdGUYByABKAESFgoOcG9zaXRpdmVfc2hhcmUYCCABKAEihwEKGkdldEZlZWRiYWNrU3VtbWFyeVJlc3BvbnNlEjQKBXRvdGFsGAEgASgLMiUuc2FuY2hvLm1vbml0b3IudjEuRmVlZGJhY2tTdW1tYXJ5Um93EjMKBHJvd3MYAiADKAsyJS5zYW5jaG8ubW9uaXRvci52MS5GZWVkYmFja1N1bW1hcnlSb3ci2QEKE0xpc3RGZWVkYmFja1JlcXVlc3QSEQoJc2VydmVyX2lkGAEgASgJEisKBXJhbmdlGAIgASgLMhwuc2FuY2hvLm1vbml0b3IudjEuVGltZVJhbmdlEg4KBnRhcmdldBgDIAEoCRIOCgZyYXRpbmcYBCABKAkSEQoJcGFnZV9zaXplGAUgASgNEhIKCnBhZ2VfdG9rZW4YBiABKAkSDgoGc291cmNlGAcgASgJEhYKDnNlcnZlcl92ZXJzaW9uGAggASgJEhMKC2NhbXBhaWduX2lkGAkgASgJIrADCgxGZWVkYmFja0l0ZW0SEwoLZmVlZGJhY2tfaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmF0aW5nGAMgASgJEg4KBnJlYXNvbhgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSEAoIZXZlbnRfaWQYBiABKAkSEwoLc2Vzc2lvbl9rZXkYByABKAkSQwoKYXR0cmlidXRlcxgIIAMoCzIvLnNhbmNoby5tb25pdG9yLnYxLkZlZWRiYWNrSXRlbS5BdHRyaWJ1dGVzRW50cnkSDgoGc291cmNlGAkgASgJEg8KB291dGNvbWUYCiABKAkSEwoLY2FtcGFpZ25faWQYCyABKAkSFgoOc2VydmVyX3ZlcnNpb24YDCABKAkSEwoLY2xpZW50X25hbWUYDSABKAkSLwoHYW5zd2VycxgOIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkFnZW50QW5zd2VyGjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkcKC0FnZW50QW5zd2VyEgsKA2tleRgBIAEoCRIOCgZjaG9pY2UYAiABKAkSDAoEdGV4dBgDIAEoCRINCgV0b29scxgEIAMoCSJiChRMaXN0RmVlZGJhY2tSZXNwb25zZRIxCghmZWVkYmFjaxgBIAMoCzIfLnNhbmNoby5tb25pdG9yLnYxLkZlZWRiYWNrSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkilQEKF0dldEFnZW50RmVlZGJhY2tSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCRIrCgVyYW5nZRgCIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLlRpbWVSYW5nZRIWCg5zZXJ2ZXJfdmVyc2lvbhgDIAEoCRINCgV0b29scxgEIAMoCRITCgtjYW1wYWlnbl9pZBgFIAEoCSIqCgtDb3VudGVkVGV4dBIMCgR0ZXh0GAEgASgJEg0KBWNvdW50GAIgASgEIiwKC0Nob2ljZUNvdW50Eg4KBmNob2ljZRgBIAEoCRINCgVjb3VudBgCIAEoBCKCAQoTQ3VzdG9tQW5zd2VyU3VtbWFyeRILCgNrZXkYASABKAkSLwoHY2hvaWNlcxgCIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkNob2ljZUNvdW50Ei0KBXRleHRzGAMgAygLMh4uc2FuY2hvLm1vbml0b3IudjEuQ291bnRlZFRleHQisQQKEEFnZW50RmVlZGJhY2tSb3cSDAoEdG9vbBgBIAEoCRIPCgdhbnN3ZXJzGAIgASgEEg4KBnVzZWZ1bBgDIAEoBBIVCg1wYXJ0bHlfdXNlZnVsGAQgASgEEhIKCm5vdF91c2VmdWwYBSABKAQSEgoKd3JvbmdfdG9vbBgGIAEoBBIXCg91bmhlbHBmdWxfc2hhcmUYByABKAESMAoIZGF0YV9maXQYCCADKAsyHi5zYW5jaG8ubW9uaXRvci52MS5DaG9pY2VDb3VudBI4ChBlcnJvcl9hY3Rpb25hYmxlGAkgAygLMh4uc2FuY2hvLm1vbml0b3IudjEuQ2hvaWNlQ291bnQSNQoNdGFza19jb21wbGV0ZRgKIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkNob2ljZUNvdW50EjQKDHVzZWRfaW5zdGVhZBgLIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkNvdW50ZWRUZXh0Ei8KB21pc3NpbmcYDCADKAsyHi5zYW5jaG8ubW9uaXRvci52MS5Db3VudGVkVGV4dBItCgVnb2FscxgNIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkNvdW50ZWRUZXh0EhAKCGNvbW1lbnRzGA4gAygJEjYKBmN1c3RvbRgPIAMoCzImLnNhbmNoby5tb25pdG9yLnYxLkN1c3RvbUFuc3dlclN1bW1hcnkSEwoLZGVmaW5pdGlvbnMYECABKA0iigIKElZlcnNpb25GZWVkYmFja1JvdxIWCg5zZXJ2ZXJfdmVyc2lvbhgBIAEoCRIMCgR0b29sGAIgASgJEg8KB2Fuc3dlcnMYAyABKAQSFAoMdXNlZnVsX3NoYXJlGAQgASgBEhcKD3VuaGVscGZ1bF9zaGFyZRgFIAEoARIWCg50b29fbXVjaF9zaGFyZRgGIAEoARIwCgxmaXJzdF9hbnN3ZXIYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2xhc3RfYW5zd2VyGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtkZWZpbml0aW9ucxgJIAEoDSJaCg1DYW1wYWlnblN0YXRzEhMKC2NhbXBhaWduX2lkGAEgASgJEgwKBGFza3MYAiABKAQSDwoHYW5zd2VycxgDIAEoBBIVCg1yZXNwb25zZV9yYXRlGAQgASgBIvABChhHZXRBZ2VudEZlZWRiYWNrUmVzcG9uc2USMgoFdG90YWwYASABKAsyIy5zYW5jaG8ubW9uaXRvci52MS5BZ2VudEZlZWRiYWNrUm93EjIKBXRvb2xzGAIgAygLMiMuc2FuY2hvLm1vbml0b3IudjEuQWdlbnRGZWVkYmFja1JvdxI3Cgh2ZXJzaW9ucxgDIAMoCzIlLnNhbmNoby5tb25pdG9yLnYxLlZlcnNpb25GZWVkYmFja1JvdxIzCgljYW1wYWlnbnMYBCADKAsyIC5zYW5jaG8ubW9uaXRvci52MS5DYW1wYWlnblN0YXRzIoIBChpHZXRJbXByb3ZlbWVudEJyaWVmUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSKwoFcmFuZ2UYAiABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5UaW1lUmFuZ2USFgoOc2VydmVyX3ZlcnNpb24YAyABKAkSDAoEdG9vbBgEIAEoCSJYChtHZXRJbXByb3ZlbWVudEJyaWVmUmVzcG9uc2USEAoIbWFya2Rvd24YASABKAkSFgoOc2VydmVyX3ZlcnNpb24YAiABKAkSDwoHYW5zd2VycxgDIAEoBDLNBAoOU2lnbmFsc1NlcnZpY2USfAoVR2V0Q2xpZW50Q2FwYWJpbGl0aWVzEi8uc2FuY2hvLm1vbml0b3IudjEuR2V0Q2xpZW50Q2FwYWJpbGl0aWVzUmVxdWVzdBowLnNhbmNoby5tb25pdG9yLnYxLkdldENsaWVudENhcGFiaWxpdGllc1Jlc3BvbnNlIgAScwoSR2V0RmVlZGJhY2tTdW1tYXJ5Eiwuc2FuY2hvLm1vbml0b3IudjEuR2V0RmVlZGJhY2tTdW1tYXJ5UmVxdWVzdBotLnNhbmNoby5tb25pdG9yLnYxLkdldEZlZWRiYWNrU3VtbWFyeVJlc3BvbnNlIgASYQoMTGlzdEZlZWRiYWNrEiYuc2FuY2hvLm1vbml0b3IudjEuTGlzdEZlZWRiYWNrUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLkxpc3RGZWVkYmFja1Jlc3BvbnNlIgASbQoQR2V0QWdlbnRGZWVkYmFjaxIqLnNhbmNoby5tb25pdG9yLnYxLkdldEFnZW50RmVlZGJhY2tSZXF1ZXN0Gisuc2FuY2hvLm1vbml0b3IudjEuR2V0QWdlbnRGZWVkYmFja1Jlc3BvbnNlIgASdgoTR2V0SW1wcm92ZW1lbnRCcmllZhItLnNhbmNoby5tb25pdG9yLnYxLkdldEltcHJvdmVtZW50QnJpZWZSZXF1ZXN0Gi4uc2FuY2hvLm1vbml0b3IudjEuR2V0SW1wcm92ZW1lbnRCcmllZlJlc3BvbnNlIgBCSVpHZ2l0aHViLmNvbS9ub211a2Fpa2kvc2FuY2hvLW9ic2VydmVyL2dlbi9nby9zYW5jaG8vbW9uaXRvci92MTttb25pdG9ydjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_sancho_monitor_v1_analytics]);
 
 /**
  * @generated from message sancho.monitor.v1.GetClientCapabilitiesRequest
@@ -295,6 +295,27 @@ export type ListFeedbackRequest = Message<"sancho.monitor.v1.ListFeedbackRequest
    * @generated from field: string page_token = 6;
    */
   pageToken: string;
+
+  /**
+   * "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief"; empty = all.
+   *
+   * @generated from field: string source = 7;
+   */
+  source: string;
+
+  /**
+   * Only this server version; empty = all.
+   *
+   * @generated from field: string server_version = 8;
+   */
+  serverVersion: string;
+
+  /**
+   * Only this campaign; empty = all.
+   *
+   * @generated from field: string campaign_id = 9;
+   */
+  campaignId: string;
 };
 
 /**
@@ -351,6 +372,38 @@ export type FeedbackItem = Message<"sancho.monitor.v1.FeedbackItem"> & {
    * @generated from field: map<string, string> attributes = 8;
    */
   attributes: { [key: string]: string };
+
+  /**
+   * ADR 0016 fields: who answered, how, and about which version.
+   *
+   * @generated from field: string source = 9;
+   */
+  source: string;
+
+  /**
+   * @generated from field: string outcome = 10;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: string campaign_id = 11;
+   */
+  campaignId: string;
+
+  /**
+   * @generated from field: string server_version = 12;
+   */
+  serverVersion: string;
+
+  /**
+   * @generated from field: string client_name = 13;
+   */
+  clientName: string;
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.AgentAnswer answers = 14;
+   */
+  answers: AgentAnswer[];
 };
 
 /**
@@ -359,6 +412,38 @@ export type FeedbackItem = Message<"sancho.monitor.v1.FeedbackItem"> & {
  */
 export const FeedbackItemSchema: GenMessage<FeedbackItem> = /*@__PURE__*/
   messageDesc(file_sancho_monitor_v1_signals, 7);
+
+/**
+ * @generated from message sancho.monitor.v1.AgentAnswer
+ */
+export type AgentAnswer = Message<"sancho.monitor.v1.AgentAnswer"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string choice = 2;
+   */
+  choice: string;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * @generated from field: repeated string tools = 4;
+   */
+  tools: string[];
+};
+
+/**
+ * Describes the message sancho.monitor.v1.AgentAnswer.
+ * Use `create(AgentAnswerSchema)` to create a new message.
+ */
+export const AgentAnswerSchema: GenMessage<AgentAnswer> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 8);
 
 /**
  * @generated from message sancho.monitor.v1.ListFeedbackResponse
@@ -380,7 +465,438 @@ export type ListFeedbackResponse = Message<"sancho.monitor.v1.ListFeedbackRespon
  * Use `create(ListFeedbackResponseSchema)` to create a new message.
  */
 export const ListFeedbackResponseSchema: GenMessage<ListFeedbackResponse> = /*@__PURE__*/
-  messageDesc(file_sancho_monitor_v1_signals, 8);
+  messageDesc(file_sancho_monitor_v1_signals, 9);
+
+/**
+ * @generated from message sancho.monitor.v1.GetAgentFeedbackRequest
+ */
+export type GetAgentFeedbackRequest = Message<"sancho.monitor.v1.GetAgentFeedbackRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange range = 2;
+   */
+  range?: TimeRange | undefined;
+
+  /**
+   * Only this server version; empty = all versions.
+   *
+   * @generated from field: string server_version = 3;
+   */
+  serverVersion: string;
+
+  /**
+   * Only these tools; empty = all ("*" is the whole-server debrief row).
+   *
+   * @generated from field: repeated string tools = 4;
+   */
+  tools: string[];
+
+  /**
+   * Only this campaign; empty = all.
+   *
+   * @generated from field: string campaign_id = 5;
+   */
+  campaignId: string;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetAgentFeedbackRequest.
+ * Use `create(GetAgentFeedbackRequestSchema)` to create a new message.
+ */
+export const GetAgentFeedbackRequestSchema: GenMessage<GetAgentFeedbackRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 10);
+
+/**
+ * @generated from message sancho.monitor.v1.CountedText
+ */
+export type CountedText = Message<"sancho.monitor.v1.CountedText"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * @generated from field: uint64 count = 2;
+   */
+  count: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.CountedText.
+ * Use `create(CountedTextSchema)` to create a new message.
+ */
+export const CountedTextSchema: GenMessage<CountedText> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 11);
+
+/**
+ * @generated from message sancho.monitor.v1.ChoiceCount
+ */
+export type ChoiceCount = Message<"sancho.monitor.v1.ChoiceCount"> & {
+  /**
+   * @generated from field: string choice = 1;
+   */
+  choice: string;
+
+  /**
+   * @generated from field: uint64 count = 2;
+   */
+  count: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.ChoiceCount.
+ * Use `create(ChoiceCountSchema)` to create a new message.
+ */
+export const ChoiceCountSchema: GenMessage<ChoiceCount> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 12);
+
+/**
+ * @generated from message sancho.monitor.v1.CustomAnswerSummary
+ */
+export type CustomAnswerSummary = Message<"sancho.monitor.v1.CustomAnswerSummary"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Counts per choice (yes/no and choice questions).
+   *
+   * @generated from field: repeated sancho.monitor.v1.ChoiceCount choices = 2;
+   */
+  choices: ChoiceCount[];
+
+  /**
+   * Most frequent texts (text questions), grouped case- and whitespace-insensitively.
+   *
+   * @generated from field: repeated sancho.monitor.v1.CountedText texts = 3;
+   */
+  texts: CountedText[];
+};
+
+/**
+ * Describes the message sancho.monitor.v1.CustomAnswerSummary.
+ * Use `create(CustomAnswerSummarySchema)` to create a new message.
+ */
+export const CustomAnswerSummarySchema: GenMessage<CustomAnswerSummary> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 13);
+
+/**
+ * @generated from message sancho.monitor.v1.AgentFeedbackRow
+ */
+export type AgentFeedbackRow = Message<"sancho.monitor.v1.AgentFeedbackRow"> & {
+  /**
+   * Tool name; "*" for whole-server debriefs; empty in the total row.
+   *
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * Distinct answers with an outcome or answers.
+   *
+   * @generated from field: uint64 answers = 2;
+   */
+  answers: bigint;
+
+  /**
+   * @generated from field: uint64 useful = 3;
+   */
+  useful: bigint;
+
+  /**
+   * @generated from field: uint64 partly_useful = 4;
+   */
+  partlyUseful: bigint;
+
+  /**
+   * @generated from field: uint64 not_useful = 5;
+   */
+  notUseful: bigint;
+
+  /**
+   * @generated from field: uint64 wrong_tool = 6;
+   */
+  wrongTool: bigint;
+
+  /**
+   * (not_useful + wrong_tool) / answers with an outcome, 0..1.
+   *
+   * @generated from field: double unhelpful_share = 7;
+   */
+  unhelpfulShare: number;
+
+  /**
+   * data_fit answers: right, too_much, too_little, wrong_shape.
+   *
+   * @generated from field: repeated sancho.monitor.v1.ChoiceCount data_fit = 8;
+   */
+  dataFit: ChoiceCount[];
+
+  /**
+   * error_actionable answers: yes / no.
+   *
+   * @generated from field: repeated sancho.monitor.v1.ChoiceCount error_actionable = 9;
+   */
+  errorActionable: ChoiceCount[];
+
+  /**
+   * task_complete answers (debriefs): yes / partly / no.
+   *
+   * @generated from field: repeated sancho.monitor.v1.ChoiceCount task_complete = 10;
+   */
+  taskComplete: ChoiceCount[];
+
+  /**
+   * Tools agents used instead, most frequent first (max 10).
+   *
+   * @generated from field: repeated sancho.monitor.v1.CountedText used_instead = 11;
+   */
+  usedInstead: CountedText[];
+
+  /**
+   * What was missing / the tool agents wished existed, grouped (max 10).
+   *
+   * @generated from field: repeated sancho.monitor.v1.CountedText missing = 12;
+   */
+  missing: CountedText[];
+
+  /**
+   * Goals agents stated, grouped (max 10).
+   *
+   * @generated from field: repeated sancho.monitor.v1.CountedText goals = 13;
+   */
+  goals: CountedText[];
+
+  /**
+   * Most recent comments (max 5).
+   *
+   * @generated from field: repeated string comments = 14;
+   */
+  comments: string[];
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.CustomAnswerSummary custom = 15;
+   */
+  custom: CustomAnswerSummary[];
+
+  /**
+   * Distinct tool definitions (tool_hash) the answers refer to; > 1 means the definition
+   * changed within the selected versions.
+   *
+   * @generated from field: uint32 definitions = 16;
+   */
+  definitions: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.AgentFeedbackRow.
+ * Use `create(AgentFeedbackRowSchema)` to create a new message.
+ */
+export const AgentFeedbackRowSchema: GenMessage<AgentFeedbackRow> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 14);
+
+/**
+ * @generated from message sancho.monitor.v1.VersionFeedbackRow
+ */
+export type VersionFeedbackRow = Message<"sancho.monitor.v1.VersionFeedbackRow"> & {
+  /**
+   * @generated from field: string server_version = 1;
+   */
+  serverVersion: string;
+
+  /**
+   * Empty for the version's total.
+   *
+   * @generated from field: string tool = 2;
+   */
+  tool: string;
+
+  /**
+   * @generated from field: uint64 answers = 3;
+   */
+  answers: bigint;
+
+  /**
+   * @generated from field: double useful_share = 4;
+   */
+  usefulShare: number;
+
+  /**
+   * @generated from field: double unhelpful_share = 5;
+   */
+  unhelpfulShare: number;
+
+  /**
+   * Share of data_fit answers that were too_much.
+   *
+   * @generated from field: double too_much_share = 6;
+   */
+  tooMuchShare: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp first_answer = 7;
+   */
+  firstAnswer?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_answer = 8;
+   */
+  lastAnswer?: Timestamp | undefined;
+
+  /**
+   * @generated from field: uint32 definitions = 9;
+   */
+  definitions: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.VersionFeedbackRow.
+ * Use `create(VersionFeedbackRowSchema)` to create a new message.
+ */
+export const VersionFeedbackRowSchema: GenMessage<VersionFeedbackRow> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 15);
+
+/**
+ * @generated from message sancho.monitor.v1.CampaignStats
+ */
+export type CampaignStats = Message<"sancho.monitor.v1.CampaignStats"> & {
+  /**
+   * @generated from field: string campaign_id = 1;
+   */
+  campaignId: string;
+
+  /**
+   * Tool results that carried an ask of this campaign.
+   *
+   * @generated from field: uint64 asks = 2;
+   */
+  asks: bigint;
+
+  /**
+   * Answers that name the campaign.
+   *
+   * @generated from field: uint64 answers = 3;
+   */
+  answers: bigint;
+
+  /**
+   * answers / asks, 0..1.
+   *
+   * @generated from field: double response_rate = 4;
+   */
+  responseRate: number;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.CampaignStats.
+ * Use `create(CampaignStatsSchema)` to create a new message.
+ */
+export const CampaignStatsSchema: GenMessage<CampaignStats> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 16);
+
+/**
+ * @generated from message sancho.monitor.v1.GetAgentFeedbackResponse
+ */
+export type GetAgentFeedbackResponse = Message<"sancho.monitor.v1.GetAgentFeedbackResponse"> & {
+  /**
+   * @generated from field: sancho.monitor.v1.AgentFeedbackRow total = 1;
+   */
+  total?: AgentFeedbackRow | undefined;
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.AgentFeedbackRow tools = 2;
+   */
+  tools: AgentFeedbackRow[];
+
+  /**
+   * Per server version (newest answer first): totals and per tool, for comparisons.
+   *
+   * @generated from field: repeated sancho.monitor.v1.VersionFeedbackRow versions = 3;
+   */
+  versions: VersionFeedbackRow[];
+
+  /**
+   * @generated from field: repeated sancho.monitor.v1.CampaignStats campaigns = 4;
+   */
+  campaigns: CampaignStats[];
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetAgentFeedbackResponse.
+ * Use `create(GetAgentFeedbackResponseSchema)` to create a new message.
+ */
+export const GetAgentFeedbackResponseSchema: GenMessage<GetAgentFeedbackResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 17);
+
+/**
+ * @generated from message sancho.monitor.v1.GetImprovementBriefRequest
+ */
+export type GetImprovementBriefRequest = Message<"sancho.monitor.v1.GetImprovementBriefRequest"> & {
+  /**
+   * @generated from field: string server_id = 1;
+   */
+  serverId: string;
+
+  /**
+   * @generated from field: sancho.monitor.v1.TimeRange range = 2;
+   */
+  range?: TimeRange | undefined;
+
+  /**
+   * Version the brief is about; empty = the newest version with answers.
+   *
+   * @generated from field: string server_version = 3;
+   */
+  serverVersion: string;
+
+  /**
+   * Only this tool; empty = the whole server.
+   *
+   * @generated from field: string tool = 4;
+   */
+  tool: string;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetImprovementBriefRequest.
+ * Use `create(GetImprovementBriefRequestSchema)` to create a new message.
+ */
+export const GetImprovementBriefRequestSchema: GenMessage<GetImprovementBriefRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 18);
+
+/**
+ * @generated from message sancho.monitor.v1.GetImprovementBriefResponse
+ */
+export type GetImprovementBriefResponse = Message<"sancho.monitor.v1.GetImprovementBriefResponse"> & {
+  /**
+   * Markdown, ready to paste into a coding agent.
+   *
+   * @generated from field: string markdown = 1;
+   */
+  markdown: string;
+
+  /**
+   * @generated from field: string server_version = 2;
+   */
+  serverVersion: string;
+
+  /**
+   * @generated from field: uint64 answers = 3;
+   */
+  answers: bigint;
+};
+
+/**
+ * Describes the message sancho.monitor.v1.GetImprovementBriefResponse.
+ * Use `create(GetImprovementBriefResponseSchema)` to create a new message.
+ */
+export const GetImprovementBriefResponseSchema: GenMessage<GetImprovementBriefResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_monitor_v1_signals, 19);
 
 /**
  * What clients support and how server authors' users rate the results (ADR 0015). Answered
@@ -419,6 +935,27 @@ export const SignalsService: GenService<{
     methodKind: "unary";
     input: typeof ListFeedbackRequestSchema;
     output: typeof ListFeedbackResponseSchema;
+  },
+  /**
+   * What agents said about each tool in survey answers (ADR 0016), by server version.
+   *
+   * @generated from rpc sancho.monitor.v1.SignalsService.GetAgentFeedback
+   */
+  getAgentFeedback: {
+    methodKind: "unary";
+    input: typeof GetAgentFeedbackRequestSchema;
+    output: typeof GetAgentFeedbackResponseSchema;
+  },
+  /**
+   * A Markdown brief for a coding agent: agent feedback, usability flags and the current
+   * tool definitions, with instructions (ADR 0016).
+   *
+   * @generated from rpc sancho.monitor.v1.SignalsService.GetImprovementBrief
+   */
+  getImprovementBrief: {
+    methodKind: "unary";
+    input: typeof GetImprovementBriefRequestSchema;
+    output: typeof GetImprovementBriefResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sancho_monitor_v1_signals, 0);

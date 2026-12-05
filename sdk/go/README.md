@@ -63,7 +63,9 @@ Every variable has a matching `sancho.Options` field; values set in code win.
 | `SANCHO_ENDPOINT` | — | Collector base URL. Required; there is no default. |
 | `SANCHO_SERVER_NAME` | `Implementation.Name` | Server name shown in Sancho. |
 | `SANCHO_SERVER_VERSION` | `Implementation.Version` | Server version. |
-| `SANCHO_CAPTURE_PAYLOADS` | `false` | Also send arguments and results (redacted, 64 KiB max each). |
+| `SANCHO_CAPTURE_PAYLOADS` | `false` | Also send arguments and results (redacted, 64 KiB max each). `remote`: the agent companion settings decide (`CapturePayloadsRemote`). |
+| `SANCHO_SURVEYS` | `on` | `off` never asks agents (`DisableSurveys`). See [Agent companion](#agent-companion). |
+| `SANCHO_REMOTE_CONFIG` | `on` | `off` stops fetching the agent companion settings (`DisableRemoteConfig`). |
 | `SANCHO_DEBUG` | `false` | Log diagnostics to stderr. |
 | `SANCHO_IDENTITY_SALT` | — | Key for hashing user and account ids (see below). Recommended when you set them. |
 
@@ -107,6 +109,41 @@ sancho.SetIdentity(ctx, sancho.Identity{AccountID: workspace.ID})
 - Raw ids (with hashing off) are cut to 128 bytes. A panic in `Identify` is recovered and the
   event is sent without identity. Without a token, `Identify` is never called.
 - `Client.Record` hashes `Event.UserID` / `Event.AccountID` the same way.
+
+### Agent companion
+
+Inside your MCP server this SDK is the **Sancho agent companion**: it rides along with the
+server, records how agents use it and, when you ask it to, asks the agents how it went
+([ADR 0016](https://github.com/nomukaiki/sancho-observer/blob/main/docs/adr/0016-agent-companion-and-agent-surveys.md)).
+You configure it per server on the server's **Agent companion** page in Sancho (or with the
+Sancho MCP tool `update_companion_config`); the SDK fetches the settings at start-up and polls
+for changes, so no release is needed.
+
+What the settings control:
+
+- **Collection**: payload capture (off, arguments only, arguments and results), user and
+  account ids, client capabilities, catalog snapshots, and recording only calls
+  (`tools/call`, `prompts/get`, `resources/read`).
+- **Agent surveys**, all off until you switch them on:
+  - a feedback tool, `report_tool_feedback`, that agents can call to say whether a tool helped,
+    what they used instead, whether the data was too much or too little, and what was missing;
+  - campaigns that append a short, sampled question to tool results (at most 20 % of calls,
+    3 asks per session by default) and a debrief after a task-finishing tool.
+
+  The SDK answers the feedback tool itself: your handlers never see those calls and they are
+  not counted as usage. Each answer carries the server version and a hash of the tool
+  definition the agent saw, so feedback on 1.3 is never mixed with feedback on 1.4. Set
+  `SANCHO_SERVER_VERSION` to your release version or git SHA.
+
+Your code stays the ceiling:
+
+- Payload capture is off unless the code allows it: with `CapturePayloadsRemote: true` (or `SANCHO_CAPTURE_PAYLOADS=remote`) the settings decide; with
+  `CapturePayloads: sancho.Bool(true)` they can only turn it down.
+- `DisableSurveys: true` (or `SANCHO_SURVEYS=off`) never offers the feedback tool or asks agents, whatever the settings say.
+- `DisableRemoteConfig: true` (or `SANCHO_REMOTE_CONFIG=off`) stops fetching settings; only local options apply.
+
+The SDK reports the settings revision it applied, and anything your code blocked, so the
+settings page shows each running instance.
 
 ### Self-hosting
 
