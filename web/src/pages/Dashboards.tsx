@@ -33,7 +33,7 @@ export function Dashboards() {
   };
 
   return (
-    <main>
+    <main className="fluid">
       <div className="page-head">
         <h1>Dashboards</h1>
         <span className="sub">{list.data ? `${list.data.dashboards.length} dashboards` : ""}</span>
@@ -124,7 +124,7 @@ export function DashboardView({ id }: { id: string }) {
   };
 
   return (
-    <main>
+    <main className="fluid">
       <div className="page-head">
         <a href="#/dashboards" className="muted">Dashboards</a>
         <span className="muted">/</span>
