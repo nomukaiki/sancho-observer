@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	companionv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/companion/v1"
@@ -17,7 +18,8 @@ func TestValidate(t *testing.T) {
 			{Key: "found_price", Text: "Did the result include the price?", Type: companionv1.AnswerType_ANSWER_TYPE_YES_NO},
 			{Key: "format", Text: "Preferred format?", Type: companionv1.AnswerType_ANSWER_TYPE_CHOICE, Choices: []string{"table", "list"}},
 		},
-		Campaigns: []*companionv1.Campaign{{Id: "v1-4", Enabled: true, FollowUp: true, SampleRate: 0.1, ServerVersions: []string{"1.4*"}}},
+		Campaigns:    []*companionv1.Campaign{{Id: "v1-4", Enabled: true, FollowUp: true, SampleRate: 0.1, ServerVersions: []string{"1.4*"}}},
+		ResultRating: &companionv1.ResultRating{Mode: companionv1.RatingMode_RATING_MODE_AGENT, ToolName: "rate_result", Instructions: proto.String("")},
 	}}
 	if err := Validate(ok); err != nil {
 		t.Fatalf("valid config rejected: %v", err)
@@ -35,7 +37,10 @@ func TestValidate(t *testing.T) {
 		"version":     {Surveys: &companionv1.Surveys{Campaigns: []*companionv1.Campaign{{Id: "a", ServerVersions: []string{"1.*.3"}}}}},
 		"too many": {Surveys: &companionv1.Surveys{Questions: []*companionv1.SurveyQuestion{
 			{Key: "a", Text: "x", Type: 1}, {Key: "b", Text: "x", Type: 1}, {Key: "c", Text: "x", Type: 1}, {Key: "d", Text: "x", Type: 1}}}},
-		"long text": {Surveys: &companionv1.Surveys{Questions: []*companionv1.SurveyQuestion{{Key: "a", Text: strings.Repeat("x", 201), Type: 1}}}},
+		"rating name": {Surveys: &companionv1.Surveys{ResultRating: &companionv1.ResultRating{ToolName: "bad name"}}},
+		"rating text": {Surveys: &companionv1.Surveys{ResultRating: &companionv1.ResultRating{Instructions: proto.String(strings.Repeat("x", 1001))}}},
+		"rating mode": {Surveys: &companionv1.Surveys{ResultRating: &companionv1.ResultRating{Mode: 9}}},
+		"long text":   {Surveys: &companionv1.Surveys{Questions: []*companionv1.SurveyQuestion{{Key: "a", Text: strings.Repeat("x", 201), Type: 1}}}},
 	}
 	for name, c := range bad {
 		if Validate(c) == nil {

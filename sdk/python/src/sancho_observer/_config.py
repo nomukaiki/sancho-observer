@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ._identity import IdentifyContext, Identity
+from ._rating import AgentFeedback, Rating, resolve_agent_feedback
 
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
@@ -70,6 +71,12 @@ class Options:
     #: Allow agent surveys: the feedback tool, follow-up asks and task debriefs, when they are
     #: switched on in Sancho (default ``True``). ``False`` is a code-level opt-out.
     surveys: bool | None = None
+    #: Built-in result rating (ADR 0017) when the agent companion settings in Sancho do not
+    #: set it: ``AgentFeedback(agent=True)`` (or ``True``, or ``SANCHO_AGENT_FEEDBACK=on``)
+    #: offers a rating tool to the model, puts each result's id in its ``_meta`` and last
+    #: line, and adds a paragraph to the server instructions. ``AgentFeedback(tool=True)``
+    #: offers the tool to the server's own UI only.
+    agent_feedback: AgentFeedback | bool | None = None
     #: Low-cardinality labels sent with every batch (deployment environment, region, ...).
     attributes: Mapping[str, str] = field(default_factory=dict)
     #: Extra redaction applied to captured payloads after the built-in key-based redaction.
@@ -117,6 +124,7 @@ class Resolved:
     identity_salt: str | None = None
     remote_config: bool = True
     surveys: bool = True
+    rating: Rating | None = None
 
     @property
     def enabled(self) -> bool:
@@ -164,6 +172,7 @@ def resolve(options: Options | None) -> Resolved:
         if o.remote_config is not None
         else not _env_off("SANCHO_REMOTE_CONFIG"),
         surveys=o.surveys if o.surveys is not None else not _env_off("SANCHO_SURVEYS"),
+        rating=resolve_agent_feedback(o.agent_feedback, _env("SANCHO_AGENT_FEEDBACK")),
     )
 
 

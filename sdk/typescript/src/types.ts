@@ -200,6 +200,13 @@ export interface CompanionConfig {
     }[];
     maxAsksPerSession?: number;
     minCallsBetweenAsks?: number;
+    /** Result rating (ADR 0017). */
+    resultRating?: {
+      mode?: 'RATING_MODE_UNSPECIFIED' | 'RATING_MODE_OFF' | 'RATING_MODE_AGENT' | 'RATING_MODE_APP';
+      toolName?: string;
+      resultIdInText?: boolean;
+      instructions?: string;
+    };
   };
 }
 

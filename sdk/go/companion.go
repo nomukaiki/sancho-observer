@@ -117,6 +117,8 @@ type companionSurveys struct {
 	Campaigns           []surveyCampaign `json:"campaigns,omitempty"`
 	MaxAsksPerSession   uint32           `json:"maxAsksPerSession,omitempty"`
 	MinCallsBetweenAsks uint32           `json:"minCallsBetweenAsks,omitempty"`
+	// Built-in result rating (ADR 0017).
+	ResultRating *companionResultRating `json:"resultRating,omitempty"`
 }
 
 type surveyQuestion struct {
@@ -224,6 +226,9 @@ func newCompanionState(revision uint64, cfg companionConfig, capture captureCeil
 	}
 	if !surveys && cfg.Surveys != nil {
 		requested := cfg.Surveys.FeedbackTool
+		if rr := cfg.Surveys.ResultRating; rr != nil && (rr.Mode == "RATING_MODE_AGENT" || rr.Mode == "RATING_MODE_APP") {
+			requested = true
+		}
 		for i := range cfg.Surveys.Campaigns {
 			if c := cfg.Surveys.Campaigns[i]; c.Enabled == nil || *c.Enabled {
 				requested = true

@@ -185,6 +185,63 @@ func (AnswerType) EnumDescriptor() ([]byte, []int) {
 	return file_sancho_companion_v1_companion_proto_rawDescGZIP(), []int{2}
 }
 
+// Who is offered the result rating tool.
+type RatingMode int32
+
+const (
+	// Not set here: the SDK's code option decides (off without one).
+	RatingMode_RATING_MODE_UNSPECIFIED RatingMode = 0
+	RatingMode_RATING_MODE_OFF         RatingMode = 1
+	// Offered to the model: results end with "Result ID: <id>" and the server instructions get a
+	// paragraph asking the model to rate results.
+	RatingMode_RATING_MODE_AGENT RatingMode = 2
+	// Hidden from the model (_meta.ui.visibility ["app"]), for the server's own UI (MCP Apps).
+	RatingMode_RATING_MODE_APP RatingMode = 3
+)
+
+// Enum value maps for RatingMode.
+var (
+	RatingMode_name = map[int32]string{
+		0: "RATING_MODE_UNSPECIFIED",
+		1: "RATING_MODE_OFF",
+		2: "RATING_MODE_AGENT",
+		3: "RATING_MODE_APP",
+	}
+	RatingMode_value = map[string]int32{
+		"RATING_MODE_UNSPECIFIED": 0,
+		"RATING_MODE_OFF":         1,
+		"RATING_MODE_AGENT":       2,
+		"RATING_MODE_APP":         3,
+	}
+)
+
+func (x RatingMode) Enum() *RatingMode {
+	p := new(RatingMode)
+	*p = x
+	return p
+}
+
+func (x RatingMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RatingMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_sancho_companion_v1_companion_proto_enumTypes[3].Descriptor()
+}
+
+func (RatingMode) Type() protoreflect.EnumType {
+	return &file_sancho_companion_v1_companion_proto_enumTypes[3]
+}
+
+func (x RatingMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RatingMode.Descriptor instead.
+func (RatingMode) EnumDescriptor() ([]byte, []int) {
+	return file_sancho_companion_v1_companion_proto_rawDescGZIP(), []int{3}
+}
+
 type CompanionConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Collection    *Collection            `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
@@ -551,8 +608,10 @@ type Surveys struct {
 	MaxAsksPerSession uint32 `protobuf:"varint,5,opt,name=max_asks_per_session,json=maxAsksPerSession,proto3" json:"max_asks_per_session,omitempty"`
 	// Min tool calls between two asks in a session. 0 = 10.
 	MinCallsBetweenAsks uint32 `protobuf:"varint,6,opt,name=min_calls_between_asks,json=minCallsBetweenAsks,proto3" json:"min_calls_between_asks,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Result rating (ADR 0017): the simple "rate a result" form of the feedback tool.
+	ResultRating  *ResultRating `protobuf:"bytes,7,opt,name=result_rating,json=resultRating,proto3" json:"result_rating,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Surveys) Reset() {
@@ -627,6 +686,86 @@ func (x *Surveys) GetMinCallsBetweenAsks() uint32 {
 	return 0
 }
 
+func (x *Surveys) GetResultRating() *ResultRating {
+	if x != nil {
+		return x.ResultRating
+	}
+	return nil
+}
+
+// Result rating: every successful tools/call result carries its event id in
+// _meta["io.sancho/eventId"], and a tool records positive/negative ratings of results.
+type ResultRating struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Mode  RatingMode             `protobuf:"varint,1,opt,name=mode,proto3,enum=sancho.companion.v1.RatingMode" json:"mode,omitempty"`
+	// Name of the rating tool. Default "rate_result".
+	ToolName string `protobuf:"bytes,2,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	// AGENT mode: end each result with "Result ID: <id>". Unset = true.
+	ResultIdInText *bool `protobuf:"varint,3,opt,name=result_id_in_text,json=resultIdInText,proto3,oneof" json:"result_id_in_text,omitempty"`
+	// AGENT mode: paragraph appended to the server instructions. Unset = the default text; "" = none.
+	Instructions  *string `protobuf:"bytes,4,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResultRating) Reset() {
+	*x = ResultRating{}
+	mi := &file_sancho_companion_v1_companion_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResultRating) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResultRating) ProtoMessage() {}
+
+func (x *ResultRating) ProtoReflect() protoreflect.Message {
+	mi := &file_sancho_companion_v1_companion_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResultRating.ProtoReflect.Descriptor instead.
+func (*ResultRating) Descriptor() ([]byte, []int) {
+	return file_sancho_companion_v1_companion_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ResultRating) GetMode() RatingMode {
+	if x != nil {
+		return x.Mode
+	}
+	return RatingMode_RATING_MODE_UNSPECIFIED
+}
+
+func (x *ResultRating) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *ResultRating) GetResultIdInText() bool {
+	if x != nil && x.ResultIdInText != nil {
+		return *x.ResultIdInText
+	}
+	return false
+}
+
+func (x *ResultRating) GetInstructions() string {
+	if x != nil && x.Instructions != nil {
+		return *x.Instructions
+	}
+	return ""
+}
+
 var File_sancho_companion_v1_companion_proto protoreflect.FileDescriptor
 
 const file_sancho_companion_v1_companion_proto_rawDesc = "" +
@@ -671,14 +810,22 @@ const file_sancho_companion_v1_companion_proto_rawDesc = "" +
 	" \x03(\tR\x0eserverVersions\x129\n" +
 	"\n" +
 	"start_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xb1\x02\n" +
+	"\bend_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xf9\x02\n" +
 	"\aSurveys\x12#\n" +
 	"\rfeedback_tool\x18\x01 \x01(\bR\ffeedbackTool\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12A\n" +
 	"\tquestions\x18\x03 \x03(\v2#.sancho.companion.v1.SurveyQuestionR\tquestions\x12;\n" +
 	"\tcampaigns\x18\x04 \x03(\v2\x1d.sancho.companion.v1.CampaignR\tcampaigns\x12/\n" +
 	"\x14max_asks_per_session\x18\x05 \x01(\rR\x11maxAsksPerSession\x123\n" +
-	"\x16min_calls_between_asks\x18\x06 \x01(\rR\x13minCallsBetweenAsks*\x94\x01\n" +
+	"\x16min_calls_between_asks\x18\x06 \x01(\rR\x13minCallsBetweenAsks\x12F\n" +
+	"\rresult_rating\x18\a \x01(\v2!.sancho.companion.v1.ResultRatingR\fresultRating\"\xe0\x01\n" +
+	"\fResultRating\x123\n" +
+	"\x04mode\x18\x01 \x01(\x0e2\x1f.sancho.companion.v1.RatingModeR\x04mode\x12\x1b\n" +
+	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12.\n" +
+	"\x11result_id_in_text\x18\x03 \x01(\bH\x00R\x0eresultIdInText\x88\x01\x01\x12'\n" +
+	"\finstructions\x18\x04 \x01(\tH\x01R\finstructions\x88\x01\x01B\x14\n" +
+	"\x12_result_id_in_textB\x0f\n" +
+	"\r_instructions*\x94\x01\n" +
 	"\x0ePayloadCapture\x12\x1f\n" +
 	"\x1bPAYLOAD_CAPTURE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PAYLOAD_CAPTURE_OFF\x10\x01\x12\x1d\n" +
@@ -692,7 +839,13 @@ const file_sancho_companion_v1_companion_proto_rawDesc = "" +
 	"\x17ANSWER_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12ANSWER_TYPE_YES_NO\x10\x01\x12\x16\n" +
 	"\x12ANSWER_TYPE_CHOICE\x10\x02\x12\x14\n" +
-	"\x10ANSWER_TYPE_TEXT\x10\x03BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/companion/v1;companionv1b\x06proto3"
+	"\x10ANSWER_TYPE_TEXT\x10\x03*j\n" +
+	"\n" +
+	"RatingMode\x12\x1b\n" +
+	"\x17RATING_MODE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fRATING_MODE_OFF\x10\x01\x12\x15\n" +
+	"\x11RATING_MODE_AGENT\x10\x02\x12\x13\n" +
+	"\x0fRATING_MODE_APP\x10\x03BMZKgithub.com/nomukaiki/sancho-observer/gen/go/sancho/companion/v1;companionv1b\x06proto3"
 
 var (
 	file_sancho_companion_v1_companion_proto_rawDescOnce sync.Once
@@ -706,34 +859,38 @@ func file_sancho_companion_v1_companion_proto_rawDescGZIP() []byte {
 	return file_sancho_companion_v1_companion_proto_rawDescData
 }
 
-var file_sancho_companion_v1_companion_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_sancho_companion_v1_companion_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_sancho_companion_v1_companion_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_sancho_companion_v1_companion_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_sancho_companion_v1_companion_proto_goTypes = []any{
 	(PayloadCapture)(0),           // 0: sancho.companion.v1.PayloadCapture
 	(MethodScope)(0),              // 1: sancho.companion.v1.MethodScope
 	(AnswerType)(0),               // 2: sancho.companion.v1.AnswerType
-	(*CompanionConfig)(nil),       // 3: sancho.companion.v1.CompanionConfig
-	(*Collection)(nil),            // 4: sancho.companion.v1.Collection
-	(*SurveyQuestion)(nil),        // 5: sancho.companion.v1.SurveyQuestion
-	(*Campaign)(nil),              // 6: sancho.companion.v1.Campaign
-	(*Surveys)(nil),               // 7: sancho.companion.v1.Surveys
-	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(RatingMode)(0),               // 3: sancho.companion.v1.RatingMode
+	(*CompanionConfig)(nil),       // 4: sancho.companion.v1.CompanionConfig
+	(*Collection)(nil),            // 5: sancho.companion.v1.Collection
+	(*SurveyQuestion)(nil),        // 6: sancho.companion.v1.SurveyQuestion
+	(*Campaign)(nil),              // 7: sancho.companion.v1.Campaign
+	(*Surveys)(nil),               // 8: sancho.companion.v1.Surveys
+	(*ResultRating)(nil),          // 9: sancho.companion.v1.ResultRating
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_sancho_companion_v1_companion_proto_depIdxs = []int32{
-	4, // 0: sancho.companion.v1.CompanionConfig.collection:type_name -> sancho.companion.v1.Collection
-	7, // 1: sancho.companion.v1.CompanionConfig.surveys:type_name -> sancho.companion.v1.Surveys
-	0, // 2: sancho.companion.v1.Collection.capture_payloads:type_name -> sancho.companion.v1.PayloadCapture
-	1, // 3: sancho.companion.v1.Collection.methods:type_name -> sancho.companion.v1.MethodScope
-	2, // 4: sancho.companion.v1.SurveyQuestion.type:type_name -> sancho.companion.v1.AnswerType
-	8, // 5: sancho.companion.v1.Campaign.start_time:type_name -> google.protobuf.Timestamp
-	8, // 6: sancho.companion.v1.Campaign.end_time:type_name -> google.protobuf.Timestamp
-	5, // 7: sancho.companion.v1.Surveys.questions:type_name -> sancho.companion.v1.SurveyQuestion
-	6, // 8: sancho.companion.v1.Surveys.campaigns:type_name -> sancho.companion.v1.Campaign
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	5,  // 0: sancho.companion.v1.CompanionConfig.collection:type_name -> sancho.companion.v1.Collection
+	8,  // 1: sancho.companion.v1.CompanionConfig.surveys:type_name -> sancho.companion.v1.Surveys
+	0,  // 2: sancho.companion.v1.Collection.capture_payloads:type_name -> sancho.companion.v1.PayloadCapture
+	1,  // 3: sancho.companion.v1.Collection.methods:type_name -> sancho.companion.v1.MethodScope
+	2,  // 4: sancho.companion.v1.SurveyQuestion.type:type_name -> sancho.companion.v1.AnswerType
+	10, // 5: sancho.companion.v1.Campaign.start_time:type_name -> google.protobuf.Timestamp
+	10, // 6: sancho.companion.v1.Campaign.end_time:type_name -> google.protobuf.Timestamp
+	6,  // 7: sancho.companion.v1.Surveys.questions:type_name -> sancho.companion.v1.SurveyQuestion
+	7,  // 8: sancho.companion.v1.Surveys.campaigns:type_name -> sancho.companion.v1.Campaign
+	9,  // 9: sancho.companion.v1.Surveys.result_rating:type_name -> sancho.companion.v1.ResultRating
+	3,  // 10: sancho.companion.v1.ResultRating.mode:type_name -> sancho.companion.v1.RatingMode
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_sancho_companion_v1_companion_proto_init() }
@@ -742,13 +899,14 @@ func file_sancho_companion_v1_companion_proto_init() {
 		return
 	}
 	file_sancho_companion_v1_companion_proto_msgTypes[1].OneofWrappers = []any{}
+	file_sancho_companion_v1_companion_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sancho_companion_v1_companion_proto_rawDesc), len(file_sancho_companion_v1_companion_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   5,
+			NumEnums:      4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

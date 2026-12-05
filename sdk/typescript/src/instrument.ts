@@ -1,6 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { capabilityKeys } from './capabilities.js';
 import { buildCatalog } from './catalog.js';
+import {
+  effectiveRating,
+  NOT_RATED_TEXT,
+  parseRating,
+  RATED_TEXT,
+  rateToolDefinition,
+  resolveAgentFeedback,
+  RESULT_ID_META,
+  withRatingProperties,
+  type AgentFeedback,
+  type AgentFeedbackOptions,
+} from './agentFeedback.js';
 import { ATTR_SURVEY, feedbackToolDefinition, THANKS_TEXT } from './companion.js';
 import { SanchoClient } from './client.js';
 import { resolveConfig, type ClientOptions } from './config.js';
@@ -34,6 +46,13 @@ export interface InstrumentOptions extends ClientOptions {
    * `debug`. `setIdentity()` in a handler overrides its fields. Never called without a token.
    */
   identify?: (ctx: IdentifyContext) => Identity | null | undefined;
+  /**
+   * Built-in result rating (ADR 0017), used when the server's Agent companion settings in Sancho
+   * do not set it: `{ agent: true }` offers the model a `rate_result` tool, ends each result with
+   * its ID and adds a paragraph to the server instructions; `{ tool: true }` offers the tool to
+   * the server's own UI only. Off by default. Env: `SANCHO_AGENT_FEEDBACK=on|off`.
+   */
+  feedback?: AgentFeedbackOptions | boolean;
 }
 
 const INSTRUMENTED = Symbol.for('sancho-observer.instrumented');
@@ -241,6 +260,11 @@ function isLowLevel(v: unknown): v is LowLevelServer {
 class Instrumentation {
   private catalogTimer: NodeJS.Timeout | undefined;
   private catalogRunning = false;
+  /** Result rating from the code option (fallback for the Sancho settings). */
+  private readonly localRating: AgentFeedback | undefined;
+  /** Tool names the server itself offers (from its tools/list results and catalog). */
+  private readonly serverTools = new Set<string>();
+  private clashLogged = false;
 
   constructor(
     private readonly client: SanchoClient,
@@ -251,6 +275,34 @@ class Instrumentation {
   ) {
     const info = low._serverInfo;
     client.setServerInfo(info?.name, info?.version);
+    this.localRating = resolveAgentFeedback(options.feedback);
+  }
+
+  /**
+   * Result rating in effect now: the Sancho settings, else the code option (ADR 0017). Off when
+   * the server has its own tool of that name: no IDs or instructions for a tool nobody can call.
+   */
+  private rating(): AgentFeedback | undefined {
+    const state = this.client.companion;
+    const r = effectiveRating(state.config.surveys?.resultRating, this.localRating, state.surveysAllowed());
+    return r && !this.serverHasTool(r.toolName) ? r : undefined;
+  }
+
+  private feedbackToolName(): string {
+    return this.rating()?.toolName ?? this.client.companion.toolName();
+  }
+
+  private feedbackToolOn(): boolean {
+    return !!this.rating() || this.client.companion.feedbackToolEnabled();
+  }
+
+  /** The feedback tool's definition: the rating tool, the survey tool, or both in one. */
+  private feedbackToolDef(): Record<string, unknown> {
+    const state = this.client.companion;
+    const r = this.rating();
+    if (!r) return feedbackToolDefinition(state);
+    if (state.feedbackToolEnabled()) return { ...withRatingProperties(feedbackToolDefinition(state)), name: r.toolName };
+    return rateToolDefinition(r);
   }
 
   attach(transport: TransportLike): void {
@@ -435,8 +487,29 @@ class Instrumentation {
       if (!msg || msg.method !== 'tools/call' || msg.id === undefined || msg.id === null) return false;
       const state = this.client.companion;
       const params = isObject(msg.params) ? msg.params : undefined;
-      if (!params || params.name !== state.toolName() || !state.feedbackToolEnabled() || this.serverHasTool(state.toolName())) return false;
+      const name = this.feedbackToolName();
+      if (!params || params.name !== name || !this.feedbackToolOn() || this.serverHasTool(name)) return false;
       const ctx = this.requestContext(session, msg, extra);
+      const reply = (text: string, isError: boolean): true => {
+        const result: Record<string, unknown> = { content: [{ type: 'text', text }], isError };
+        if (ctx.modern) result.resultType = 'complete';
+        void Promise.resolve(session.transport.send({ jsonrpc: '2.0', id: msg.id, result })).catch((err: unknown) =>
+          this.log.debug(`feedback tool reply failed: ${String(err)}`),
+        );
+        return true;
+      };
+      const rated = this.rating() ? parseRating(params.arguments) : undefined;
+      if (rated?.error) return reply(rated.error, true);
+      if (rated?.rating) {
+        const r = rated.rating;
+        const source = r.fromView ? 'view' : 'agent';
+        const ok = this.client.rate(
+          { eventId: r.eventId, rating: r.rating, reason: r.reason, attributes: { source } },
+          { source: r.fromView ? 'FEEDBACK_SOURCE_SDK_API' : 'FEEDBACK_SOURCE_AGENT_TOOL', client: ctx.client },
+        );
+        return reply(ok ? RATED_TEXT : NOT_RATED_TEXT, false);
+      }
+      if (!state.feedbackToolEnabled()) return reply('Give "result_id" and "rating" ("positive" or "negative").', true);
       const r = this.client.surveys.answer(
         params.arguments,
         { sessionKey: this.surveyKey(ctx.sessionKey, ctx.traceId, ctx.client), client: ctx.client },
@@ -448,14 +521,7 @@ class Instrumentation {
         r.feedback.jsonrpcRequestId = undefined;
         this.client.queueFeedback(r.feedback);
       }
-      const result: Record<string, unknown> = r.error
-        ? { content: [{ type: 'text', text: r.error }], isError: true }
-        : { content: [{ type: 'text', text: THANKS_TEXT }], isError: false };
-      if (ctx.modern) result.resultType = 'complete';
-      void Promise.resolve(session.transport.send({ jsonrpc: '2.0', id: msg.id, result })).catch((err: unknown) =>
-        this.log.debug(`feedback tool reply failed: ${String(err)}`),
-      );
-      return true;
+      return r.error ? reply(r.error, true) : reply(THANKS_TEXT, false);
     } catch (err) {
       this.log.debug(`feedback tool failed: ${String(err)}`);
       return false;
@@ -465,7 +531,12 @@ class Instrumentation {
   /** True when the server registered a tool with this name itself (it then wins). */
   private serverHasTool(name: string): boolean {
     const tools = (this.mcpServer as { _registeredTools?: Record<string, unknown> } | undefined)?._registeredTools;
-    return !!tools && Object.hasOwn(tools, name);
+    const has = (!!tools && Object.hasOwn(tools, name)) || this.serverTools.has(name);
+    if (has && !this.clashLogged) {
+      this.clashLogged = true;
+      this.log.debug(`the server has its own tool "${name}"; the Sancho feedback tool is not offered`);
+    }
+    return has;
   }
 
   /**
@@ -476,20 +547,37 @@ class Instrumentation {
     if (!msg || typeof msg !== 'object' || msg.id === undefined || msg.id === null || !isObject(msg.result)) return undefined;
     const p = session.pending.get(idKey(msg.id));
     if (!p) return undefined;
-    const state = this.client.companion;
     const result = msg.result;
     if (p.method === 'tools/list') {
-      if (!state.feedbackToolEnabled() || p.params?.cursor || !Array.isArray(result.tools)) return undefined;
-      const def = feedbackToolDefinition(state);
-      if ((result.tools as { name?: unknown }[]).some((t) => t?.name === def.name)) return undefined;
+      if (!Array.isArray(result.tools)) return undefined;
+      for (const t of result.tools as { name?: unknown }[]) if (typeof t?.name === 'string') this.serverTools.add(t.name);
+      if (!this.feedbackToolOn() || p.params?.cursor) return undefined;
+      const def = this.feedbackToolDef();
+      if (this.serverHasTool(def.name as string)) return undefined;
       return { ...msg, result: { ...result, tools: [...result.tools, def] } };
     }
     if (p.method === 'tools/call' && p.target && Array.isArray(result.content) && result.resultType !== 'input_required') {
+      let content = result.content as unknown[];
+      let meta: Record<string, unknown> | undefined;
       const traceId = p.parentSpanId ? p.traceId : undefined;
       const ask = this.client.surveys.onToolResult(this.surveyKey(p.sessionKey, traceId, p.client), p.target, p.eventId, result.isError === true);
-      if (!ask) return undefined;
-      p.survey = ask.campaignId;
-      return { ...msg, result: { ...result, content: [...result.content, { type: 'text', text: ask.text }] } };
+      if (ask) {
+        p.survey = ask.campaignId;
+        content = [...content, { type: 'text', text: ask.text }];
+      }
+      const rating = this.rating();
+      if (rating && result.isError !== true) {
+        meta = { ...(isObject(result._meta) ? result._meta : {}), [RESULT_ID_META]: p.eventId };
+        if (rating.resultIdInText) content = [...content, { type: 'text', text: `Result ID: ${p.eventId}` }];
+      }
+      if (!ask && !meta) return undefined;
+      return { ...msg, result: { ...result, content, ...(meta ? { _meta: meta } : {}) } };
+    }
+    if (p.method === 'initialize' && typeof result.protocolVersion === 'string') {
+      const text = this.rating()?.instructions;
+      if (!text) return undefined;
+      const own = typeof result.instructions === 'string' && result.instructions.trim() ? result.instructions : '';
+      return { ...msg, result: { ...result, instructions: own ? `${own}\n\n${text}` : text } };
     }
     return undefined;
   }
@@ -656,7 +744,8 @@ class Instrumentation {
     this.catalogRunning = true;
     try {
       lastCatalogAt.set(name, Date.now());
-      const snapshot = await buildCatalog(this.low);
+      const rating = this.rating();
+      const snapshot = await buildCatalog(this.low, rating ? [this.feedbackToolDef()] : [], (n) => this.serverTools.add(n));
       if (snapshot) this.client.recordCatalog(snapshot);
     } catch (err) {
       this.log.debug(`catalog snapshot failed: ${String(err)}`);

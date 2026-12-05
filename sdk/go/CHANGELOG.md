@@ -6,6 +6,12 @@ All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.
 
 ### Added
 
+- Built-in result rating (ADR 0017), switched on in the Sancho companion settings
+  (`surveys.resultRating`) or with `Options.AgentFeedback` (env `SANCHO_AGENT_FEEDBACK=on`):
+  successful tool results carry `_meta["io.sancho/eventId"]` (`ResultIDMeta`; a `Result ID:`
+  line in agent mode), a `rate_result` tool records ratings with `attributes.source` `agent` or
+  `view`, and agent mode adds a paragraph to the server instructions. Off by default.
+
 - The Sancho agent companion (ADR 0016): the client fetches per-server settings from the
   collector (`GetCompanionConfig`) and applies them within the code's ceiling. Collection
   switches (payload capture, identities, client capabilities, catalog, calls only); agent

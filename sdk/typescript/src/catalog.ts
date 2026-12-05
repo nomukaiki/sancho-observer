@@ -10,11 +10,20 @@ type Handler = (request: { method: string; params?: Record<string, unknown> }, e
  * Builds a catalog snapshot by calling the server's own list handlers, so the result is exactly
  * what clients see (including JSON Schemas generated from zod). Missing handlers yield empty lists.
  */
-export async function buildCatalog(lowLevelServer: unknown): Promise<CatalogSnapshot | undefined> {
+export async function buildCatalog(
+  lowLevelServer: unknown,
+  /** Tools the SDK adds to the server (the built-in rating tool, ADR 0017). */
+  extraTools: Record<string, unknown>[] = [],
+  /** Called with the name of each tool the server itself offers. */
+  onServerTool?: (name: string) => void,
+): Promise<CatalogSnapshot | undefined> {
   const handlers = (lowLevelServer as { _requestHandlers?: Map<string, Handler> })._requestHandlers;
   if (!(handlers instanceof Map)) return undefined;
 
-  const tools = (await list(handlers, 'tools/list', 'tools')).map(
+  const own = await list(handlers, 'tools/list', 'tools');
+  for (const t of own) if (typeof t.name === 'string') onServerTool?.(t.name);
+  const extra = extraTools.filter((x) => !own.some((t) => t.name === x.name));
+  const tools = [...own, ...extra].map(
     (t): CatalogTool => ({
       name: str(t.name),
       title: optStr(t.title ?? (t.annotations as { title?: unknown } | undefined)?.title),

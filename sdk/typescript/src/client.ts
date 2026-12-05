@@ -31,6 +31,7 @@ const COMPANION_POLL_MAX_MS = 60 * 60_000;
 const COMPANION_RETRY_MS = 5 * 60_000;
 /** Collector limit and queue bound for feedback. */
 const MAX_FEEDBACK = 1000;
+const MAX_RATED = 10_000;
 const MAX_ATTEMPTS = 10;
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30_000;
@@ -78,6 +79,8 @@ export class SanchoClient {
   private readonly recent = new RecentEvents();
   private lastCatalogHash: string | undefined;
   private toolHashes = new Map<string, string>();
+  /** Event id + source of recent built-in ratings (bounded), to drop repeats. */
+  private readonly rated = new Set<string>();
   private companionTimer: NodeJS.Timeout | undefined;
   private companionReady: Promise<void> | undefined;
   private retry: Batch | undefined;
@@ -193,6 +196,31 @@ export class SanchoClient {
   /** @internal */
   toolHash(name: string): string | undefined {
     return this.toolHashes.get(name);
+  }
+
+  /**
+   * @internal Queues a rating from the built-in feedback tool (ADR 0017). Returns false when it
+   * was not recorded: one rating per event and source, repeats are dropped.
+   */
+  rate(input: FeedbackInput, extra: Partial<Feedback>): boolean {
+    if (!this.enabled) return false;
+    try {
+      const key = `${input.eventId}|${input.attributes?.source ?? ''}`;
+      if (this.rated.has(key)) return false;
+      const fb = buildFeedback(input, this.recent);
+      if (!fb) return false;
+      this.rated.add(key);
+      if (this.rated.size > MAX_RATED) this.rated.delete(this.rated.values().next().value!);
+      if (fb.target === undefined) delete fb.target;
+      if (this.lastCatalogHash) fb.catalogHash = this.lastCatalogHash;
+      const th = fb.target ? this.toolHashes.get(fb.target) : undefined;
+      if (th) fb.toolHash = th;
+      this.queueFeedback({ ...fb, ...extra });
+      return true;
+    } catch (err) {
+      this.log.debug(`rate failed: ${String(err)}`);
+      return false;
+    }
   }
 
   /** @internal Queues feedback built by the agent companion. */

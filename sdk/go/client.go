@@ -63,6 +63,11 @@ type Options struct {
 	// DisableSurveys (SANCHO_SURVEYS=off) never offers the feedback tool to agents and never
 	// adds questions to tool results, whatever the agent companion settings say.
 	DisableSurveys bool
+	// AgentFeedback (SANCHO_AGENT_FEEDBACK=on for {Agent: true}) turns on the built-in result
+	// rating (ADR 0017) when the agent companion settings in Sancho do not set it: a tool
+	// that rates a result positive or negative, each result's event id in its _meta (and,
+	// with Agent, a "Result ID: …" line), and a paragraph in the server instructions.
+	AgentFeedback *AgentFeedback
 	// Debug (SANCHO_DEBUG) logs diagnostics to stderr.
 	Debug *bool
 	// RedactKey decides which object keys have their values replaced in captured
@@ -109,6 +114,7 @@ type config struct {
 	capture                   captureCeiling
 	debug                     bool
 	remoteConfig, surveys     bool
+	rating                    *rating
 	redactKey                 func(string) bool
 	transport                 Transport
 	attributes                map[string]string
@@ -180,6 +186,7 @@ func resolveConfig(o *Options) config {
 	}
 	c.remoteConfig = !o.DisableRemoteConfig && !envOff("SANCHO_REMOTE_CONFIG")
 	c.surveys = !o.DisableSurveys && !envOff("SANCHO_SURVEYS")
+	c.rating = resolveAgentFeedback(o.AgentFeedback)
 	if c.identitySalt == "" {
 		c.identitySalt = os.Getenv("SANCHO_IDENTITY_SALT") // not trimmed: it is a key
 	}
@@ -245,6 +252,8 @@ type Client struct {
 	catalogHash   string            // guarded by mu
 	toolHashes    map[string]string // tool name -> definition hash; guarded by mu
 	serverTools   sync.Map          // tool names the server itself offers
+	localRating   *rating           // result rating from the code option
+	rated         ratedSet          // results rated, one rating per event and source
 }
 
 // NewClient returns a client configured from opts and the environment. Without a token
@@ -254,7 +263,7 @@ func NewClient(opts *Options) *Client {
 }
 
 func newClient(cfg config, stderr io.Writer) *Client {
-	c := &Client{cfg: cfg, stderr: stderr, serverName: cfg.serverName, serverVersion: cfg.serverVersion, surveys: newSurveys()}
+	c := &Client{cfg: cfg, stderr: stderr, serverName: cfg.serverName, serverVersion: cfg.serverVersion, surveys: newSurveys(), localRating: cfg.rating}
 	c.companion.Store(newCompanionState(0, companionConfig{}, cfg.capture, cfg.surveys))
 	if cfg.token == "" {
 		return c

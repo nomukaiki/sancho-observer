@@ -36,6 +36,9 @@ func (t *tools) signalTools() []mcp.Tool {
 				"tool":      str("Only this tool (or prompt / resource)."),
 				"rating":    enum("Only recent feedback with this rating.", []string{"positive", "negative"}),
 				"recent":    integer("Recent feedback items to include (default 10, max 50).", 0, 50),
+				"source": enum(`Only feedback from this source: "sdk_api" (the server's code or its own view; built-in ratings from a view carry attributes source "view"), `+
+					`"agent_tool" (the model, through the feedback or rating tool), "agent_follow_up", "agent_debrief".`,
+					[]string{"sdk_api", "agent_tool", "agent_follow_up", "agent_debrief"}),
 			}), "server_id"),
 			Annotations: readOnly, Scope: ScopeAnalyticsRead, Handler: t.getFeedback,
 		},
@@ -85,6 +88,7 @@ func (t *tools) getFeedback(ctx context.Context, args json.RawMessage) (any, err
 		Tool     string  `json:"tool,omitempty"`
 		Rating   string  `json:"rating,omitempty"`
 		Recent   *uint32 `json:"recent,omitempty"`
+		Source   string  `json:"source,omitempty"`
 	}
 	if err := decode(args, &a); err != nil {
 		return nil, err
@@ -101,7 +105,7 @@ func (t *tools) getFeedback(ctx context.Context, args json.RawMessage) (any, err
 	if a.Tool != "" {
 		targets = []string{a.Tool}
 	}
-	sum, err := t.signals.GetFeedbackSummary(ctx, connect.NewRequest(&monitorv1.GetFeedbackSummaryRequest{ServerId: a.ServerID, Range: tr, Targets: targets}))
+	sum, err := t.signals.GetFeedbackSummary(ctx, connect.NewRequest(&monitorv1.GetFeedbackSummaryRequest{ServerId: a.ServerID, Range: tr, Targets: targets, Source: a.Source}))
 	if err != nil {
 		return nil, apiErr(err)
 	}
@@ -125,7 +129,7 @@ func (t *tools) getFeedback(ctx context.Context, args json.RawMessage) (any, err
 	}
 	if n > 0 && sum.Msg.GetTotal().GetFeedback() > 0 {
 		list, err := t.signals.ListFeedback(ctx, connect.NewRequest(&monitorv1.ListFeedbackRequest{
-			ServerId: a.ServerID, Range: tr, Target: a.Tool, Rating: a.Rating, PageSize: n,
+			ServerId: a.ServerID, Range: tr, Target: a.Tool, Rating: a.Rating, PageSize: n, Source: a.Source,
 		}))
 		if err != nil {
 			return nil, apiErr(err)
@@ -138,6 +142,12 @@ func (t *tools) getFeedback(ctx context.Context, args json.RawMessage) (any, err
 			}
 			if f.GetEventId() != "" {
 				item["event_id"] = f.GetEventId()
+			}
+			if src := f.GetSource(); src != "" {
+				item["source"] = src
+			}
+			if attrs := f.GetAttributes(); len(attrs) > 0 {
+				item["attributes"] = attrs
 			}
 			recent = append(recent, item)
 		}

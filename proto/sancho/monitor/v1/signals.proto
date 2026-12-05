@@ -61,6 +61,10 @@ message GetFeedbackSummaryRequest {
   repeated string targets = 3;
   // Max rows, most feedback first. Default 50.
   uint32 limit = 4;
+  // Only feedback from this source, as in ListFeedbackRequest.source; empty = all. Built-in
+  // result ratings (ADR 0017) come from the model as "agent_tool" and from the server's own
+  // view as "sdk_api" (attributes source "agent" / "view").
+  string source = 5;
 }
 
 message FeedbackSummaryRow {
