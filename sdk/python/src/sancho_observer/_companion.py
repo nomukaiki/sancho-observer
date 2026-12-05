@@ -161,8 +161,20 @@ class CompanionState:
             blocked.append("surveys")
         self.blocked = blocked
 
+    @property
+    def surveys_allowed(self) -> bool:
+        """The code allows surveys (and the result rating)."""
+        return self._surveys
+
+    def result_rating(self) -> Any:
+        """The ``resultRating`` settings (ADR 0017), or None."""
+        return self._survey_cfg.get("resultRating")
+
     def _surveys_requested(self) -> bool:
         s = self._survey_cfg
+        rr = s.get("resultRating")
+        if isinstance(rr, Mapping) and rr.get("mode") in ("RATING_MODE_AGENT", "RATING_MODE_APP"):
+            return True
         return bool(s.get("feedbackTool")) or any(
             isinstance(c, Mapping) and c.get("enabled") is not False for c in s.get("campaigns") or []
         )

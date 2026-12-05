@@ -8,6 +8,13 @@ uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python
 
 ### Added
 
+- Built-in result rating (ADR 0017), switched on in the Sancho companion settings
+  (`surveys.resultRating`) or with `agent_feedback=AgentFeedback(...)` (env
+  `SANCHO_AGENT_FEEDBACK=on`), on mcp 1.x and 2.x: successful tool results carry
+  `_meta["io.sancho/eventId"]` (`RESULT_ID_META`; a `Result ID:` line in agent mode), a
+  `rate_result` tool records ratings with `attributes.source` `agent` or `view`, and agent mode
+  adds a paragraph to the server instructions. Off by default.
+
 - The Sancho agent companion (ADR 0016): the client fetches per-server settings from the
   collector (`GetCompanionConfig`, on a daemon thread) and applies them within the code's
   ceiling. Collection switches (payload capture, identities, client capabilities, catalog,

@@ -24,6 +24,7 @@ from typing import Any
 from ._companion import ATTR_CEILING, ATTR_REVISION, CompanionState, Surveys, tool_hash
 from ._config import Logger, Options, Resolved, resolve
 from ._events import truncate_utf8
+from ._rating import Rating, effective_rating
 from ._version import __version__
 
 EXPORT_PATH = "/sancho.collector.v1.CollectorService/Export"
@@ -45,6 +46,7 @@ _BACKOFF_MAX = 30.0
 _MAX_FEEDBACK_QUEUE = 1000
 _MAX_FEEDBACK_PER_BATCH = 1000
 _MAX_RECENT_EVENTS = 10_000
+_MAX_RATED = 10_000
 _MAX_REASON_BYTES = 1024
 _MAX_TARGET_BYTES = 512
 _MAX_SHORT_BYTES = 256
@@ -140,6 +142,10 @@ class Client:
         self.surveys = Surveys()
         self._catalog_hash = ""
         self._tool_hashes: dict[str, str] = {}
+        self._server_tools: set[str] = set()  # tool names the server itself offers
+        # Built-in result rating (ADR 0017): results rated, one rating per event and source.
+        self._rated: OrderedDict[str, None] = OrderedDict()
+        self._rated_lock = threading.Lock()
         self._companion_wake = threading.Event()
         self._companion_force = False
         self._companion_thread: threading.Thread | None = None
@@ -227,7 +233,14 @@ class Client:
         if not self.enabled or self._stopped:
             return
         try:
+            snapshot = dict(snapshot)
             tools = snapshot.get("tools") or []
+            own = snapshot.pop("_serverTools", None)
+            self._server_tools = (
+                set(own)
+                if isinstance(own, (list, set, tuple))
+                else {str(t.get("name")) for t in tools if isinstance(t, Mapping) and t.get("name")}
+            )
             self._tool_hashes = {
                 str(t.get("name")): tool_hash(t) for t in tools if isinstance(t, Mapping) and t.get("name")
             }
@@ -235,7 +248,7 @@ class Client:
             if not self.companion.catalog():
                 return
             with self._cond:
-                self._catalogs.append(dict(snapshot))
+                self._catalogs.append(snapshot)
                 self._ensure_thread()
                 self._cond.notify_all()
         except Exception as exc:  # pragma: no cover - defensive
@@ -317,7 +330,55 @@ class Client:
         return self._catalog_hash, ("" if tool == "*" else self._tool_hashes.get(tool, ""))
 
     def server_has_tool(self, name: str) -> bool:
-        return name in self._tool_hashes
+        return name in self._server_tools
+
+    def rating(self) -> Rating | None:
+        """The result rating in effect now (ADR 0017): the Sancho settings, else the code
+        option. Off when the server has a tool of that name itself."""
+        state = self.companion
+        r = effective_rating(state.result_rating(), self.config.rating, state.surveys_allowed)
+        if r is None or self.server_has_tool(r.tool_name):
+            return None
+        return r
+
+    def rate(self, rating: Mapping[str, Any], session_key: str, client: Mapping[str, str] | None) -> bool:
+        """Queue a rating from the rating tool; False when this result was already rated from
+        the same source (one rating per event and source)."""
+        attr = "view" if rating.get("fromView") else "agent"
+        key = f"{rating['eventId']}|{attr}"
+        with self._rated_lock:
+            if key in self._rated:
+                return False
+            self._rated[key] = None
+            while len(self._rated) > _MAX_RATED:
+                self._rated.popitem(last=False)
+        item: dict[str, Any] = {
+            "feedbackId": str(uuid.uuid4()),
+            "timeUnixNano": str(time.time_ns()),
+            "eventId": rating["eventId"],
+            "rating": f"FEEDBACK_RATING_{str(rating['rating']).upper()}",
+            "attributes": {"source": attr},
+            "source": "FEEDBACK_SOURCE_SDK_API" if attr == "view" else "FEEDBACK_SOURCE_AGENT_TOOL",
+        }
+        if rating.get("reason"):
+            item["reason"] = rating["reason"]
+        with self._recent_lock:
+            known = self._recent.get(rating["eventId"])
+        if known is not None:
+            item["target"] = known.target
+            if known.session_key:
+                item["sessionKey"] = known.session_key
+        elif session_key:
+            item["sessionKey"] = session_key
+        if client:
+            item["client"] = dict(client)
+        catalog_hash, tool_h = self.hashes(item.get("target", ""))
+        if catalog_hash:
+            item["catalogHash"] = catalog_hash
+        if tool_h:
+            item["toolHash"] = tool_h
+        self.queue_feedback(item)
+        return True
 
     def queue_feedback(self, item: dict[str, Any]) -> None:
         """Queue feedback built by the agent companion (wire form). Never raises."""

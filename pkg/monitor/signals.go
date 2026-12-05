@@ -139,6 +139,13 @@ func (s *SignalsService) GetFeedbackSummary(ctx context.Context, req *connect.Re
 		cond = "has(?, s_target)"
 		args = append(args, m.GetTargets())
 	}
+	if src := m.GetSource(); src != "" {
+		if !validFeedbackSource(src) {
+			return nil, errFeedbackSource
+		}
+		cond += " AND s_source = ?"
+		args = append(args, src)
+	}
 	calls.add("target != ''")
 	if len(m.GetTargets()) > 0 {
 		calls.add("has(?, target)", m.GetTargets())
@@ -197,6 +204,16 @@ func (s *SignalsService) GetFeedbackSummary(ctx context.Context, req *connect.Re
 	return connect.NewResponse(res), nil
 }
 
+var errFeedbackSource = connect.NewError(connect.CodeInvalidArgument, errors.New(`source must be "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief" or empty`))
+
+func validFeedbackSource(s string) bool {
+	switch s {
+	case "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief":
+		return true
+	}
+	return false
+}
+
 func fillFeedbackRates(r *monitorv1.FeedbackSummaryRow) {
 	if r.Calls > 0 {
 		r.FeedbackRate = min(float64(r.RatedCalls)/float64(r.Calls), 1)
@@ -234,12 +251,11 @@ func (s *SignalsService) ListFeedback(ctx context.Context, req *connect.Request[
 	if m.GetRating() != "" {
 		q.add("s_rating = ?", m.GetRating())
 	}
-	switch m.GetSource() {
-	case "":
-	case "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief":
-		q.add("s_source = ?", m.GetSource())
-	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(`source must be "sdk_api", "agent_tool", "agent_follow_up", "agent_debrief" or empty`))
+	if src := m.GetSource(); src != "" {
+		if !validFeedbackSource(src) {
+			return nil, errFeedbackSource
+		}
+		q.add("s_source = ?", src)
 	}
 	if m.GetServerVersion() != "" {
 		q.add("s_version = ?", m.GetServerVersion())

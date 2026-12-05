@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -94,13 +95,22 @@ func (c *Client) RecordCatalog(cat Catalog) {
 		return
 	}
 	defer c.recoverPanic("RecordCatalog")
+	for _, t := range cat.Tools {
+		c.serverTools.Store(t.Name, struct{}{})
+	}
+	// The built-in rating tool is part of what agents see (ADR 0017).
+	if st := c.state(); c.rating(st) != nil {
+		t := c.feedbackTool(st, c.rating(st), st.feedbackToolEnabled(time.Now()))
+		cat.Tools = append(slices.Clip(cat.Tools), CatalogTool{
+			Name: t.Name, Title: t.Title, Description: t.Description, InputSchemaJSON: jsonString(t.InputSchema),
+		})
+	}
 	sorted := cat.sorted()
 	c.resources.set(sorted.Resources)
 	hash := cat.Hash()
 	hashes := make(map[string]string, len(sorted.Tools))
 	for _, t := range sorted.Tools {
 		hashes[t.Name] = toolHash(t)
-		c.serverTools.Store(t.Name, struct{}{})
 	}
 	c.mu.Lock()
 	c.catalogHash, c.toolHashes = hash, hashes

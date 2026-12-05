@@ -242,7 +242,11 @@ type GetFeedbackSummaryRequest struct {
 	// Only these targets (tool / prompt / resource names); empty = all.
 	Targets []string `protobuf:"bytes,3,rep,name=targets,proto3" json:"targets,omitempty"`
 	// Max rows, most feedback first. Default 50.
-	Limit         uint32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit uint32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Only feedback from this source, as in ListFeedbackRequest.source; empty = all. Built-in
+	// result ratings (ADR 0017) come from the model as "agent_tool" and from the server's own
+	// view as "sdk_api" (attributes source "agent" / "view").
+	Source        string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -303,6 +307,13 @@ func (x *GetFeedbackSummaryRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *GetFeedbackSummaryRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
 }
 
 type FeedbackSummaryRow struct {
@@ -1677,12 +1688,13 @@ const file_sancho_monitor_v1_signals_proto_rawDesc = "" +
 	"totalCalls\x12\x1f\n" +
 	"\vknown_calls\x18\x02 \x01(\x04R\n" +
 	"knownCalls\x12:\n" +
-	"\x04rows\x18\x03 \x03(\v2&.sancho.monitor.v1.ClientCapabilityRowR\x04rows\"\x9c\x01\n" +
+	"\x04rows\x18\x03 \x03(\v2&.sancho.monitor.v1.ClientCapabilityRowR\x04rows\"\xb4\x01\n" +
 	"\x19GetFeedbackSummaryRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x122\n" +
 	"\x05range\x18\x02 \x01(\v2\x1c.sancho.monitor.v1.TimeRangeR\x05range\x12\x18\n" +
 	"\atargets\x18\x03 \x03(\tR\atargets\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\"\x83\x02\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\"\x83\x02\n" +
 	"\x12FeedbackSummaryRow\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1a\n" +
 	"\bfeedback\x18\x02 \x01(\x04R\bfeedback\x12\x1a\n" +

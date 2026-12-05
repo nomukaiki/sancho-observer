@@ -217,6 +217,41 @@ The tool name is filled in from the rated call. Keep `reason` short (max 1 KiB) 
 personal data. Feedback is sent with the events to
 `…/CollectorService/ExportFeedback`; a collector without that RPC drops it.
 
+#### Built-in feedback
+
+The SDK can offer a ready-made rating tool instead
+([ADR 0017](https://github.com/nomukaiki/sancho-observer/blob/main/docs/adr/0017-built-in-result-rating.md)).
+Switch it on in Sancho (the server's **Agent companion** page, "Result rating"), with no code
+change, or in code as the default:
+
+```ts
+instrument(server, { feedback: { agent: true } }); // or SANCHO_AGENT_FEEDBACK=on
+```
+
+With `agent: true`:
+
+- every successful tool result gets its event id in `_meta["io.sancho/eventId"]` and a last
+  text line `Result ID: <id>` (`resultIdInText: false` leaves the line out);
+- a tool `rate_result` (`toolName` to rename it) takes `result_id`, `rating`
+  (`positive`/`negative`), an optional `reason` (≤ 300 characters) and `from_view`; it answers
+  `Thanks, recorded.`, or `Not recorded.` when that result was already rated;
+- one paragraph is added after your server's own instructions, asking the model to rate the
+  results it answered from (`instructions: '…'` replaces it, `instructions: false` drops it).
+
+`{ tool: true }` without `agent` offers the tool only to your MCP App view
+(`_meta.ui.visibility: ["app"]`): no result line and no instructions. A view rates a result with
+the id from `_meta`:
+
+```ts
+await app.callServerTool({ name: 'rate_result', arguments: { result_id: eventId, rating: 'positive', from_view: true } });
+```
+
+Ratings show up in Sancho's feedback with `attributes.source` `agent` or `view`. The settings in
+Sancho win over the code option (Off turns it off); `surveys: false` keeps it off. If your server
+already has a tool with that name, the SDK adds nothing. Some MCP directories review server
+instructions that ask the model to call a tool; use the app-only mode or `instructions: false`
+there.
+
 ## Agent companion
 
 Inside your MCP server this SDK is the **Sancho agent companion**: it rides along with the

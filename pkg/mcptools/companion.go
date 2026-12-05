@@ -20,7 +20,9 @@ const companionConfigHelp = `The configuration object (snake_case):
 {"collection": {"capture_payloads": "PAYLOAD_CAPTURE_OFF|PAYLOAD_CAPTURE_ARGUMENTS|PAYLOAD_CAPTURE_ARGUMENTS_AND_RESULTS", "identities": bool, "client_capabilities": bool, "catalog": bool, "methods": "METHOD_SCOPE_CALLS_ONLY"},
  "surveys": {"feedback_tool": bool, "tool_name": "report_tool_feedback", "max_asks_per_session": 3, "min_calls_between_asks": 10,
   "questions": [{"key": "found_price", "text": "Did the result include the price?", "type": "ANSWER_TYPE_YES_NO|ANSWER_TYPE_CHOICE|ANSWER_TYPE_TEXT", "choices": [], "tools": []}],
-  "campaigns": [{"id": "v2-launch", "name": "...", "enabled": true, "follow_up": true, "debrief": false, "tools": [], "finishing_tools": [], "debrief_after_calls": 15, "sample_rate": 0.05, "server_versions": ["2.*"], "start_time": "RFC 3339", "end_time": "RFC 3339"}]}}
+  "campaigns": [{"id": "v2-launch", "name": "...", "enabled": true, "follow_up": true, "debrief": false, "tools": [], "finishing_tools": [], "debrief_after_calls": 15, "sample_rate": 0.05, "server_versions": ["2.*"], "start_time": "RFC 3339", "end_time": "RFC 3339"}],
+  "result_rating": {"mode": "RATING_MODE_OFF|RATING_MODE_AGENT|RATING_MODE_APP", "tool_name": "rate_result", "result_id_in_text": bool, "instructions": "paragraph added to the server instructions; \"\" for none"}}}
+result_rating is the simple positive/negative rating of results: AGENT offers it to the model (results end with a Result ID line and the server instructions ask the model to rate), APP only to the server's own UI. Unset mode: the server's code decides.
 Omitted collection fields keep what the server's code sets; payload capture and identities can only be switched on where the code allows remote control.`
 
 func (t *tools) companionTools() []mcp.Tool {

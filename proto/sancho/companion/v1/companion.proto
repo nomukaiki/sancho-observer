@@ -102,4 +102,30 @@ message Surveys {
   uint32 max_asks_per_session = 5;
   // Min tool calls between two asks in a session. 0 = 10.
   uint32 min_calls_between_asks = 6;
+  // Result rating (ADR 0017): the simple "rate a result" form of the feedback tool.
+  ResultRating result_rating = 7;
+}
+
+// Who is offered the result rating tool.
+enum RatingMode {
+  // Not set here: the SDK's code option decides (off without one).
+  RATING_MODE_UNSPECIFIED = 0;
+  RATING_MODE_OFF = 1;
+  // Offered to the model: results end with "Result ID: <id>" and the server instructions get a
+  // paragraph asking the model to rate results.
+  RATING_MODE_AGENT = 2;
+  // Hidden from the model (_meta.ui.visibility ["app"]), for the server's own UI (MCP Apps).
+  RATING_MODE_APP = 3;
+}
+
+// Result rating: every successful tools/call result carries its event id in
+// _meta["io.sancho/eventId"], and a tool records positive/negative ratings of results.
+message ResultRating {
+  RatingMode mode = 1;
+  // Name of the rating tool. Default "rate_result".
+  string tool_name = 2;
+  // AGENT mode: end each result with "Result ID: <id>". Unset = true.
+  optional bool result_id_in_text = 3;
+  // AGENT mode: paragraph appended to the server instructions. Unset = the default text; "" = none.
+  optional string instructions = 4;
 }

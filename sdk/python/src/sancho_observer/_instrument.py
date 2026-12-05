@@ -24,6 +24,7 @@ from typing import Any
 from . import _companion as comp
 from . import _events as ev
 from . import _identity as ident
+from . import _rating as rt
 from ._client import Client, _reset_current_event, _set_current_event
 from ._config import Options
 
@@ -329,16 +330,37 @@ class _Recorder:
             if call.method != "tools/call":
                 return None
             state = self.client.companion
-            name = state.tool_name()
-            if call.target != name or not state.feedback_tool_enabled() or self.client.server_has_tool(name):
+            rating = self.client.rating()
+            name = rating.tool_name if rating else state.tool_name()
+            if (
+                call.target != name
+                or (rating is None and not state.feedback_tool_enabled())
+                or self.client.server_has_tool(name)
+            ):
                 return None
             args = ev.to_jsonable(ev.get(params, "arguments"))
+
+            def reply(text: str, is_error: bool) -> dict[str, Any]:
+                return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+            if rating is not None:
+                parsed = rt.parse_rating(args)
+                if parsed is not None:
+                    call.done = True
+                    got, problem = parsed
+                    if got is None:
+                        return reply(problem or "", True)
+                    ok = self.client.rate(got, call.session_key, call.client)
+                    return reply(rt.RATED_TEXT if ok else rt.NOT_RATED_TEXT, False)
+                if not state.feedback_tool_enabled():
+                    call.done = True
+                    return reply('Give "result_id" and "rating" ("positive" or "negative").', True)
             item, problem = self.client.surveys.answer(
                 state, args if args is not None else {}, self._survey_key(call)
             )
             call.done = True  # the feedback tool's own calls are not recorded
             if problem:
-                return {"content": [{"type": "text", "text": problem}], "isError": True}
+                return reply(problem, True)
             if item is not None:
                 if call.session_key:
                     item["sessionKey"] = call.session_key
@@ -376,12 +398,56 @@ class _Recorder:
         try:
             if call.method != "tools/list" or ev.get(params, "cursor"):
                 return None
-            state = self.client.companion
-            if not state.feedback_tool_enabled() or self.client.server_has_tool(state.tool_name()):
-                return None
-            return comp.feedback_tool_definition(state)
+            return self.feedback_tool()
         except Exception as exc:
             self.client.log.debug(f"feedback tool listing failed: {exc!r}")
+            return None
+
+    def feedback_tool(self) -> dict[str, Any] | None:
+        """The feedback tool: the rating tool, the survey tool, or both in one; None when off."""
+        state = self.client.companion
+        rating = self.client.rating()
+        surveys_on = state.feedback_tool_enabled()
+        if rating is None:
+            if not surveys_on or self.client.server_has_tool(state.tool_name()):
+                return None
+            return comp.feedback_tool_definition(state)
+        if surveys_on:
+            return rt.with_rating_properties(comp.feedback_tool_definition(state), rating.tool_name)
+        return rt.rate_tool_definition(rating)
+
+    def catalog_extras(self) -> list[dict[str, Any]]:
+        """The rating tool, for catalog snapshots (it is part of what agents see)."""
+        try:
+            if self.client.rating() is None:
+                return []
+            tool = self.feedback_tool()
+            return [tool] if tool else []
+        except Exception as exc:
+            self.client.log.debug(f"catalog extras failed: {exc!r}")
+            return []
+
+    def result_rating(self, call: _Call, is_error: bool) -> rt.Rating | None:
+        """The rating in effect when a successful tool result should carry its result ID."""
+        try:
+            if call.method != "tools/call" or not call.target or is_error:
+                return None
+            return self.client.rating()
+        except Exception as exc:
+            self.client.log.debug(f"result rating failed: {exc!r}")
+            return None
+
+    def instructions(self, own: Any) -> str | None:
+        """The server instructions with the rating paragraph, or None to leave them as they are."""
+        try:
+            rating = self.client.rating()
+            if rating is None or not rating.instructions:
+                return None
+            if isinstance(own, str) and own.strip():
+                return f"{own}\n\n{rating.instructions}"
+            return rating.instructions
+        except Exception as exc:
+            self.client.log.debug(f"instructions failed: {exc!r}")
             return None
 
     def stdio_session_key(self) -> str:
@@ -399,7 +465,7 @@ class _Recorder:
             return
         with self._lock:
             self.catalog.update(spec[0], items)
-            snap = self.catalog.snapshot_if_changed()
+            snap = self.catalog.snapshot_if_changed(self.catalog_extras())
         if snap:
             self.client.record_catalog(snap)
 
@@ -428,7 +494,7 @@ class _Recorder:
         with self._lock:
             for section, items in sections.items():
                 self.catalog.update(section, items)
-            snap = self.catalog.snapshot_if_changed()
+            snap = self.catalog.snapshot_if_changed(self.catalog_extras())
         if snap:
             self.client.record_catalog(snap)
 
@@ -628,12 +694,29 @@ def _transform_v2(rec: _Recorder, call: _Call, params: Any, result: Any) -> Any:
             "complete",
         )
     ):
-        text = rec.ask(call, data.get("isError") is True)
-        if text is not None:
-            data = {**data, "content": [*data["content"], {"type": "text", "text": text}]}
+        is_error = data.get("isError") is True
+        text = rec.ask(call, is_error)
+        rating = rec.result_rating(call, is_error)
+        if text is not None or rating is not None:
+            content = list(data["content"])
+            if text is not None:
+                content.append({"type": "text", "text": text})
+            if rating is not None:
+                meta = data.get("_meta")
+                meta = {**(meta if isinstance(meta, Mapping) else {}), rt.RESULT_ID_META: call.event_id}
+                data = {**data, "_meta": meta}
+                if rating.result_id_in_text:
+                    content.append({"type": "text", "text": f"Result ID: {call.event_id}"})
+            data = {**data, "content": content}
             rec.finish_result(call, data)
             return data
     rec.finish_result(call, result)
+    if call.method in ("initialize", "server/discover"):
+        text = rec.instructions(data.get("instructions"))
+        if text is not None:
+            if hasattr(result, "model_copy"):
+                return result.model_copy(update={"instructions": text})
+            return {**data, "instructions": text}
     if call.method == "tools/list" and isinstance(data.get("tools"), list):
         tool = rec.list_addition(call, params)
         if tool is not None and not any(
@@ -713,6 +796,23 @@ def _instrument_v1(lowlevel: Any, recorder: _Recorder) -> None:
 
     lowlevel._handle_request = _handle_request
 
+    # mcp 1.x answers initialize in the session, from these options (ADR 0017: the rating
+    # paragraph goes after the server's own instructions).
+    create = getattr(lowlevel, "create_initialization_options", None)
+    if callable(create):
+
+        def create_initialization_options(*args: Any, **kwargs: Any) -> Any:
+            opts = create(*args, **kwargs)
+            try:
+                text = recorder.instructions(getattr(opts, "instructions", None))
+                if text is not None:
+                    return opts.model_copy(update={"instructions": text})
+            except Exception as exc:
+                recorder.client.log.debug(f"instructions failed: {exc!r}")
+            return opts
+
+        lowlevel.create_initialization_options = create_initialization_options
+
 
 def _begin_v1(rec: _Recorder, message: Any, req: Any, session: Any) -> _Call:
     metadata = getattr(message, "message_metadata", None)
@@ -775,12 +875,18 @@ def _finish_v1(rec: _Recorder, call: _Call, params: Any, response: Any) -> Any:
 
         if call.method == "tools/call" and isinstance(root, types.CallToolResult):
             text = rec.ask(call, bool(root.isError))
-            if text is not None:
-                out = types.ServerResult(
-                    root.model_copy(
-                        update={"content": [*root.content, types.TextContent(type="text", text=text)]}
-                    )
-                )
+            rating = rec.result_rating(call, bool(root.isError))
+            if text is not None or rating is not None:
+                content = list(root.content)
+                update: dict[str, Any] = {}
+                if text is not None:
+                    content.append(types.TextContent(type="text", text=text))
+                if rating is not None:
+                    update["meta"] = {**(root.meta or {}), rt.RESULT_ID_META: call.event_id}
+                    if rating.result_id_in_text:
+                        content.append(types.TextContent(type="text", text=f"Result ID: {call.event_id}"))
+                update["content"] = content
+                out = types.ServerResult(root.model_copy(update=update))
         elif call.method == "tools/list" and isinstance(root, types.ListToolsResult):
             tool = rec.list_addition(call, params)
             if tool is not None and all(t.name != tool["name"] for t in root.tools):

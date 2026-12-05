@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/companion/v1/companion.proto.
  */
 export const file_sancho_companion_v1_companion: GenFile = /*@__PURE__*/
-  fileDesc("CiNzYW5jaG8vY29tcGFuaW9uL3YxL2NvbXBhbmlvbi5wcm90bxITc2FuY2hvLmNvbXBhbmlvbi52MSJ1Cg9Db21wYW5pb25Db25maWcSMwoKY29sbGVjdGlvbhgBIAEoCzIfLnNhbmNoby5jb21wYW5pb24udjEuQ29sbGVjdGlvbhItCgdzdXJ2ZXlzGAIgASgLMhwuc2FuY2hvLmNvbXBhbmlvbi52MS5TdXJ2ZXlzIoICCgpDb2xsZWN0aW9uEj0KEGNhcHR1cmVfcGF5bG9hZHMYASABKA4yIy5zYW5jaG8uY29tcGFuaW9uLnYxLlBheWxvYWRDYXB0dXJlEhcKCmlkZW50aXRpZXMYAiABKAhIAIgBARIgChNjbGllbnRfY2FwYWJpbGl0aWVzGAMgASgISAGIAQESFAoHY2F0YWxvZxgEIAEoCEgCiAEBEjEKB21ldGhvZHMYBSABKA4yIC5zYW5jaG8uY29tcGFuaW9uLnYxLk1ldGhvZFNjb3BlQg0KC19pZGVudGl0aWVzQhYKFF9jbGllbnRfY2FwYWJpbGl0aWVzQgoKCF9jYXRhbG9nInoKDlN1cnZleVF1ZXN0aW9uEgsKA2tleRgBIAEoCRIMCgR0ZXh0GAIgASgJEi0KBHR5cGUYAyABKA4yHy5zYW5jaG8uY29tcGFuaW9uLnYxLkFuc3dlclR5cGUSDwoHY2hvaWNlcxgEIAMoCRINCgV0b29scxgFIAMoCSKqAgoIQ2FtcGFpZ24SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEhEKCWZvbGxvd191cBgEIAEoCBIPCgdkZWJyaWVmGAUgASgIEg0KBXRvb2xzGAYgAygJEhcKD2ZpbmlzaGluZ190b29scxgHIAMoCRIbChNkZWJyaWVmX2FmdGVyX2NhbGxzGAggASgNEhMKC3NhbXBsZV9yYXRlGAkgASgBEhcKD3NlcnZlcl92ZXJzaW9ucxgKIAMoCRIuCgpzdGFydF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi2wEKB1N1cnZleXMSFQoNZmVlZGJhY2tfdG9vbBgBIAEoCBIRCgl0b29sX25hbWUYAiABKAkSNgoJcXVlc3Rpb25zGAMgAygLMiMuc2FuY2hvLmNvbXBhbmlvbi52MS5TdXJ2ZXlRdWVzdGlvbhIwCgljYW1wYWlnbnMYBCADKAsyHS5zYW5jaG8uY29tcGFuaW9uLnYxLkNhbXBhaWduEhwKFG1heF9hc2tzX3Blcl9zZXNzaW9uGAUgASgNEh4KFm1pbl9jYWxsc19iZXR3ZWVuX2Fza3MYBiABKA0qlAEKDlBheWxvYWRDYXB0dXJlEh8KG1BBWUxPQURfQ0FQVFVSRV9VTlNQRUNJRklFRBAAEhcKE1BBWUxPQURfQ0FQVFVSRV9PRkYQARIdChlQQVlMT0FEX0NBUFRVUkVfQVJHVU1FTlRTEAISKQolUEFZTE9BRF9DQVBUVVJFX0FSR1VNRU5UU19BTkRfUkVTVUxUUxADKkgKC01ldGhvZFNjb3BlEhwKGE1FVEhPRF9TQ09QRV9VTlNQRUNJRklFRBAAEhsKF01FVEhPRF9TQ09QRV9DQUxMU19PTkxZEAEqbwoKQW5zd2VyVHlwZRIbChdBTlNXRVJfVFlQRV9VTlNQRUNJRklFRBAAEhYKEkFOU1dFUl9UWVBFX1lFU19OTxABEhYKEkFOU1dFUl9UWVBFX0NIT0lDRRACEhQKEEFOU1dFUl9UWVBFX1RFWFQQA0JNWktnaXRodWIuY29tL25vbXVrYWlraS9zYW5jaG8tb2JzZXJ2ZXIvZ2VuL2dvL3NhbmNoby9jb21wYW5pb24vdjE7Y29tcGFuaW9udjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNzYW5jaG8vY29tcGFuaW9uL3YxL2NvbXBhbmlvbi5wcm90bxITc2FuY2hvLmNvbXBhbmlvbi52MSJ1Cg9Db21wYW5pb25Db25maWcSMwoKY29sbGVjdGlvbhgBIAEoCzIfLnNhbmNoby5jb21wYW5pb24udjEuQ29sbGVjdGlvbhItCgdzdXJ2ZXlzGAIgASgLMhwuc2FuY2hvLmNvbXBhbmlvbi52MS5TdXJ2ZXlzIoICCgpDb2xsZWN0aW9uEj0KEGNhcHR1cmVfcGF5bG9hZHMYASABKA4yIy5zYW5jaG8uY29tcGFuaW9uLnYxLlBheWxvYWRDYXB0dXJlEhcKCmlkZW50aXRpZXMYAiABKAhIAIgBARIgChNjbGllbnRfY2FwYWJpbGl0aWVzGAMgASgISAGIAQESFAoHY2F0YWxvZxgEIAEoCEgCiAEBEjEKB21ldGhvZHMYBSABKA4yIC5zYW5jaG8uY29tcGFuaW9uLnYxLk1ldGhvZFNjb3BlQg0KC19pZGVudGl0aWVzQhYKFF9jbGllbnRfY2FwYWJpbGl0aWVzQgoKCF9jYXRhbG9nInoKDlN1cnZleVF1ZXN0aW9uEgsKA2tleRgBIAEoCRIMCgR0ZXh0GAIgASgJEi0KBHR5cGUYAyABKA4yHy5zYW5jaG8uY29tcGFuaW9uLnYxLkFuc3dlclR5cGUSDwoHY2hvaWNlcxgEIAMoCRINCgV0b29scxgFIAMoCSKqAgoIQ2FtcGFpZ24SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEhEKCWZvbGxvd191cBgEIAEoCBIPCgdkZWJyaWVmGAUgASgIEg0KBXRvb2xzGAYgAygJEhcKD2ZpbmlzaGluZ190b29scxgHIAMoCRIbChNkZWJyaWVmX2FmdGVyX2NhbGxzGAggASgNEhMKC3NhbXBsZV9yYXRlGAkgASgBEhcKD3NlcnZlcl92ZXJzaW9ucxgKIAMoCRIuCgpzdGFydF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAilQIKB1N1cnZleXMSFQoNZmVlZGJhY2tfdG9vbBgBIAEoCBIRCgl0b29sX25hbWUYAiABKAkSNgoJcXVlc3Rpb25zGAMgAygLMiMuc2FuY2hvLmNvbXBhbmlvbi52MS5TdXJ2ZXlRdWVzdGlvbhIwCgljYW1wYWlnbnMYBCADKAsyHS5zYW5jaG8uY29tcGFuaW9uLnYxLkNhbXBhaWduEhwKFG1heF9hc2tzX3Blcl9zZXNzaW9uGAUgASgNEh4KFm1pbl9jYWxsc19iZXR3ZWVuX2Fza3MYBiABKA0SOAoNcmVzdWx0X3JhdGluZxgHIAEoCzIhLnNhbmNoby5jb21wYW5pb24udjEuUmVzdWx0UmF0aW5nIrIBCgxSZXN1bHRSYXRpbmcSLQoEbW9kZRgBIAEoDjIfLnNhbmNoby5jb21wYW5pb24udjEuUmF0aW5nTW9kZRIRCgl0b29sX25hbWUYAiABKAkSHgoRcmVzdWx0X2lkX2luX3RleHQYAyABKAhIAIgBARIZCgxpbnN0cnVjdGlvbnMYBCABKAlIAYgBAUIUChJfcmVzdWx0X2lkX2luX3RleHRCDwoNX2luc3RydWN0aW9ucyqUAQoOUGF5bG9hZENhcHR1cmUSHwobUEFZTE9BRF9DQVBUVVJFX1VOU1BFQ0lGSUVEEAASFwoTUEFZTE9BRF9DQVBUVVJFX09GRhABEh0KGVBBWUxPQURfQ0FQVFVSRV9BUkdVTUVOVFMQAhIpCiVQQVlMT0FEX0NBUFRVUkVfQVJHVU1FTlRTX0FORF9SRVNVTFRTEAMqSAoLTWV0aG9kU2NvcGUSHAoYTUVUSE9EX1NDT1BFX1VOU1BFQ0lGSUVEEAASGwoXTUVUSE9EX1NDT1BFX0NBTExTX09OTFkQASpvCgpBbnN3ZXJUeXBlEhsKF0FOU1dFUl9UWVBFX1VOU1BFQ0lGSUVEEAASFgoSQU5TV0VSX1RZUEVfWUVTX05PEAESFgoSQU5TV0VSX1RZUEVfQ0hPSUNFEAISFAoQQU5TV0VSX1RZUEVfVEVYVBADKmoKClJhdGluZ01vZGUSGwoXUkFUSU5HX01PREVfVU5TUEVDSUZJRUQQABITCg9SQVRJTkdfTU9ERV9PRkYQARIVChFSQVRJTkdfTU9ERV9BR0VOVBACEhMKD1JBVElOR19NT0RFX0FQUBADQk1aS2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL2NvbXBhbmlvbi92MTtjb21wYW5pb252MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message sancho.companion.v1.CompanionConfig
@@ -266,6 +266,13 @@ export type Surveys = Message<"sancho.companion.v1.Surveys"> & {
    * @generated from field: uint32 min_calls_between_asks = 6;
    */
   minCallsBetweenAsks: number;
+
+  /**
+   * Result rating (ADR 0017): the simple "rate a result" form of the feedback tool.
+   *
+   * @generated from field: sancho.companion.v1.ResultRating result_rating = 7;
+   */
+  resultRating?: ResultRating | undefined;
 };
 
 /**
@@ -274,6 +281,47 @@ export type Surveys = Message<"sancho.companion.v1.Surveys"> & {
  */
 export const SurveysSchema: GenMessage<Surveys> = /*@__PURE__*/
   messageDesc(file_sancho_companion_v1_companion, 4);
+
+/**
+ * Result rating: every successful tools/call result carries its event id in
+ * _meta["io.sancho/eventId"], and a tool records positive/negative ratings of results.
+ *
+ * @generated from message sancho.companion.v1.ResultRating
+ */
+export type ResultRating = Message<"sancho.companion.v1.ResultRating"> & {
+  /**
+   * @generated from field: sancho.companion.v1.RatingMode mode = 1;
+   */
+  mode: RatingMode;
+
+  /**
+   * Name of the rating tool. Default "rate_result".
+   *
+   * @generated from field: string tool_name = 2;
+   */
+  toolName: string;
+
+  /**
+   * AGENT mode: end each result with "Result ID: <id>". Unset = true.
+   *
+   * @generated from field: optional bool result_id_in_text = 3;
+   */
+  resultIdInText?: boolean | undefined;
+
+  /**
+   * AGENT mode: paragraph appended to the server instructions. Unset = the default text; "" = none.
+   *
+   * @generated from field: optional string instructions = 4;
+   */
+  instructions?: string | undefined;
+};
+
+/**
+ * Describes the message sancho.companion.v1.ResultRating.
+ * Use `create(ResultRatingSchema)` to create a new message.
+ */
+export const ResultRatingSchema: GenMessage<ResultRating> = /*@__PURE__*/
+  messageDesc(file_sancho_companion_v1_companion, 5);
 
 /**
  * @generated from enum sancho.companion.v1.PayloadCapture
@@ -369,4 +417,44 @@ export enum AnswerType {
  */
 export const AnswerTypeSchema: GenEnum<AnswerType> = /*@__PURE__*/
   enumDesc(file_sancho_companion_v1_companion, 2);
+
+/**
+ * Who is offered the result rating tool.
+ *
+ * @generated from enum sancho.companion.v1.RatingMode
+ */
+export enum RatingMode {
+  /**
+   * Not set here: the SDK's code option decides (off without one).
+   *
+   * @generated from enum value: RATING_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RATING_MODE_OFF = 1;
+   */
+  OFF = 1,
+
+  /**
+   * Offered to the model: results end with "Result ID: <id>" and the server instructions get a
+   * paragraph asking the model to rate results.
+   *
+   * @generated from enum value: RATING_MODE_AGENT = 2;
+   */
+  AGENT = 2,
+
+  /**
+   * Hidden from the model (_meta.ui.visibility ["app"]), for the server's own UI (MCP Apps).
+   *
+   * @generated from enum value: RATING_MODE_APP = 3;
+   */
+  APP = 3,
+}
+
+/**
+ * Describes the enum sancho.companion.v1.RatingMode.
+ */
+export const RatingModeSchema: GenEnum<RatingMode> = /*@__PURE__*/
+  enumDesc(file_sancho_companion_v1_companion, 3);
 

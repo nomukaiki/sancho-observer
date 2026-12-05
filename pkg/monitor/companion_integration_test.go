@@ -152,6 +152,15 @@ func TestCompanionAndAgentFeedback(t *testing.T) {
 		t.Fatalf("list: %v %v", list, err)
 	}
 
+	// Split by source (ADR 0017): only the server code's rating.
+	sum, err := alice.signals.GetFeedbackSummary(ctx, connect.NewRequest(&monitorv1.GetFeedbackSummaryRequest{ServerId: srv, Range: rng, Source: "sdk_api"}))
+	if err != nil || sum.Msg.GetTotal().GetFeedback() != 1 || sum.Msg.GetTotal().GetPositive() != 1 {
+		t.Fatalf("summary by source: %v %v", sum, err)
+	}
+	if _, err := alice.signals.GetFeedbackSummary(ctx, connect.NewRequest(&monitorv1.GetFeedbackSummaryRequest{ServerId: srv, Range: rng, Source: "bogus"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad source: %v", err)
+	}
+
 	brief, err := alice.signals.GetImprovementBrief(ctx, connect.NewRequest(&monitorv1.GetImprovementBriefRequest{ServerId: srv, Range: rng}))
 	if err != nil {
 		t.Fatal(err)

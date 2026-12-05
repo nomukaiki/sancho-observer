@@ -19,9 +19,12 @@ from ._config import Options
 from ._events import capability_keys
 from ._identity import IdentifyContext, Identity, hash_identity, set_identity
 from ._instrument import SanchoMiddleware, instrument
+from ._rating import RESULT_ID_META, AgentFeedback
 from ._version import __version__
 
 __all__ = [
+    "RESULT_ID_META",
+    "AgentFeedback",
     "Client",
     "IdentifyContext",
     "Identity",

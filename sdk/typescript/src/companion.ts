@@ -130,7 +130,10 @@ export class CompanionState {
 
   private surveysRequested(): boolean {
     const s = this.config.surveys;
-    return !!s && (!!s.feedbackTool || (s.campaigns ?? []).some((c) => c.enabled !== false));
+    const rating = s?.resultRating?.mode;
+    return (
+      !!s && (!!s.feedbackTool || rating === 'RATING_MODE_AGENT' || rating === 'RATING_MODE_APP' || (s.campaigns ?? []).some((c) => c.enabled !== false))
+    );
   }
 
   /** Campaigns running at `now` (the collector already removed disabled, ended and other-version ones). */
@@ -142,6 +145,11 @@ export class CompanionState {
       if (c.endTime && Date.parse(c.endTime) <= now) return false;
       return true;
     });
+  }
+
+  /** Whether the code allows surveys (and remotely switched on result rating). */
+  surveysAllowed(): boolean {
+    return this.ceiling.surveys;
   }
 
   feedbackToolEnabled(now = Date.now()): boolean {
