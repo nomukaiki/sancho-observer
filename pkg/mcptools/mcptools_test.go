@@ -168,7 +168,7 @@ func run(t *testing.T, tools map[string]mcp.Tool, name, args string) (map[string
 
 func TestToolDefinitions(t *testing.T) {
 	tools, _, _ := setup(t)
-	if len(tools) != 26 {
+	if len(tools) != 30 {
 		t.Fatalf("got %d tools", len(tools))
 	}
 	if _, err := mcp.NewServer(mcp.Options{Info: mcp.Implementation{Name: "s", Version: "1"}, Tools: Tools(Options{API: http.NewServeMux()})}); err != nil {

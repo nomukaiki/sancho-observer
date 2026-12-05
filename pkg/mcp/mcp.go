@@ -151,6 +151,40 @@ type Resource struct {
 	Text string
 }
 
+// Prompt is a prompt template served by prompts/list and prompts/get.
+type Prompt struct {
+	Name        string
+	Title       string
+	Description string
+	Arguments   []PromptArgument
+	// Scope the caller must hold (see Options.Scopes). Empty means any authenticated caller.
+	Scope   string
+	Handler PromptHandler
+}
+
+// PromptArgument describes one argument of a prompt.
+type PromptArgument struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+// PromptHandler renders a prompt. Return a *ToolError for errors the caller can act on (sent
+// as invalid params).
+type PromptHandler func(ctx context.Context, args map[string]string) (*PromptResult, error)
+
+// PromptResult is the result of prompts/get: text messages.
+type PromptResult struct {
+	Description string
+	Messages    []PromptMessage
+}
+
+// PromptMessage is one text message of a prompt ("user" or "assistant").
+type PromptMessage struct {
+	Role string
+	Text string
+}
+
 // ToolError is a tool execution error reported to the model with isError: true.
 type ToolError struct{ Message string }
 

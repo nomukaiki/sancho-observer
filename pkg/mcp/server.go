@@ -22,6 +22,8 @@ type Options struct {
 	Tools        []Tool
 	// Resources are served by resources/list and resources/read (static contents).
 	Resources []Resource
+	// Prompts are served by prompts/list and prompts/get.
+	Prompts []Prompt
 	// Extensions is advertised as capabilities.extensions, for example
 	// {UIExtension: {"mimeTypes": [UIMimeType]}} when serving MCP Apps.
 	Extensions map[string]any
@@ -53,7 +55,16 @@ type Server struct {
 	list      []ToolInfo
 	resources map[string]*Resource
 	rlist     []resourceJSON
+	prompts   map[string]*Prompt
+	plist     []promptJSON
 	log       *slog.Logger
+}
+
+type promptJSON struct {
+	Name        string           `json:"name"`
+	Title       string           `json:"title,omitempty"`
+	Description string           `json:"description,omitempty"`
+	Arguments   []PromptArgument `json:"arguments,omitempty"`
 }
 
 // NewServer validates the tools and returns the handler.
@@ -67,7 +78,7 @@ func NewServer(o Options) (*Server, error) {
 	if o.MaxBodyBytes <= 0 {
 		o.MaxBodyBytes = 1 << 20
 	}
-	s := &Server{o: o, tools: map[string]*Tool{}, resources: map[string]*Resource{}, log: o.Logger}
+	s := &Server{o: o, tools: map[string]*Tool{}, resources: map[string]*Resource{}, prompts: map[string]*Prompt{}, log: o.Logger}
 	if s.log == nil {
 		s.log = slog.Default()
 	}
@@ -102,6 +113,18 @@ func NewServer(o Options) (*Server, error) {
 			MimeType: r.MimeType, Size: len(r.Text), Meta: r.Meta})
 	}
 	slices.SortFunc(s.rlist, func(a, b resourceJSON) int { return strings.Compare(a.URI, b.URI) })
+	for i := range o.Prompts {
+		p := &o.Prompts[i]
+		if p.Name == "" || p.Handler == nil {
+			return nil, fmt.Errorf("mcp: prompt %d needs a name and a handler", i)
+		}
+		if _, dup := s.prompts[p.Name]; dup {
+			return nil, fmt.Errorf("mcp: duplicate prompt %q", p.Name)
+		}
+		s.prompts[p.Name] = p
+		s.plist = append(s.plist, promptJSON{Name: p.Name, Title: p.Title, Description: p.Description, Arguments: p.Arguments})
+	}
+	slices.SortFunc(s.plist, func(a, b promptJSON) int { return strings.Compare(a.Name, b.Name) })
 	// Deterministic order (2026-07-28 recommends it).
 	slices.SortFunc(s.list, func(a, b ToolInfo) int { return strings.Compare(a.Name, b.Name) })
 	if o.Observer != nil {
@@ -228,6 +251,15 @@ func (s *Server) negotiate(c *call) (int, *rpcError) {
 				return http.StatusBadRequest, mismatch("Mcp-Name", n, p.Name)
 			}
 		}
+		if c.req.Method == "prompts/get" {
+			var p struct {
+				Name string `json:"name"`
+			}
+			_ = json.Unmarshal(c.req.Params, &p)
+			if n := decodeHeader(c.r.Header.Get("Mcp-Name")); n != "" && n != p.Name {
+				return http.StatusBadRequest, mismatch("Mcp-Name", n, p.Name)
+			}
+		}
 		if c.req.Method == "resources/read" {
 			var p struct {
 				URI string `json:"uri"`
@@ -298,6 +330,23 @@ func (s *Server) dispatch(c *call) {
 			return
 		}
 		s.serveResources(c)
+	case "prompts/list":
+		if len(s.plist) == 0 {
+			s.unknownMethod(c)
+			return
+		}
+		res := map[string]any{"prompts": s.plist}
+		if c.modern {
+			res["ttlMs"] = 300000
+			res["cacheScope"] = "public"
+		}
+		s.reply(c, res)
+	case "prompts/get":
+		if len(s.plist) == 0 {
+			s.unknownMethod(c)
+			return
+		}
+		s.getPrompt(c)
 	default:
 		s.unknownMethod(c)
 	}
@@ -331,6 +380,9 @@ func (s *Server) capabilities() map[string]any {
 	caps := map[string]any{"tools": map[string]any{"listChanged": false}}
 	if len(s.rlist) > 0 {
 		caps["resources"] = map[string]any{"listChanged": false, "subscribe": false}
+	}
+	if len(s.plist) > 0 {
+		caps["prompts"] = map[string]any{"listChanged": false}
 	}
 	if len(s.o.Extensions) > 0 {
 		caps["extensions"] = s.o.Extensions
@@ -462,6 +514,76 @@ func (s *Server) callTool(c *call) {
 		res["_meta"] = meta
 	}
 	s.reply(c, res)
+}
+
+func (s *Server) getPrompt(c *call) {
+	var p struct {
+		Name      string            `json:"name"`
+		Arguments map[string]string `json:"arguments"`
+	}
+	if err := json.Unmarshal(c.req.Params, &p); err != nil || p.Name == "" {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "prompts/get needs params.name and string arguments", nil)
+		return
+	}
+	c.tool = p.Name
+	pr, ok := s.prompts[p.Name]
+	if !ok {
+		s.fail(c, http.StatusOK, CodeInvalidParams, "unknown prompt: "+p.Name, nil)
+		return
+	}
+	for _, a := range pr.Arguments {
+		if a.Required && strings.TrimSpace(p.Arguments[a.Name]) == "" {
+			s.fail(c, http.StatusOK, CodeInvalidParams, "missing required argument: "+a.Name, nil)
+			return
+		}
+	}
+	ctx := c.r.Context()
+	if !s.granted(ctx, pr.Scope) {
+		s.fail(c, http.StatusForbidden, CodeInvalidRequest, "insufficient scope: "+pr.Scope, nil)
+		return
+	}
+	ctx = context.WithValue(ctx, requestInfoKey{}, RequestInfo{ProtocolVersion: c.version, Client: c.client, Method: c.req.Method, Tool: pr.Name})
+	ctx, cancel := context.WithTimeout(ctx, s.o.ToolTimeout)
+	defer cancel()
+	res, err := func() (res *PromptResult, err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				err = fmt.Errorf("panic in prompt %s: %v", pr.Name, r)
+			}
+		}()
+		return pr.Handler(ctx, p.Arguments)
+	}()
+	if err != nil {
+		if te, ok := AsToolError(err); ok {
+			c.errMsg = te.Message
+			s.fail(c, http.StatusOK, CodeInvalidParams, te.Message, nil)
+			return
+		}
+		s.log.Error("mcp prompt failed", "prompt", pr.Name, "err", err)
+		s.fail(c, http.StatusOK, CodeInternalError, "internal error", nil)
+		return
+	}
+	type content struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	type message struct {
+		Role    string  `json:"role"`
+		Content content `json:"content"`
+	}
+	msgs := make([]message, 0, len(res.Messages))
+	for _, m := range res.Messages {
+		role := m.Role
+		if role == "" {
+			role = "user"
+		}
+		msgs = append(msgs, message{Role: role, Content: content{Type: "text", Text: m.Text}})
+	}
+	out := map[string]any{"messages": msgs}
+	if res.Description != "" {
+		out["description"] = res.Description
+	}
+	s.reply(c, out)
 }
 
 func (s *Server) run(ctx context.Context, t *Tool, args json.RawMessage) (out any, err error) {

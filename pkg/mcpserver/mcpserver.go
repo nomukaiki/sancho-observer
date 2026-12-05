@@ -110,6 +110,7 @@ func Register(mux *http.ServeMux, o Options) error {
 		Info:           mcp.Implementation{Name: "sancho", Title: "Sancho", Version: o.Version, Icons: icons},
 		Instructions:   mcptools.Instructions,
 		Tools:          mcptools.Tools(mcptools.Options{API: o.API, PublicURL: o.OAuth.Issuer(), CollectorURL: collectorURL}),
+		Prompts:        mcptools.Prompts(mcptools.Options{API: o.API, PublicURL: o.OAuth.Issuer(), CollectorURL: collectorURL}),
 		Resources:      mcptools.Resources(),
 		Extensions:     mcptools.Extensions(),
 		AllowedOrigins: []string{o.OAuth.Issuer()},

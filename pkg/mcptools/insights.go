@@ -580,6 +580,7 @@ func (t *tools) getHealthReport(ctx context.Context, args json.RawMessage) (any,
 	// Not part of health(): the live dashboard refreshes that every 30 s, and session
 	// analysis reads raw events.
 	t.addSessionFindings(ctx, rep, p.cur)
+	t.addAgentFeedbackFindings(ctx, rep, p.cur)
 	if a.ServerID == "" {
 		rep.OtherServer = others
 	}
@@ -604,6 +605,33 @@ func addUsabilityFindings(rep *healthReport, res *monitorv1.GetToolUsabilityResp
 	}
 	if len(rep.NextSteps) < 4 {
 		rep.NextSteps = append(rep.NextSteps, fmt.Sprintf(`get_tool_usability {"server_id": %q}`, rep.Server.ID))
+	}
+}
+
+// Agent feedback findings (ADR 0016): tools that agents often call unhelpful.
+const (
+	agentFeedbackMinAnswers  = 20
+	agentFeedbackUnhelpfulAt = 0.3
+)
+
+func (t *tools) addAgentFeedbackFindings(ctx context.Context, rep *healthReport, tr *monitorv1.TimeRange) {
+	res, err := t.signals.GetAgentFeedback(ctx, connect.NewRequest(&monitorv1.GetAgentFeedbackRequest{ServerId: rep.Server.ID, Range: tr}))
+	if err != nil {
+		return // best effort, like the usability findings
+	}
+	n := 0
+	for _, r := range res.Msg.GetTools() {
+		if r.GetTool() == "*" || r.GetAnswers() < agentFeedbackMinAnswers || r.GetUnhelpfulShare() < agentFeedbackUnhelpfulAt {
+			continue
+		}
+		rep.Findings = append(rep.Findings, finding{
+			Severity: "info", Kind: "agent_feedback_unhelpful", Tool: r.GetTool(), Current: round(r.GetUnhelpfulShare()),
+			Message: fmt.Sprintf("Agent feedback: %.0f %% of %d answers say %s was not useful or the wrong tool.", 100*r.GetUnhelpfulShare(), r.GetAnswers(), r.GetTool()),
+		})
+		n++
+	}
+	if n > 0 && len(rep.NextSteps) < 4 {
+		rep.NextSteps = append(rep.NextSteps, fmt.Sprintf(`get_improvement_brief {"server_id": %q}`, rep.Server.ID))
 	}
 }
 
