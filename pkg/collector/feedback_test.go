@@ -42,7 +42,7 @@ func TestToFeedbackRow(t *testing.T) {
 
 	bad := map[string]*collectorv1.Feedback{
 		"no id":       {Rating: collectorv1.FeedbackRating_FEEDBACK_RATING_POSITIVE},
-		"no rating":   {FeedbackId: uuid.NewString()},
+		"no rating":   {FeedbackId: uuid.NewString()}, // and no outcome or answers
 		"bad event":   {FeedbackId: uuid.NewString(), Rating: collectorv1.FeedbackRating_FEEDBACK_RATING_POSITIVE, EventId: "nope"},
 		"too old":     {FeedbackId: uuid.NewString(), Rating: collectorv1.FeedbackRating_FEEDBACK_RATING_POSITIVE, TimeUnixNano: uint64(now.Add(-8 * 24 * time.Hour).UnixNano())},
 		"from future": {FeedbackId: uuid.NewString(), Rating: collectorv1.FeedbackRating_FEEDBACK_RATING_POSITIVE, TimeUnixNano: uint64(now.Add(2 * time.Hour).UnixNano())},

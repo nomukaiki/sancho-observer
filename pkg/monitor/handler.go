@@ -66,6 +66,10 @@ type Options struct {
 	// Limits enforces quotas on servers, tokens and retention. Nil: no quotas.
 	Limits Limits
 
+	// CompanionPolicy checks agent companion configurations before they are saved, for
+	// example to limit survey campaigns by plan (ADR 0016). Nil: only the engine's validation.
+	CompanionPolicy CompanionPolicy
+
 	// AccountLimits enforces quotas on the organizations users create and on invitations
 	// (members). Nil: no quotas.
 	AccountLimits account.Limits
@@ -82,7 +86,7 @@ type Options struct {
 	InvitationURL func(id uuid.UUID) string
 }
 
-// NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, LiveService,
+// NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, LiveService,
 // SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
@@ -103,6 +107,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewServerServiceHandler(NewServerService(o.Postgres, o.ClickHouse, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(NewAnalyticsService(o.ClickHouse), opts...))
 	mux.Handle(monitorv1connect.NewSignalsServiceHandler(NewSignalsService(o.ClickHouse), opts...))
+	mux.Handle(monitorv1connect.NewCompanionServiceHandler(NewCompanionService(o.Postgres, o.ClickHouse, o.CompanionPolicy), opts...))
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))

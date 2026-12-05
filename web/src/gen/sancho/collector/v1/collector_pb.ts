@@ -18,6 +18,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { CompanionConfig } from "../../companion/v1/companion_pb";
+import { file_sancho_companion_v1_companion } from "../../companion/v1/companion_pb";
 import type { CallStatus, ClientInfo, Transport } from "../../mcp/v1/mcp_pb";
 import { file_sancho_mcp_v1_mcp } from "../../mcp/v1/mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -26,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/collector/v1/collector.proto.
  */
 export const file_sancho_collector_v1_collector: GenFile = /*@__PURE__*/
-  fileDesc("CiNzYW5jaG8vY29sbGVjdG9yL3YxL2NvbGxlY3Rvci5wcm90bxITc2FuY2hvLmNvbGxlY3Rvci52MSKnAQoNRXhwb3J0UmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLQoGZXZlbnRzGAIgAygLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudBI2CghjYXRhbG9ncxgDIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1NuYXBzaG90InoKDkV4cG9ydFJlc3BvbnNlEhcKD2FjY2VwdGVkX2V2ZW50cxgBIAEoDRI7Cg9yZWplY3RlZF9ldmVudHMYAiADKAsyIi5zYW5jaG8uY29sbGVjdG9yLnYxLlJlamVjdGVkRXZlbnQSEgoKYmFja29mZl9tcxgDIAEoDSIxCg1SZWplY3RlZEV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSL/AQoIUmVzb3VyY2USEAoIc2RrX25hbWUYASABKAkSEwoLc2RrX3ZlcnNpb24YAiABKAkSFAoMc2RrX2xhbmd1YWdlGAMgASgJEhMKC3NlcnZlcl9uYW1lGAQgASgJEhYKDnNlcnZlcl92ZXJzaW9uGAUgASgJEhMKC2luc3RhbmNlX2lkGAYgASgJEkEKCmF0dHJpYnV0ZXMYByADKAsyLS5zYW5jaG8uY29sbGVjdG9yLnYxLlJlc291cmNlLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASL/BgoITWNwRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSHAoUc3RhcnRfdGltZV91bml4X25hbm8YAiABKAYSEwoLZHVyYXRpb25fdXMYAyABKAQSDgoGbWV0aG9kGAQgASgJEg4KBnRhcmdldBgFIAEoCRIpCgZzdGF0dXMYBiABKA4yGS5zYW5jaG8ubWNwLnYxLkNhbGxTdGF0dXMSFwoKZXJyb3JfY29kZRgHIAEoBUgAiAEBEhUKDWVycm9yX21lc3NhZ2UYCCABKAkSKQoGY2xpZW50GAkgASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhgKEHByb3RvY29sX3ZlcnNpb24YCiABKAkSKwoJdHJhbnNwb3J0GAsgASgOMhguc2FuY2hvLm1jcC52MS5UcmFuc3BvcnQSEAoIdHJhY2VfaWQYDCABKAkSDwoHc3Bhbl9pZBgNIAEoCRIWCg5wYXJlbnRfc3Bhbl9pZBgOIAEoCRITCgtzZXNzaW9uX2tleRgPIAEoCRIaChJqc29ucnBjX3JlcXVlc3RfaWQYECABKAkSFQoNcmVxdWVzdF9ieXRlcxgRIAEoDRIWCg5yZXNwb25zZV9ieXRlcxgSIAEoDRJBCgphdHRyaWJ1dGVzGBMgAygLMi0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudC5BdHRyaWJ1dGVzRW50cnkSMgoHcGF5bG9hZBgUIAEoCzIcLnNhbmNoby5jb2xsZWN0b3IudjEuUGF5bG9hZEgBiAEBEhIKCnVzZXJfYWdlbnQYFSABKAkSDwoHdXNlcl9pZBgWIAEoCRISCgphY2NvdW50X2lkGBcgASgJEjkKBnRyYWl0cxgYIAMoCzIpLnNhbmNoby5jb2xsZWN0b3IudjEuTWNwRXZlbnQuVHJhaXRzRW50cnkSGwoTY2xpZW50X2NhcGFiaWxpdGllcxgZIAMoCRIhChljbGllbnRfY2FwYWJpbGl0aWVzX2tub3duGBogASgIGjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGi0KC1RyYWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCDQoLX2Vycm9yX2NvZGVCCgoIX3BheWxvYWQiSQoHUGF5bG9hZBIWCg5hcmd1bWVudHNfanNvbhgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCgl0cnVuY2F0ZWQYAyABKAgi1gEKD0NhdGFsb2dTbmFwc2hvdBIWCg50aW1lX3VuaXhfbmFubxgBIAEoBhIMCgRoYXNoGAIgASgJEi8KBXRvb2xzGAMgAygLMiAuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nVG9vbBIzCgdwcm9tcHRzGAQgAygLMiIuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nUHJvbXB0EjcKCXJlc291cmNlcxgFIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1Jlc291cmNlInYKC0NhdGFsb2dUb29sEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSGQoRaW5wdXRfc2NoZW1hX2pzb24YBCABKAkSGgoSb3V0cHV0X3NjaGVtYV9qc29uGAUgASgJIkEKDUNhdGFsb2dQcm9tcHQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSJpCg9DYXRhbG9nUmVzb3VyY2USCwoDdXJpGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEQoJbWltZV90eXBlGAQgASgJEhMKC2lzX3RlbXBsYXRlGAUgASgIInkKFUV4cG9ydEZlZWRiYWNrUmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLwoIZmVlZGJhY2sYAiADKAsyHS5zYW5jaG8uY29sbGVjdG9yLnYxLkZlZWRiYWNrIoYBChZFeHBvcnRGZWVkYmFja1Jlc3BvbnNlEhkKEWFjY2VwdGVkX2ZlZWRiYWNrGAEgASgNEj0KEXJlamVjdGVkX2ZlZWRiYWNrGAIgAygLMiIuc2FuY2hvLmNvbGxlY3Rvci52MS5SZWplY3RlZEV2ZW50EhIKCmJhY2tvZmZfbXMYAyABKA0ixQIKCEZlZWRiYWNrEhMKC2ZlZWRiYWNrX2lkGAEgASgJEhYKDnRpbWVfdW5peF9uYW5vGAIgASgGEhAKCGV2ZW50X2lkGAMgASgJEhoKEmpzb25ycGNfcmVxdWVzdF9pZBgEIAEoCRITCgtzZXNzaW9uX2tleRgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSMwoGcmF0aW5nGAcgASgOMiMuc2FuY2hvLmNvbGxlY3Rvci52MS5GZWVkYmFja1JhdGluZxIOCgZyZWFzb24YCCABKAkSQQoKYXR0cmlidXRlcxgJIAMoCzItLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2suQXR0cmlidXRlc0VudHJ5GjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBKm0KDkZlZWRiYWNrUmF0aW5nEh8KG0ZFRURCQUNLX1JBVElOR19VTlNQRUNJRklFRBAAEhwKGEZFRURCQUNLX1JBVElOR19QT1NJVElWRRABEhwKGEZFRURCQUNLX1JBVElOR19ORUdBVElWRRACMtQBChBDb2xsZWN0b3JTZXJ2aWNlElMKBkV4cG9ydBIiLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0UmVxdWVzdBojLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0UmVzcG9uc2UiABJrCg5FeHBvcnRGZWVkYmFjaxIqLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0RmVlZGJhY2tSZXF1ZXN0Gisuc2FuY2hvLmNvbGxlY3Rvci52MS5FeHBvcnRGZWVkYmFja1Jlc3BvbnNlIgBCTVpLZ2l0aHViLmNvbS9ub211a2Fpa2kvc2FuY2hvLW9ic2VydmVyL2dlbi9nby9zYW5jaG8vY29sbGVjdG9yL3YxO2NvbGxlY3RvcnYxYgZwcm90bzM", [file_sancho_mcp_v1_mcp]);
+  fileDesc("CiNzYW5jaG8vY29sbGVjdG9yL3YxL2NvbGxlY3Rvci5wcm90bxITc2FuY2hvLmNvbGxlY3Rvci52MSKnAQoNRXhwb3J0UmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLQoGZXZlbnRzGAIgAygLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudBI2CghjYXRhbG9ncxgDIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1NuYXBzaG90InoKDkV4cG9ydFJlc3BvbnNlEhcKD2FjY2VwdGVkX2V2ZW50cxgBIAEoDRI7Cg9yZWplY3RlZF9ldmVudHMYAiADKAsyIi5zYW5jaG8uY29sbGVjdG9yLnYxLlJlamVjdGVkRXZlbnQSEgoKYmFja29mZl9tcxgDIAEoDSIxCg1SZWplY3RlZEV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSL/AQoIUmVzb3VyY2USEAoIc2RrX25hbWUYASABKAkSEwoLc2RrX3ZlcnNpb24YAiABKAkSFAoMc2RrX2xhbmd1YWdlGAMgASgJEhMKC3NlcnZlcl9uYW1lGAQgASgJEhYKDnNlcnZlcl92ZXJzaW9uGAUgASgJEhMKC2luc3RhbmNlX2lkGAYgASgJEkEKCmF0dHJpYnV0ZXMYByADKAsyLS5zYW5jaG8uY29sbGVjdG9yLnYxLlJlc291cmNlLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASL/BgoITWNwRXZlbnQSEAoIZXZlbnRfaWQYASABKAkSHAoUc3RhcnRfdGltZV91bml4X25hbm8YAiABKAYSEwoLZHVyYXRpb25fdXMYAyABKAQSDgoGbWV0aG9kGAQgASgJEg4KBnRhcmdldBgFIAEoCRIpCgZzdGF0dXMYBiABKA4yGS5zYW5jaG8ubWNwLnYxLkNhbGxTdGF0dXMSFwoKZXJyb3JfY29kZRgHIAEoBUgAiAEBEhUKDWVycm9yX21lc3NhZ2UYCCABKAkSKQoGY2xpZW50GAkgASgLMhkuc2FuY2hvLm1jcC52MS5DbGllbnRJbmZvEhgKEHByb3RvY29sX3ZlcnNpb24YCiABKAkSKwoJdHJhbnNwb3J0GAsgASgOMhguc2FuY2hvLm1jcC52MS5UcmFuc3BvcnQSEAoIdHJhY2VfaWQYDCABKAkSDwoHc3Bhbl9pZBgNIAEoCRIWCg5wYXJlbnRfc3Bhbl9pZBgOIAEoCRITCgtzZXNzaW9uX2tleRgPIAEoCRIaChJqc29ucnBjX3JlcXVlc3RfaWQYECABKAkSFQoNcmVxdWVzdF9ieXRlcxgRIAEoDRIWCg5yZXNwb25zZV9ieXRlcxgSIAEoDRJBCgphdHRyaWJ1dGVzGBMgAygLMi0uc2FuY2hvLmNvbGxlY3Rvci52MS5NY3BFdmVudC5BdHRyaWJ1dGVzRW50cnkSMgoHcGF5bG9hZBgUIAEoCzIcLnNhbmNoby5jb2xsZWN0b3IudjEuUGF5bG9hZEgBiAEBEhIKCnVzZXJfYWdlbnQYFSABKAkSDwoHdXNlcl9pZBgWIAEoCRISCgphY2NvdW50X2lkGBcgASgJEjkKBnRyYWl0cxgYIAMoCzIpLnNhbmNoby5jb2xsZWN0b3IudjEuTWNwRXZlbnQuVHJhaXRzRW50cnkSGwoTY2xpZW50X2NhcGFiaWxpdGllcxgZIAMoCRIhChljbGllbnRfY2FwYWJpbGl0aWVzX2tub3duGBogASgIGjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGi0KC1RyYWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCDQoLX2Vycm9yX2NvZGVCCgoIX3BheWxvYWQiSQoHUGF5bG9hZBIWCg5hcmd1bWVudHNfanNvbhgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCgl0cnVuY2F0ZWQYAyABKAgi1gEKD0NhdGFsb2dTbmFwc2hvdBIWCg50aW1lX3VuaXhfbmFubxgBIAEoBhIMCgRoYXNoGAIgASgJEi8KBXRvb2xzGAMgAygLMiAuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nVG9vbBIzCgdwcm9tcHRzGAQgAygLMiIuc2FuY2hvLmNvbGxlY3Rvci52MS5DYXRhbG9nUHJvbXB0EjcKCXJlc291cmNlcxgFIAMoCzIkLnNhbmNoby5jb2xsZWN0b3IudjEuQ2F0YWxvZ1Jlc291cmNlInYKC0NhdGFsb2dUb29sEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSGQoRaW5wdXRfc2NoZW1hX2pzb24YBCABKAkSGgoSb3V0cHV0X3NjaGVtYV9qc29uGAUgASgJIkEKDUNhdGFsb2dQcm9tcHQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSJpCg9DYXRhbG9nUmVzb3VyY2USCwoDdXJpGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEQoJbWltZV90eXBlGAQgASgJEhMKC2lzX3RlbXBsYXRlGAUgASgIInkKFUV4cG9ydEZlZWRiYWNrUmVxdWVzdBIvCghyZXNvdXJjZRgBIAEoCzIdLnNhbmNoby5jb2xsZWN0b3IudjEuUmVzb3VyY2USLwoIZmVlZGJhY2sYAiADKAsyHS5zYW5jaG8uY29sbGVjdG9yLnYxLkZlZWRiYWNrIoYBChZFeHBvcnRGZWVkYmFja1Jlc3BvbnNlEhkKEWFjY2VwdGVkX2ZlZWRiYWNrGAEgASgNEj0KEXJlamVjdGVkX2ZlZWRiYWNrGAIgAygLMiIuc2FuY2hvLmNvbGxlY3Rvci52MS5SZWplY3RlZEV2ZW50EhIKCmJhY2tvZmZfbXMYAyABKA0i0AQKCEZlZWRiYWNrEhMKC2ZlZWRiYWNrX2lkGAEgASgJEhYKDnRpbWVfdW5peF9uYW5vGAIgASgGEhAKCGV2ZW50X2lkGAMgASgJEhoKEmpzb25ycGNfcmVxdWVzdF9pZBgEIAEoCRITCgtzZXNzaW9uX2tleRgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSMwoGcmF0aW5nGAcgASgOMiMuc2FuY2hvLmNvbGxlY3Rvci52MS5GZWVkYmFja1JhdGluZxIOCgZyZWFzb24YCCABKAkSQQoKYXR0cmlidXRlcxgJIAMoCzItLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2suQXR0cmlidXRlc0VudHJ5EjMKBnNvdXJjZRgKIAEoDjIjLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2tTb3VyY2USEwoLY2FtcGFpZ25faWQYCyABKAkSNAoHYW5zd2VycxgMIAMoCzIjLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2tBbnN3ZXISFAoMY2F0YWxvZ19oYXNoGA0gASgJEhEKCXRvb2xfaGFzaBgOIAEoCRIpCgZjbGllbnQYDyABKAsyGS5zYW5jaG8ubWNwLnYxLkNsaWVudEluZm8SNQoHb3V0Y29tZRgQIAEoDjIkLnNhbmNoby5jb2xsZWN0b3IudjEuRmVlZGJhY2tPdXRjb21lGjEKD0F0dHJpYnV0ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkoKDkZlZWRiYWNrQW5zd2VyEgsKA2tleRgBIAEoCRIOCgZjaG9pY2UYAiABKAkSDAoEdGV4dBgDIAEoCRINCgV0b29scxgEIAMoCSJkChlHZXRDb21wYW5pb25Db25maWdSZXF1ZXN0Ei8KCHJlc291cmNlGAEgASgLMh0uc2FuY2hvLmNvbGxlY3Rvci52MS5SZXNvdXJjZRIWCg5rbm93bl9yZXZpc2lvbhgCIAEoBCKRAQoaR2V0Q29tcGFuaW9uQ29uZmlnUmVzcG9uc2USFAoMbm90X21vZGlmaWVkGAEgASgIEhAKCHJldmlzaW9uGAIgASgEEjQKBmNvbmZpZxgDIAEoCzIkLnNhbmNoby5jb21wYW5pb24udjEuQ29tcGFuaW9uQ29uZmlnEhUKDXBvbGxfYWZ0ZXJfbXMYBCABKA0qbQoORmVlZGJhY2tSYXRpbmcSHwobRkVFREJBQ0tfUkFUSU5HX1VOU1BFQ0lGSUVEEAASHAoYRkVFREJBQ0tfUkFUSU5HX1BPU0lUSVZFEAESHAoYRkVFREJBQ0tfUkFUSU5HX05FR0FUSVZFEAIqtgEKDkZlZWRiYWNrU291cmNlEh8KG0ZFRURCQUNLX1NPVVJDRV9VTlNQRUNJRklFRBAAEhsKF0ZFRURCQUNLX1NPVVJDRV9TREtfQVBJEAESHgoaRkVFREJBQ0tfU09VUkNFX0FHRU5UX1RPT0wQAhIjCh9GRUVEQkFDS19TT1VSQ0VfQUdFTlRfRk9MTE9XX1VQEAMSIQodRkVFREJBQ0tfU09VUkNFX0FHRU5UX0RFQlJJRUYQBCq2AQoPRmVlZGJhY2tPdXRjb21lEiAKHEZFRURCQUNLX09VVENPTUVfVU5TUEVDSUZJRUQQABIbChdGRUVEQkFDS19PVVRDT01FX1VTRUZVTBABEiIKHkZFRURCQUNLX09VVENPTUVfUEFSVExZX1VTRUZVTBACEh8KG0ZFRURCQUNLX09VVENPTUVfTk9UX1VTRUZVTBADEh8KG0ZFRURCQUNLX09VVENPTUVfV1JPTkdfVE9PTBAEMs0CChBDb2xsZWN0b3JTZXJ2aWNlElMKBkV4cG9ydBIiLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0UmVxdWVzdBojLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0UmVzcG9uc2UiABJrCg5FeHBvcnRGZWVkYmFjaxIqLnNhbmNoby5jb2xsZWN0b3IudjEuRXhwb3J0RmVlZGJhY2tSZXF1ZXN0Gisuc2FuY2hvLmNvbGxlY3Rvci52MS5FeHBvcnRGZWVkYmFja1Jlc3BvbnNlIgASdwoSR2V0Q29tcGFuaW9uQ29uZmlnEi4uc2FuY2hvLmNvbGxlY3Rvci52MS5HZXRDb21wYW5pb25Db25maWdSZXF1ZXN0Gi8uc2FuY2hvLmNvbGxlY3Rvci52MS5HZXRDb21wYW5pb25Db25maWdSZXNwb25zZSIAQk1aS2dpdGh1Yi5jb20vbm9tdWthaWtpL3NhbmNoby1vYnNlcnZlci9nZW4vZ28vc2FuY2hvL2NvbGxlY3Rvci92MTtjb2xsZWN0b3J2MWIGcHJvdG8z", [file_sancho_companion_v1_companion, file_sancho_mcp_v1_mcp]);
 
 /**
  * @generated from message sancho.collector.v1.ExportRequest
@@ -672,6 +674,57 @@ export type Feedback = Message<"sancho.collector.v1.Feedback"> & {
    * @generated from field: map<string, string> attributes = 9;
    */
   attributes: { [key: string]: string };
+
+  /**
+   * Who gave the feedback (ADR 0016). Unspecified = the server author's code (SDK_API).
+   *
+   * @generated from field: sancho.collector.v1.FeedbackSource source = 10;
+   */
+  source: FeedbackSource;
+
+  /**
+   * Survey campaign that asked, if any.
+   *
+   * @generated from field: string campaign_id = 11;
+   */
+  campaignId: string;
+
+  /**
+   * Structured survey answers (built-in keys: data_fit, used_instead, missing, goal,
+   * error_actionable, task_complete, comment; plus custom question keys).
+   *
+   * @generated from field: repeated sancho.collector.v1.FeedbackAnswer answers = 12;
+   */
+  answers: FeedbackAnswer[];
+
+  /**
+   * Hash of the catalog the SDK advertised when the rated call happened.
+   *
+   * @generated from field: string catalog_hash = 13;
+   */
+  catalogHash: string;
+
+  /**
+   * Hash of the rated tool's definition (name, title, description, schemas).
+   *
+   * @generated from field: string tool_hash = 14;
+   */
+  toolHash: string;
+
+  /**
+   * Client (agent) that answered, when known.
+   *
+   * @generated from field: sancho.mcp.v1.ClientInfo client = 15;
+   */
+  client?: ClientInfo | undefined;
+
+  /**
+   * The agent's verdict on the rated call. When set, rating may be left unspecified; the
+   * collector derives it (useful: positive; not_useful, wrong_tool: negative).
+   *
+   * @generated from field: sancho.collector.v1.FeedbackOutcome outcome = 16;
+   */
+  outcome: FeedbackOutcome;
 };
 
 /**
@@ -680,6 +733,113 @@ export type Feedback = Message<"sancho.collector.v1.Feedback"> & {
  */
 export const FeedbackSchema: GenMessage<Feedback> = /*@__PURE__*/
   messageDesc(file_sancho_collector_v1_collector, 12);
+
+/**
+ * @generated from message sancho.collector.v1.FeedbackAnswer
+ */
+export type FeedbackAnswer = Message<"sancho.collector.v1.FeedbackAnswer"> & {
+  /**
+   * Question key, e.g. "data_fit" or a custom key.
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Chosen option ("too_much", "yes", ...), for choice and yes/no questions.
+   *
+   * @generated from field: string choice = 2;
+   */
+  choice: string;
+
+  /**
+   * Free text (max 500 bytes).
+   *
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * Tool names, for used_instead.
+   *
+   * @generated from field: repeated string tools = 4;
+   */
+  tools: string[];
+};
+
+/**
+ * Describes the message sancho.collector.v1.FeedbackAnswer.
+ * Use `create(FeedbackAnswerSchema)` to create a new message.
+ */
+export const FeedbackAnswerSchema: GenMessage<FeedbackAnswer> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 13);
+
+/**
+ * @generated from message sancho.collector.v1.GetCompanionConfigRequest
+ */
+export type GetCompanionConfigRequest = Message<"sancho.collector.v1.GetCompanionConfigRequest"> & {
+  /**
+   * Describes the SDK process; server_version selects the campaigns that apply.
+   *
+   * @generated from field: sancho.collector.v1.Resource resource = 1;
+   */
+  resource?: Resource | undefined;
+
+  /**
+   * Revision the SDK already has; 0 = none.
+   *
+   * @generated from field: uint64 known_revision = 2;
+   */
+  knownRevision: bigint;
+};
+
+/**
+ * Describes the message sancho.collector.v1.GetCompanionConfigRequest.
+ * Use `create(GetCompanionConfigRequestSchema)` to create a new message.
+ */
+export const GetCompanionConfigRequestSchema: GenMessage<GetCompanionConfigRequest> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 14);
+
+/**
+ * @generated from message sancho.collector.v1.GetCompanionConfigResponse
+ */
+export type GetCompanionConfigResponse = Message<"sancho.collector.v1.GetCompanionConfigResponse"> & {
+  /**
+   * True when known_revision is current; config is then unset.
+   *
+   * @generated from field: bool not_modified = 1;
+   */
+  notModified: boolean;
+
+  /**
+   * Revision of the stored configuration; 0 = defaults (nothing stored).
+   *
+   * @generated from field: uint64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * Effective configuration for the caller: campaigns that are disabled, ended or for other
+   * server versions are left out.
+   *
+   * @generated from field: sancho.companion.v1.CompanionConfig config = 3;
+   */
+  config?: CompanionConfig | undefined;
+
+  /**
+   * When to poll again, in milliseconds.
+   *
+   * @generated from field: uint32 poll_after_ms = 4;
+   */
+  pollAfterMs: number;
+};
+
+/**
+ * Describes the message sancho.collector.v1.GetCompanionConfigResponse.
+ * Use `create(GetCompanionConfigResponseSchema)` to create a new message.
+ */
+export const GetCompanionConfigResponseSchema: GenMessage<GetCompanionConfigResponse> = /*@__PURE__*/
+  messageDesc(file_sancho_collector_v1_collector, 15);
 
 /**
  * Rating of a call's outcome.
@@ -708,6 +868,88 @@ export enum FeedbackRating {
  */
 export const FeedbackRatingSchema: GenEnum<FeedbackRating> = /*@__PURE__*/
   enumDesc(file_sancho_collector_v1_collector, 0);
+
+/**
+ * @generated from enum sancho.collector.v1.FeedbackSource
+ */
+export enum FeedbackSource {
+  /**
+   * @generated from enum value: FEEDBACK_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * feedback() called by the server author's code (ADR 0015).
+   *
+   * @generated from enum value: FEEDBACK_SOURCE_SDK_API = 1;
+   */
+  SDK_API = 1,
+
+  /**
+   * The agent called the companion's feedback tool on its own.
+   *
+   * @generated from enum value: FEEDBACK_SOURCE_AGENT_TOOL = 2;
+   */
+  AGENT_TOOL = 2,
+
+  /**
+   * The agent answered a follow-up ask appended to a tool result.
+   *
+   * @generated from enum value: FEEDBACK_SOURCE_AGENT_FOLLOW_UP = 3;
+   */
+  AGENT_FOLLOW_UP = 3,
+
+  /**
+   * The agent answered a task debrief.
+   *
+   * @generated from enum value: FEEDBACK_SOURCE_AGENT_DEBRIEF = 4;
+   */
+  AGENT_DEBRIEF = 4,
+}
+
+/**
+ * Describes the enum sancho.collector.v1.FeedbackSource.
+ */
+export const FeedbackSourceSchema: GenEnum<FeedbackSource> = /*@__PURE__*/
+  enumDesc(file_sancho_collector_v1_collector, 1);
+
+/**
+ * @generated from enum sancho.collector.v1.FeedbackOutcome
+ */
+export enum FeedbackOutcome {
+  /**
+   * @generated from enum value: FEEDBACK_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FEEDBACK_OUTCOME_USEFUL = 1;
+   */
+  USEFUL = 1,
+
+  /**
+   * @generated from enum value: FEEDBACK_OUTCOME_PARTLY_USEFUL = 2;
+   */
+  PARTLY_USEFUL = 2,
+
+  /**
+   * @generated from enum value: FEEDBACK_OUTCOME_NOT_USEFUL = 3;
+   */
+  NOT_USEFUL = 3,
+
+  /**
+   * The agent should have used another tool.
+   *
+   * @generated from enum value: FEEDBACK_OUTCOME_WRONG_TOOL = 4;
+   */
+  WRONG_TOOL = 4,
+}
+
+/**
+ * Describes the enum sancho.collector.v1.FeedbackOutcome.
+ */
+export const FeedbackOutcomeSchema: GenEnum<FeedbackOutcome> = /*@__PURE__*/
+  enumDesc(file_sancho_collector_v1_collector, 2);
 
 /**
  * @generated from service sancho.collector.v1.CollectorService
@@ -740,6 +982,17 @@ export const CollectorService: GenService<{
     methodKind: "unary";
     input: typeof ExportFeedbackRequestSchema;
     output: typeof ExportFeedbackResponseSchema;
+  },
+  /**
+   * Returns the companion configuration of the token's MCP server (ADR 0016), filtered for
+   * the caller's server version. SDKs poll it; collection never depends on it.
+   *
+   * @generated from rpc sancho.collector.v1.CollectorService.GetCompanionConfig
+   */
+  getCompanionConfig: {
+    methodKind: "unary";
+    input: typeof GetCompanionConfigRequestSchema;
+    output: typeof GetCompanionConfigResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sancho_collector_v1_collector, 0);

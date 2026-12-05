@@ -18,7 +18,9 @@ const MaxFeedbackPerBatch = 1000
 
 const insertFeedback = `INSERT INTO feedback (
 	server_id, feedback_id, timestamp, event_id, jsonrpc_request_id, session_key, target, rating, reason,
-	attributes, sdk_name, sdk_version, server_version, instance_id, retention_days)`
+	attributes, sdk_name, sdk_version, server_version, instance_id, retention_days,
+	source, outcome, campaign_id, answer_keys, answer_choices, answer_texts, used_instead,
+	catalog_hash, tool_hash, client_name, client_version)`
 
 // Feedback ratings as stored.
 const (
@@ -37,6 +39,19 @@ type FeedbackRow struct {
 	Rating           string
 	Reason           string
 	Attributes       map[string]string
+
+	// Agent survey fields (ADR 0016).
+	Source        string
+	Outcome       string
+	CampaignID    string
+	AnswerKeys    []string
+	AnswerChoices []string
+	AnswerTexts   []string
+	UsedInstead   []string
+	CatalogHash   string
+	ToolHash      string
+	ClientName    string
+	ClientVersion string
 }
 
 // ToFeedbackRow validates and normalizes one feedback item. Oversize fields are truncated.
@@ -45,6 +60,7 @@ func ToFeedbackRow(f *collectorv1.Feedback, now time.Time) (FeedbackRow, error) 
 	if err != nil {
 		return FeedbackRow{}, errors.New("feedback_id must be a UUID")
 	}
+	outcome := outcomeNames[f.GetOutcome()]
 	var rating string
 	switch f.GetRating() {
 	case collectorv1.FeedbackRating_FEEDBACK_RATING_POSITIVE:
@@ -52,7 +68,10 @@ func ToFeedbackRow(f *collectorv1.Feedback, now time.Time) (FeedbackRow, error) 
 	case collectorv1.FeedbackRating_FEEDBACK_RATING_NEGATIVE:
 		rating = RatingNegative
 	default:
-		return FeedbackRow{}, errors.New("rating is required")
+		rating = outcomeRating[f.GetOutcome()]
+		if outcome == "" && len(f.GetAnswers()) == 0 {
+			return FeedbackRow{}, errors.New("rating, outcome or answers are required")
+		}
 	}
 	ts := now.UTC()
 	if f.GetTimeUnixNano() != 0 {
@@ -70,6 +89,19 @@ func ToFeedbackRow(f *collectorv1.Feedback, now time.Time) (FeedbackRow, error) 
 		Rating:           rating,
 		Reason:           trunc(strings.TrimSpace(f.GetReason()), maxErrorLen),
 		Attributes:       Attributes(f.GetAttributes()),
+		Source:           sourceNames[f.GetSource()],
+		Outcome:          outcome,
+		CampaignID:       trunc(f.GetCampaignId(), 64),
+		CatalogHash:      trunc(f.GetCatalogHash(), 128),
+		ToolHash:         trunc(f.GetToolHash(), 128),
+		ClientName:       trunc(f.GetClient().GetName(), maxShortLen),
+		ClientVersion:    trunc(f.GetClient().GetVersion(), maxShortLen),
+	}
+	if r.Source != SourceSDKAPI {
+		r.Reason = RedactText(r.Reason)
+	}
+	if err := r.addAnswers(f.GetAnswers()); err != nil {
+		return FeedbackRow{}, err
 	}
 	if ev := f.GetEventId(); ev != "" {
 		if r.EventID, err = uuid.Parse(ev); err != nil {
@@ -124,6 +156,8 @@ func (s *Service) writeFeedback(ctx context.Context, serverID uuid.UUID, ident I
 			serverID, r.FeedbackID, r.Timestamp, r.EventID, r.JSONRPCRequestID, r.SessionKey, r.Target, r.Rating, r.Reason,
 			r.Attributes, trunc(res.GetSdkName(), maxShortLen), trunc(res.GetSdkVersion(), maxShortLen),
 			trunc(res.GetServerVersion(), maxShortLen), trunc(res.GetInstanceId(), maxShortLen), ident.EventRetentionDays,
+			r.Source, r.Outcome, r.CampaignID, r.AnswerKeys, r.AnswerChoices, r.AnswerTexts, r.UsedInstead,
+			r.CatalogHash, r.ToolHash, r.ClientName, r.ClientVersion,
 		); err != nil {
 			_ = batch.Abort()
 			return err

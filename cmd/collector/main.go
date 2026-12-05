@@ -3,9 +3,10 @@
 // Environment:
 //
 //	SANCHO_COLLECTOR_ADDR   listen address (default :8081)
-//	SANCHO_POSTGRES_URL     control-plane database (read-only use: ingest_tokens)
+//	SANCHO_POSTGRES_URL     control-plane database (read-only use: ingest_tokens, companion_configs)
 //	SANCHO_CLICKHOUSE_URL   event store
 //	SANCHO_MAX_BODY_BYTES   max request size (default 8 MiB)
+//	SANCHO_COMPANION_CACHE_TTL  how long companion configurations are cached (default 30s)
 package main
 
 import (
@@ -50,7 +51,8 @@ func main() {
 	verifier := collector.NewTokenVerifier(pg,
 		config.Duration("SANCHO_TOKEN_CACHE_TTL", 60*time.Second),
 		config.Duration("SANCHO_TOKEN_NEGATIVE_CACHE_TTL", 10*time.Second))
-	svc := collector.NewService(verifier, ch, log)
+	svc := collector.NewService(verifier, ch, log).
+		WithCompanionConfigs(collector.NewPostgresCompanionConfigs(pg, config.Duration("SANCHO_COMPANION_CACHE_TTL", 30*time.Second)))
 
 	maxBody := config.Int("SANCHO_MAX_BODY_BYTES", 8<<20)
 	mux := http.NewServeMux()

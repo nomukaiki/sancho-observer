@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+// Per-server configuration of the Sancho agent companion (ADR 0016): what the SDK collects
+// and how it asks agents for feedback.
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/companion/v1/companion.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+service CompanionService {
+  // Returns the stored configuration (defaults when none) and which revisions the server's
+  // SDK instances report.
+  rpc GetCompanionConfig(GetCompanionConfigRequest) returns (GetCompanionConfigResponse) {}
+  // Replaces the configuration. `revision` must equal the stored revision (0 when none is
+  // stored yet); a stale one fails with ABORTED.
+  rpc UpdateCompanionConfig(UpdateCompanionConfigRequest) returns (UpdateCompanionConfigResponse) {}
+}
+
+message GetCompanionConfigRequest {
+  string server_id = 1;
+}
+
+message CompanionInstances {
+  // Revision the SDK instances applied, from their resource attributes.
+  uint64 revision = 1;
+  // Distinct SDK instances seen in the last hour with this revision.
+  uint64 instances = 2;
+  // What the code's ceiling prevented, e.g. ["capture_payloads"].
+  repeated string ceiling = 3;
+}
+
+message GetCompanionConfigResponse {
+  sancho.companion.v1.CompanionConfig config = 1;
+  // 0 when nothing is stored (defaults).
+  uint64 revision = 2;
+  google.protobuf.Timestamp updated_time = 3;
+  // Email or name of who saved it last.
+  string updated_by = 4;
+  // SDK instances of the last hour, by applied revision. Instances of SDKs without companion
+  // support report revision 0.
+  repeated CompanionInstances instances = 5;
+}
+
+message UpdateCompanionConfigRequest {
+  string server_id = 1;
+  sancho.companion.v1.CompanionConfig config = 2;
+  // The revision this update replaces.
+  uint64 revision = 3;
+}
+
+message UpdateCompanionConfigResponse {
+  sancho.companion.v1.CompanionConfig config = 1;
+  uint64 revision = 2;
+}
