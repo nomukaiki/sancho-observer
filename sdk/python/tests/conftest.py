@@ -21,6 +21,8 @@ SANCHO_ENV = (
     "SANCHO_CAPTURE_PAYLOADS",
     "SANCHO_DEBUG",
     "SANCHO_IDENTITY_SALT",
+    "SANCHO_REMOTE_CONFIG",
+    "SANCHO_SURVEYS",
 )
 
 
@@ -40,6 +42,10 @@ class FakeCollector:
     requests: list[Received] = field(default_factory=list)
     responses: list[tuple[int, dict[str, Any], dict[str, str]]] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Agent companion settings requests, kept apart from exports. Without ``config`` the
+    #: collector answers 404 (no settings), which stops the SDK from polling.
+    config_requests: list[Received] = field(default_factory=list)
+    config: dict[str, Any] | None = None
 
     def respond(
         self, status: int, body: dict[str, Any] | None = None, headers: dict[str, str] | None = None
@@ -81,6 +87,21 @@ def collector() -> Iterator[FakeCollector]:
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == _client.COMPANION_PATH:
+                with state.lock:
+                    state.config_requests.append(
+                        Received(
+                            self.path, {k.lower(): v for k, v in self.headers.items()}, body, time.monotonic()
+                        )
+                    )
+                    config = state.config
+                raw = json.dumps(config if config is not None else {"code": "unimplemented"}).encode()
+                self.send_response(200 if config is not None else 404)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             with state.lock:
                 state.requests.append(
                     Received(

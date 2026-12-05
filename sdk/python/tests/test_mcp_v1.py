@@ -367,3 +367,52 @@ def test_current_event_id_and_feedback(collector: FakeCollector) -> None:
         "FEEDBACK_RATING_POSITIVE",
     )
     assert item["sessionKey"] == calls["answer"]["sessionKey"]
+
+
+# ------------------------------------------------------------------ agent companion (ADR 0016)
+
+
+def test_agent_companion_v1(collector: FakeCollector) -> None:
+    collector.config = {
+        "revision": "4",
+        "pollAfterMs": 300000,
+        "config": {
+            "surveys": {
+                "minCallsBetweenAsks": 1,
+                "campaigns": [{"id": "c1", "enabled": True, "followUp": True, "sampleRate": 0.2}],
+            }
+        },
+    }
+    mcp = build_server()
+    client = sancho_observer.instrument(mcp, token="t", endpoint=collector.url, flush_interval=60)
+    deadline = time.monotonic() + 5
+    while client.companion.revision != 4 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    client.surveys.random = lambda: 0.0
+    out: dict[str, Any] = {}
+
+    async def main() -> None:
+        async with create_connected_server_and_client_session(mcp._mcp_server, client_info=CLIENT) as s:
+            out["tools"] = [t.name for t in (await s.list_tools()).tools]
+            res = await s.call_tool("search_issues", {"query": "bug"})
+            out["texts"] = [c.text for c in res.content if isinstance(c, types.TextContent)]
+            ref = out["texts"][-1].split('call_ref "')[1][:35]
+            answer = await s.call_tool(
+                "report_tool_feedback", {"tool": "search_issues", "call_ref": ref, "outcome": "useful"}
+            )
+            out["answer"] = [c.text for c in answer.content if isinstance(c, types.TextContent)]
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    assert "report_tool_feedback" in out["tools"]
+    assert len(out["texts"]) == 2 and "and say whether it helped." in out["texts"][1]
+    assert out["answer"] == ["Thank you. Your feedback was sent to this server's developers."]
+    (fb,) = collector.feedback()
+    assert fb["source"] == "FEEDBACK_SOURCE_AGENT_FOLLOW_UP" and fb["campaignId"] == "c1"
+    (asked,) = [e for e in by_method(collector.events(), "tools/call") if e["target"] == "search_issues"]
+    assert asked["attributes"] == {"sancho.survey": "c1"}
+    # The injected tool does not reach the catalog snapshots.
+    assert all(
+        "report_tool_feedback" not in {t["name"] for t in c.get("tools", [])} for c in collector.catalogs()
+    )

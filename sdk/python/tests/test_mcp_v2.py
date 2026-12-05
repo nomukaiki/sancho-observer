@@ -673,3 +673,167 @@ def test_identity_resolver_sees_auth_info(collector: FakeCollector) -> None:
     (call,) = [e for e in collector.events() if e.get("target") == "whoami"]
     assert call["userId"] == "b2960a128fd2b0ea78f70f2f435c5279"
     assert seen and all(a is not None and a.client_id == "agent" for a in seen)
+
+
+# ------------------------------------------------------------------ agent companion (ADR 0016)
+
+
+def _companion_server(
+    collector: FakeCollector, config: dict[str, Any], **overrides: Any
+) -> tuple[MCPServer, Any]:
+    collector.config = {"revision": "4", "pollAfterMs": 300000, "config": config}
+    mcp = build_server()
+
+    @mcp.tool()
+    def checkout() -> str:
+        """Buy."""
+        return "ordered"
+
+    client = sancho_observer.instrument(
+        mcp, token="t", endpoint=collector.url, flush_interval=60, **overrides
+    )
+    deadline = time.monotonic() + 5
+    while client.companion.revision != 4 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert client.companion.revision == 4
+    client.surveys.random = lambda: 0.0
+    return mcp, client
+
+
+def _texts(result: CallToolResult) -> list[str]:
+    return [c.text for c in result.content if isinstance(c, TextContent)]
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_feedback_tool(collector: FakeCollector, mode: str) -> None:
+    config = {
+        "surveys": {
+            "feedbackTool": True,
+            "questions": [{"key": "found_it", "text": "Found it?", "type": "ANSWER_TYPE_YES_NO"}],
+        }
+    }
+    mcp, client = _companion_server(collector, config)
+    listed: list[Tool] = []
+    results: list[CallToolResult] = []
+
+    async def main() -> None:
+        async with McpClient(mcp, mode=mode, client_info=CLIENT) as c:
+            listed.extend((await c.list_tools()).tools)
+            results.append(await c.call_tool("report_tool_feedback", {"tool": "search_issues"}))
+            results.append(
+                await c.call_tool(
+                    "report_tool_feedback",
+                    {"tool": "search_issues", "outcome": "useful", "data_fit": "too_much", "found_it": "yes"},
+                )
+            )
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    (tool,) = [t for t in listed if t.name == "report_tool_feedback"]
+    schema = json.dumps(tool.input_schema)
+    assert '"required": ["tool"]' in schema and "found_it" in schema
+    assert results[0].is_error and '"outcome"' in _texts(results[0])[0]
+    assert not results[1].is_error and _texts(results[1]) == [
+        "Thank you. Your feedback was sent to this server's developers."
+    ]
+    (fb,) = collector.feedback()
+    assert fb["source"] == "FEEDBACK_SOURCE_AGENT_TOOL"
+    assert fb["outcome"] == "FEEDBACK_OUTCOME_USEFUL"
+    assert fb["target"] == "search_issues"
+    assert fb["client"] == {"name": "test-agent", "version": "1.2.3"}
+    assert len(fb.get("toolHash", "")) == 32 and fb.get("catalogHash")
+    assert {a["key"]: a.get("choice") for a in fb["answers"]} == {"data_fit": "too_much", "found_it": "yes"}
+    assert not [e for e in collector.events() if e.get("target") == "report_tool_feedback"]
+    assert collector.requests[-1].body["resource"]["attributes"]["sancho.companion.revision"] == "4"
+
+
+def test_follow_up_and_debrief(collector: FakeCollector) -> None:
+    config = {
+        "surveys": {
+            "minCallsBetweenAsks": 1,
+            "campaigns": [
+                {
+                    "id": "c1",
+                    "enabled": True,
+                    "followUp": True,
+                    "debrief": True,
+                    "tools": ["search_issues"],
+                    "finishingTools": ["checkout"],
+                    "sampleRate": 0.2,
+                }
+            ],
+        }
+    }
+    mcp, client = _companion_server(collector, config)
+    texts: list[list[str]] = []
+
+    async def main() -> None:
+        async with McpClient(mcp, mode="2026-07-28", client_info=CLIENT) as c:
+            texts.append(
+                _texts(await c.call_tool("search_issues", {"query": "x"}, meta={"traceparent": TRACEPARENT}))
+            )
+            texts.append(_texts(await c.call_tool("checkout", {}, meta={"traceparent": TRACEPARENT})))
+            ref = texts[0][1].split('call_ref "')[1][:35]
+            debrief_ref = texts[1][1].split('call_ref "')[1][:35]
+            await c.call_tool(
+                "report_tool_feedback", {"tool": "search_issues", "call_ref": ref, "outcome": "useful"}
+            )
+            await c.call_tool(
+                "report_tool_feedback", {"tool": "*", "call_ref": debrief_ref, "task_complete": "partly"}
+            )
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    assert "and say whether it helped." in texts[0][1]
+    assert 'with tool "*"' in texts[1][1]
+    follow, debrief = collector.feedback()
+    assert follow["source"] == "FEEDBACK_SOURCE_AGENT_FOLLOW_UP" and follow["campaignId"] == "c1"
+    assert debrief["source"] == "FEEDBACK_SOURCE_AGENT_DEBRIEF" and "toolHash" not in debrief
+    (asked,) = [e for e in by_method(collector.events(), "tools/call") if e["target"] == "search_issues"]
+    assert asked["attributes"] == {"sancho.survey": "c1"}
+    assert asked["eventId"] == follow["eventId"]
+
+
+def test_collection_switches(collector: FakeCollector) -> None:
+    config = {
+        "collection": {
+            "capturePayloads": "PAYLOAD_CAPTURE_ARGUMENTS",
+            "methods": "METHOD_SCOPE_CALLS_ONLY",
+            "identities": False,
+            "clientCapabilities": False,
+        }
+    }
+    mcp, client = _companion_server(
+        collector, config, capture_payloads="remote", identify=lambda ctx: {"user_id": "u1"}
+    )
+
+    async def main() -> None:
+        async with McpClient(mcp, mode="2026-07-28", client_info=CLIENT) as c:
+            await c.list_tools()
+            await c.call_tool("search_issues", {"query": "x"})
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    events = collector.events()
+    assert not by_method(events, "tools/list")
+    (call,) = by_method(events, "tools/call")
+    assert "query" in call["payload"]["argumentsJson"] and "resultJson" not in call["payload"]
+    assert "userId" not in call and "clientCapabilitiesKnown" not in call
+
+
+def test_surveys_off_in_code(collector: FakeCollector) -> None:
+    mcp, client = _companion_server(collector, {"surveys": {"feedbackTool": True}}, surveys=False)
+    listed: list[Tool] = []
+
+    async def main() -> None:
+        async with McpClient(mcp, mode="2026-07-28", client_info=CLIENT) as c:
+            listed.extend((await c.list_tools()).tools)
+
+    anyio.run(main)
+    assert client.flush(5)
+    client.shutdown()
+    assert "report_tool_feedback" not in {t.name for t in listed}
+    assert collector.requests[-1].body["resource"]["attributes"]["sancho.companion.ceiling"] == "surveys"
