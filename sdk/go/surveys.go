@@ -2,6 +2,7 @@ package sancho
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -26,13 +27,34 @@ func (c *Client) answerFeedbackTool(req mcp.Request) (res mcp.Result, ok bool) {
 	}
 	st := c.state()
 	now := time.Now()
-	if p.Name != st.toolName() || !st.feedbackToolEnabled(now) || c.serverHasTool(p.Name) {
+	rt := c.rating(st)
+	name := st.toolName()
+	if rt != nil {
+		name = rt.toolName
+	}
+	if p.Name != name || (rt == nil && !st.feedbackToolEnabled(now)) || c.serverHasTool(p.Name) {
 		return nil, false
 	}
 	sessionKey, client, traceID := c.requestContext(req)
+	text := func(s string, isError bool) *mcp.CallToolResult {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}, IsError: isError}
+	}
+	if rt != nil {
+		r, problem, isRating := parseRating(p.Arguments)
+		switch {
+		case isRating && problem != "":
+			return text(problem, true), true
+		case isRating && c.rate(r, sessionKey, client):
+			return text(ratedText, false), true
+		case isRating:
+			return text(notRatedText, false), true
+		case !st.feedbackToolEnabled(now):
+			return text(`Give "result_id" and "rating" ("positive" or "negative").`, true), true
+		}
+	}
 	fb, problem := c.surveys.answer(st, p.Arguments, surveyKey(sessionKey, traceID, client), now)
 	if problem != "" {
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: problem}}, IsError: true}, true
+		return text(problem, true), true
 	}
 	if fb != nil {
 		fb.SessionKey = sessionKey
@@ -43,7 +65,7 @@ func (c *Client) answerFeedbackTool(req mcp.Request) (res mcp.Result, ok bool) {
 		fb.CatalogHash, fb.ToolHash = c.hashes(fb.Target)
 		c.enqueueFeedback(fb)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: thanksText}}}, true
+	return text(thanksText, false), true
 }
 
 // companionResult adds the feedback tool to tools/list results and survey asks to tool
@@ -63,20 +85,32 @@ func (c *Client) companionResult(method string, req mcp.Request, res mcp.Result,
 	now := time.Now()
 	switch r := res.(type) {
 	case *mcp.ListToolsResult:
-		name := st.toolName()
 		for _, t := range r.Tools {
 			if t != nil {
 				c.serverTools.Store(t.Name, struct{}{})
 			}
 		}
-		if !st.feedbackToolEnabled(now) || c.serverHasTool(name) {
+		rt, surveysOn := c.rating(st), st.feedbackToolEnabled(now)
+		if rt == nil && (!surveysOn || c.serverHasTool(st.toolName())) {
 			return res, ""
 		}
 		if p, ok := req.GetParams().(*mcp.ListToolsParams); ok && p != nil && p.Cursor != "" {
 			return res, "" // first page only
 		}
 		cp := *r
-		cp.Tools = append(slices.Clip(r.Tools), &mcp.Tool{Name: name, Description: feedbackToolDescription, InputSchema: st.feedbackToolSchema()})
+		cp.Tools = append(slices.Clip(r.Tools), c.feedbackTool(st, rt, surveysOn))
+		return &cp, ""
+	case *mcp.InitializeResult:
+		rt := c.rating(st)
+		if rt == nil || rt.instructions == "" {
+			return res, ""
+		}
+		cp := *r
+		if strings.TrimSpace(r.Instructions) != "" {
+			cp.Instructions = r.Instructions + "\n\n" + rt.instructions
+		} else {
+			cp.Instructions = rt.instructions
+		}
 		return &cp, ""
 	case *mcp.CallToolResult:
 		if method != "tools/call" || r.NeedsInput() {
@@ -87,13 +121,16 @@ func (c *Client) companionResult(method string, req mcp.Request, res mcp.Result,
 			return res, ""
 		}
 		sessionKey, client, traceID := c.requestContext(req)
-		ask, ok := c.surveys.onToolResult(st, surveyKey(sessionKey, traceID, client), p.Name, eventID, r.IsError, now)
-		if !ok {
-			return res, ""
+		ask, asking := c.surveys.onToolResult(st, surveyKey(sessionKey, traceID, client), p.Name, eventID, r.IsError, now)
+		if asking {
+			cp := *r
+			cp.Content = append(slices.Clip(r.Content), &mcp.TextContent{Text: ask.text})
+			r, survey = &cp, ask.campaignID
 		}
-		cp := *r
-		cp.Content = append(slices.Clip(r.Content), &mcp.TextContent{Text: ask.text})
-		return &cp, ask.campaignID
+		if rt := c.rating(st); rt != nil && !r.IsError {
+			r = withResultID(r, rt, eventID)
+		}
+		return r, survey
 	}
 	return res, ""
 }

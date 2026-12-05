@@ -346,15 +346,28 @@ class Catalog:
         )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-    def snapshot_if_changed(self) -> dict[str, Any] | None:
+    def snapshot_if_changed(self, extra_tools: Iterable[Any] = ()) -> dict[str, Any] | None:
+        """A snapshot when the catalog changed. ``extra_tools`` are offered by the SDK itself
+        (the rating tool): in the snapshot, but not among the server's own tools."""
         if not self.sections:
             return None
-        h = self.hash()
+        own = self.sections.get("tools") or []
+        names = {str(t.get("name", "")) for t in own}
+        extra = [catalog_tool(t) for t in extra_tools]
+        extra = [t for t in extra if t.get("name") not in names]
+        sections = self.sections
+        if extra:
+            merged = sorted([*own, *extra], key=lambda e: str(e.get("name", "")))
+            sections = {**self.sections, "tools": merged}
+        canonical = json.dumps(
+            {s: sections.get(s, []) for s in self.SECTIONS}, sort_keys=True, separators=(",", ":")
+        )
+        h = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         if h == self.sent_hash:
             return None
         self.sent_hash = h
-        snap: dict[str, Any] = {"timeUnixNano": str(time.time_ns()), "hash": h}
-        tools = self.sections.get("tools")
+        snap: dict[str, Any] = {"timeUnixNano": str(time.time_ns()), "hash": h, "_serverTools": sorted(names)}
+        tools = sections.get("tools") or []
         if tools:
             snap["tools"] = tools
         prompts = self.sections.get("prompts")

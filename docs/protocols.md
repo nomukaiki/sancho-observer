@@ -115,6 +115,17 @@ plus up to 3 custom questions (`yes`/`no`, a choice, or text ≤ 280). Invalid a
 `isError` result that says what to fix. The collector redacts e-mail addresses, prefixed
 secrets and long tokens in free-text answers before storing them.
 
+**Result rating (ADR 0017).** `surveys.resultRating` = `{"mode": "RATING_MODE_AGENT" |
+"RATING_MODE_APP" | "RATING_MODE_OFF", "toolName": "rate_result", "resultIdInText": bool,
+"instructions": string}`; an unset mode leaves the choice to the code option. When on, every
+successful `tools/call` result gets `_meta["io.sancho/eventId"]` (and in agent mode a last text
+block `Result ID: <event id>`), the tool `rate_result` takes `result_id`, `rating`
+(`positive`/`negative`), `reason` (≤ 300) and `from_view`, and in agent mode one paragraph is
+appended to the `initialize` instructions. A rating is sent as `Feedback` with
+`attributes.source` `agent` (`source: FEEDBACK_SOURCE_AGENT_TOOL`) or `view`
+(`FEEDBACK_SOURCE_SDK_API`). Replies: `Thanks, recorded.`, or `Not recorded.` for a repeat.
+App-only mode marks the tool `_meta: {"ui": {"visibility": ["app"]}}`.
+
 ## Serving protocol (monitor API)
 
 Used by the web UI; usable by any client with the admin token

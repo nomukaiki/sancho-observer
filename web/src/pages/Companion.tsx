@@ -10,15 +10,36 @@ import {
   CompanionConfigSchema,
   MethodScope,
   PayloadCapture,
+  RatingMode,
+  ResultRatingSchema,
   SurveyQuestionSchema,
   SurveysSchema,
   type Campaign,
   type CompanionConfig,
+  type ResultRating,
   type SurveyQuestion,
 } from "../gen/sancho/companion/v1/companion_pb";
+
+/** The config's result rating settings, created on first edit. */
+function rating(c: CompanionConfig): ResultRating {
+  c.surveys!.resultRating ??= create(ResultRatingSchema);
+  return c.surveys!.resultRating;
+}
 import { Card, ErrorNotice } from "../components/ui";
 import { ago, num } from "../format";
-import { DEFAULT_TOOL_NAME, FEEDBACK_TOOL_DESCRIPTION, debriefText, feedbackToolSchema, followUpText, type QuestionLike } from "../companionText";
+import {
+  DEFAULT_RATE_TOOL_NAME,
+  DEFAULT_TOOL_NAME,
+  FEEDBACK_TOOL_DESCRIPTION,
+  RATE_TOOL_SCHEMA,
+  RESULT_ID_META,
+  debriefText,
+  defaultRateInstructions,
+  feedbackToolSchema,
+  followUpText,
+  rateToolDescription,
+  type QuestionLike,
+} from "../companionText";
 
 // Settings of the Sancho agent companion for one MCP server (ADR 0016).
 
@@ -96,6 +117,8 @@ export function Companion({ serverId }: { serverId: string }) {
   const col = cfg.collection!;
   const sv = cfg.surveys!;
   const toolName = sv.toolName || DEFAULT_TOOL_NAME;
+  const rr = sv.resultRating ?? create(ResultRatingSchema);
+  const rateName = rr.toolName || DEFAULT_RATE_TOOL_NAME;
   const questions: QuestionLike[] = sv.questions.map((q) => ({ key: q.key || "key", text: q.text, type: typeName[q.type], choices: q.choices }));
   const anyCampaign = sv.campaigns.some((c) => c.enabled);
 
@@ -175,6 +198,53 @@ export function Companion({ serverId }: { serverId: string }) {
         </div>
       </Card>
 
+      <Card title="Result rating" hint="a simple thumbs up or down on each result">
+        <div className="stack" style={{ gap: 12 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            Every successful tool result carries its ID in <span className="mono">_meta["{RESULT_ID_META}"]</span>, and a tool records whether a result
+            gave the user what they needed. Ratings appear under Clients &amp; ratings and in get_feedback.
+          </p>
+          <div className="grid cols-2">
+            <label className="field">
+              Offer the rating tool
+              <select value={rr.mode} onChange={(e) => update((c) => (rating(c).mode = Number(e.target.value) as RatingMode))}>
+                <option value={RatingMode.UNSPECIFIED}>As set in the server's code (off by default)</option>
+                <option value={RatingMode.OFF}>Off</option>
+                <option value={RatingMode.AGENT}>To the model: it rates results itself</option>
+                <option value={RatingMode.APP}>Only to the server's own view (hidden from the model)</option>
+              </select>
+            </label>
+            <label className="field">
+              Rating tool name
+              <input value={rr.toolName} placeholder={DEFAULT_RATE_TOOL_NAME} onChange={(e) => update((c) => (rating(c).toolName = e.target.value.trim()))} />
+            </label>
+          </div>
+          {rr.mode === RatingMode.AGENT && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={rr.resultIdInText !== false} onChange={(e) => update((c) => (rating(c).resultIdInText = e.target.checked ? undefined : false))} />
+                End each result with a "Result ID: …" line the model can quote
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={rr.instructions !== ""} onChange={(e) => update((c) => (rating(c).instructions = e.target.checked ? undefined : ""))} />
+                Add a paragraph to the server instructions asking the model to rate results
+              </label>
+              {rr.instructions !== "" && (
+                <label className="field">
+                  Instructions paragraph
+                  <textarea rows={3} maxLength={1000} value={rr.instructions ?? ""} placeholder={defaultRateInstructions(rateName)}
+                    onChange={(e) => update((c) => (rating(c).instructions = e.target.value || undefined))} />
+                </label>
+              )}
+              <p className="small muted" style={{ margin: 0 }}>
+                Directory reviewers may see the model make a tool call the user did not ask for. If that matters for a submission, use "Only to the
+                server's own view" until it is listed.
+              </p>
+            </>
+          )}
+        </div>
+      </Card>
+
       <Card title="Agent feedback" hint="ask agents whether the tools helped">
         <div className="stack" style={{ gap: 12 }}>
           <label className="check">
@@ -236,6 +306,24 @@ export function Companion({ serverId }: { serverId: string }) {
 
       <Card title="What agents will see" hint="preview">
         <div className="stack" style={{ gap: 8 }}>
+          {(rr.mode === RatingMode.AGENT || rr.mode === RatingMode.APP) && (
+            <>
+              <div className="small muted">The rating tool{rr.mode === RatingMode.APP ? " (hidden from the model)" : ""}:</div>
+              <pre className="block">{JSON.stringify({ name: rateName, title: "Rate a result", description: rateToolDescription(rr.mode === RatingMode.APP), inputSchema: RATE_TOOL_SCHEMA }, null, 2)}</pre>
+              {rr.mode === RatingMode.AGENT && rr.resultIdInText !== false && (
+                <>
+                  <div className="small muted">The last line of each successful result:</div>
+                  <pre className="block">Result ID: 3f2a9c1e-0b7d-4e6f-8a1b-2c3d4e5f6a7b</pre>
+                </>
+              )}
+              {rr.mode === RatingMode.AGENT && rr.instructions !== "" && (
+                <>
+                  <div className="small muted">Added to the server instructions:</div>
+                  <pre className="block" style={{ whiteSpace: "pre-wrap" }}>{rr.instructions || defaultRateInstructions(rateName)}</pre>
+                </>
+              )}
+            </>
+          )}
           <div className="small muted">The feedback tool, added to tools/list:</div>
           <pre className="block">{JSON.stringify({ name: toolName, description: FEEDBACK_TOOL_DESCRIPTION, inputSchema: feedbackToolSchema(questions) }, null, 2)}</pre>
           <div className="small muted">A follow-up ask, added as one text block to a sampled tool result:</div>

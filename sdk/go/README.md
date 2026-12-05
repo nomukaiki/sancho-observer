@@ -217,6 +217,38 @@ with `Event.RequestID` can also be named by `Feedback.RequestID` (+ `SessionKey`
 `Reason` short (max 1 KiB) and free of personal data. Feedback is sent with the events to
 `…/CollectorService/ExportFeedback`; a collector without that RPC drops it.
 
+### Built-in feedback
+
+The SDK can offer a ready-made rating tool instead
+([ADR 0017](https://github.com/nomukaiki/sancho-observer/blob/main/docs/adr/0017-built-in-result-rating.md)).
+Switch it on in Sancho (the server's **Agent companion** page, "Result rating"), with no code
+change, or in code as the default:
+
+```go
+sancho.Instrument(server, &sancho.Options{AgentFeedback: &sancho.AgentFeedback{Agent: true}}) // or SANCHO_AGENT_FEEDBACK=on
+```
+
+With `Agent: true`:
+
+- every successful tool result gets its event id in `_meta["io.sancho/eventId"]`
+  (`sancho.ResultIDMeta`) and a last text line `Result ID: <id>` (`NoResultIDInText` leaves the
+  line out);
+- a tool `rate_result` (`ToolName` to rename it) takes `result_id`, `rating`
+  (`positive`/`negative`), an optional `reason` (≤ 300 characters) and `from_view`; it answers
+  `Thanks, recorded.`, or `Not recorded.` when that result was already rated;
+- one paragraph is added after your server's own instructions, asking the model to rate the
+  results it answered from (`Instructions` replaces it, `NoInstructions` drops it).
+
+`AgentFeedback{Tool: true}` offers the tool only to your MCP App view
+(`_meta.ui.visibility: ["app"]`): no result line and no instructions. The view calls
+`rate_result` with the id from `_meta` and `from_view: true`.
+
+Ratings show up in Sancho's feedback with `attributes.source` `agent` or `view`. The settings in
+Sancho win over the code option (Off turns it off); turning surveys off in code keeps it off.
+If your server already has a tool with that name, the SDK adds nothing. Some MCP directories
+review server instructions that ask the model to call a tool; use the app-only mode or no
+instructions there.
+
 ## Guarantees
 
 - Never panics into your server and never writes to stdout (safe for stdio servers).

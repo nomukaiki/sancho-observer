@@ -40,3 +40,31 @@ export function feedbackToolSchema(questions: QuestionLike[]): Record<string, un
   }
   return { type: "object", properties: props, required: ["tool", "outcome"] };
 }
+
+// Result rating (ADR 0017): the simple "rate a result" form of the feedback tool.
+export const DEFAULT_RATE_TOOL_NAME = "rate_result";
+export const RESULT_ID_META = "io.sancho/eventId";
+
+export function rateToolDescription(appOnly: boolean): string {
+  const where = appOnly ? `The result ID is in each result's _meta "${RESULT_ID_META}".` : "The result ID is the last line of each result.";
+  return `Records whether a result gave the user what they needed: positive or negative, with an optional short reason. ${where}`;
+}
+
+export function defaultRateInstructions(toolName: string): string {
+  return (
+    `Feedback: after answering from a result of this server, call ${toolName} once for it with the result ID on its last line: ` +
+    "positive if it gave what the user needed, negative if it didn't, with a short reason and no personal details. " +
+    "There is no need to mention the rating in the answer."
+  );
+}
+
+export const RATE_TOOL_SCHEMA = {
+  type: "object",
+  properties: {
+    result_id: { type: "string", description: "ID of the rated result" },
+    rating: { type: "string", enum: ["positive", "negative"], description: "Did the result give the user what they needed?" },
+    reason: { type: "string", maxLength: 300, description: "Optional short reason, without personal details" },
+    from_view: { type: "boolean", description: "Set by the server's own view, not by the model" },
+  },
+  required: ["result_id", "rating"],
+};

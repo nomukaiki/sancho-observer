@@ -34,6 +34,9 @@ const (
 	MaxChoice                  = 40
 	MaxTools                   = 100
 	MaxToolName                = 128
+	// Result rating (ADR 0017).
+	DefaultRateToolName = "rate_result"
+	MaxInstructions     = 1000
 )
 
 // BuiltinKeys are the answer keys of the built-in questions; custom questions cannot reuse them.
@@ -56,6 +59,17 @@ func Validate(c *companionv1.CompanionConfig) error {
 	}
 	if n := s.GetToolName(); n != "" && !toolNameRe.MatchString(n) {
 		return errors.New("surveys.tool_name: 1-64 letters, digits, '_', '-' or '.'")
+	}
+	if r := s.GetResultRating(); r != nil {
+		if n := r.GetToolName(); n != "" && !toolNameRe.MatchString(n) {
+			return errors.New("surveys.result_rating.tool_name: 1-64 letters, digits, '_', '-' or '.'")
+		}
+		if utf8.RuneCountInString(r.GetInstructions()) > MaxInstructions {
+			return fmt.Errorf("surveys.result_rating.instructions: at most %d characters", MaxInstructions)
+		}
+		if _, ok := companionv1.RatingMode_name[int32(r.GetMode())]; !ok {
+			return errors.New("surveys.result_rating.mode: unknown mode")
+		}
 	}
 	if s.GetMaxAsksPerSession() > MaxAsksPerSession {
 		return fmt.Errorf("surveys.max_asks_per_session: at most %d", MaxAsksPerSession)
