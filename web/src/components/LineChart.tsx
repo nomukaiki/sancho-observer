@@ -7,6 +7,10 @@ export interface Series {
   color: string;
   /** null = no data in that bucket (drawn as a gap, not as zero). */
   values: (number | null)[];
+  /** Drawn dashed and thinner, e.g. the previous period for comparison. */
+  dashed?: boolean;
+  /** Shade the area under the line. */
+  fill?: boolean;
 }
 
 interface Props {
@@ -16,6 +20,8 @@ interface Props {
   format: (v: number) => string;
   /** Accessible summary for screen readers. */
   title: string;
+  /** Bucket indexes to mark as anomalies (a ring on the first series plus a band). */
+  markers?: number[];
 }
 
 const PAD = { top: 8, right: 12, bottom: 22, left: 48 };
@@ -33,7 +39,7 @@ function timeLabel(d: Date, spanMs: number): string {
 }
 
 /** Multi-series line chart: one y-axis, 2px lines, crosshair + tooltip on hover. */
-export function LineChart({ times, series, height = 220, format, title }: Props) {
+export function LineChart({ times, series, height = 220, format, title, markers = [] }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -81,7 +87,7 @@ export function LineChart({ times, series, height = 220, format, title }: Props)
         <div className="legend" aria-hidden>
           {series.map((s) => (
             <span key={s.key}>
-              <i style={{ background: s.color }} />
+              <i className={s.dashed ? "dashed" : undefined} style={{ background: s.dashed ? undefined : s.color, borderColor: s.color }} />
               {s.label}
             </span>
           ))}
@@ -108,14 +114,25 @@ export function LineChart({ times, series, height = 220, format, title }: Props)
             {timeLabel(times[i], span)}
           </text>
         ))}
+        {markers.map((i) => (
+          <rect key={`m${i}`} className="anomaly-band" x={x(i) - Math.max(3, iw / Math.max(1, n - 1) / 2)} width={Math.max(6, iw / Math.max(1, n - 1))} y={PAD.top} height={ih} />
+        ))}
+        {series.map((s) =>
+          s.fill ? <path key={`f${s.key}`} className="series-area" fill={s.color} d={areaPath(s.values, x, y, PAD.top + ih)} /> : null,
+        )}
         {series.map((s) => (
           <path
             key={s.key}
-            className="series-line"
+            className={s.dashed ? "series-line dashed" : "series-line"}
             stroke={s.color}
             d={linePath(s.values, x, y)}
           />
         ))}
+        {markers.map((i) =>
+          series[0]?.values[i] == null ? null : (
+            <circle key={`a${i}`} className="anomaly-dot" cx={x(i)} cy={y(series[0].values[i]!)} r={5} />
+          ),
+        )}
         {hover !== null && (
           <g>
             <line className="crosshair" x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + ih} />
@@ -142,7 +159,7 @@ export function LineChart({ times, series, height = 220, format, title }: Props)
           {series.map((s) => (
             <div className="t-row" key={s.key}>
               <span>
-                <i style={{ background: s.color }} />
+                <i className={s.dashed ? "dashed" : undefined} style={{ background: s.dashed ? undefined : s.color, borderColor: s.color }} />
                 {s.label}
               </span>
               <b>{s.values[hover] == null ? "no data" : format(s.values[hover]!)}</b>
@@ -173,5 +190,29 @@ function linePath(values: (number | null)[], x: (i: number) => number, y: (v: nu
       d += `L${px},${py}`;
     }
   });
+  return d;
+}
+
+/** Closed area under each unbroken run of values. */
+function areaPath(values: (number | null)[], x: (i: number) => number, y: (v: number) => number, base: number): string {
+  let d = "";
+  let start = -1;
+  const close = (end: number) => {
+    if (start < 0) return;
+    d += `L${x(end).toFixed(1)},${base}L${x(start).toFixed(1)},${base}Z`;
+    start = -1;
+  };
+  values.forEach((v, i) => {
+    if (v == null) {
+      close(i - 1);
+      return;
+    }
+    const p = `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+    if (start < 0) {
+      start = i;
+      d += `M${p}`;
+    } else d += `L${p}`;
+  });
+  close(values.length - 1);
   return d;
 }

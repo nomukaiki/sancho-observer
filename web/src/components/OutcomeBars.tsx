@@ -25,7 +25,7 @@ function niceMax(v: number): number {
  * Stacked bars of session outcomes per time bucket. Legend above, per-bucket tooltip on
  * hover (the hit area is the full column), 2px surface gaps between segments.
  */
-export function OutcomeBars({ data, parts, height = 200, title }: { data: OutcomeStack[]; parts: OutcomePart[]; height?: number; title: string }) {
+export function OutcomeBars({ data, parts, height = 200, title, legend = true }: { data: OutcomeStack[]; parts: OutcomePart[]; height?: number; title: string; /** Hide when the page already shows one. */ legend?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -60,14 +60,16 @@ export function OutcomeBars({ data, parts, height = 200, title }: { data: Outcom
 
   return (
     <div className="chart" ref={ref}>
-      <div className="legend" aria-hidden>
-        {parts.map((p) => (
-          <span key={p.key}>
-            <i style={{ background: p.color }} />
-            {p.label}
-          </span>
-        ))}
-      </div>
+      {legend && (
+        <div className="legend" aria-hidden>
+          {parts.map((p) => (
+            <span key={p.key}>
+              <i style={{ background: p.color }} />
+              {p.label}
+            </span>
+          ))}
+        </div>
+      )}
       <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label={title} onPointerLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>

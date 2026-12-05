@@ -28,7 +28,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
   const srv = useAsync(() => serversApi.getServer({ id }), [id]);
   const s = srv.data?.server;
   return (
-    <main>
+    <main className="fluid">
       <div className="page-head">
         <a href="#/" className="muted">MCP servers</a>
         <span className="muted">/</span>
