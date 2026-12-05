@@ -68,6 +68,21 @@ type wireFeedback struct {
 	Rating           string            `json:"rating"`
 	Reason           string            `json:"reason,omitempty"`
 	Attributes       map[string]string `json:"attributes,omitempty"`
+	// Agent companion (ADR 0016).
+	Source      string       `json:"source,omitempty"`
+	CampaignID  string       `json:"campaignId,omitempty"`
+	Answers     []wireAnswer `json:"answers,omitempty"`
+	CatalogHash string       `json:"catalogHash,omitempty"`
+	ToolHash    string       `json:"toolHash,omitempty"`
+	Client      *ClientInfo  `json:"client,omitempty"`
+	Outcome     string       `json:"outcome,omitempty"`
+}
+
+type wireAnswer struct {
+	Key    string   `json:"key"`
+	Choice string   `json:"choice,omitempty"`
+	Text   string   `json:"text,omitempty"`
+	Tools  []string `json:"tools,omitempty"`
 }
 
 // Feedback queues outcome feedback on a call and returns its id, or "" when the client is
@@ -121,10 +136,19 @@ func (c *Client) Feedback(f Feedback) (id string) {
 		w.Attributes[k] = v
 	}
 
+	if !c.enqueueFeedback(&w) {
+		return ""
+	}
+	return w.FeedbackID
+}
+
+// enqueueFeedback fills the target, session and request id from the rated event when it is
+// known and queues w. It reports false when the client no longer accepts data.
+func (c *Client) enqueueFeedback(w *wireFeedback) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.stopped || c.closed {
-		return ""
+		return false
 	}
 	if w.EventID == "" && w.JSONRPCRequestID != "" {
 		w.EventID = c.recent.findByRequest(w.JSONRPCRequestID, w.SessionKey)
@@ -144,8 +168,8 @@ func (c *Client) Feedback(f Feedback) (id string) {
 		c.feedback = append(c.feedback[:0], c.feedback[1:]...)
 		c.debugf("feedback queue full: dropped the oldest")
 	}
-	c.feedback = append(c.feedback, w)
-	return w.FeedbackID
+	c.feedback = append(c.feedback, *w)
+	return true
 }
 
 type recentEvent struct{ target, sessionKey, requestID string }

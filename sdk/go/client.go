@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -49,8 +50,19 @@ type Options struct {
 	ServerName    string
 	ServerVersion string
 	// CapturePayloads (SANCHO_CAPTURE_PAYLOADS) sends redacted, truncated (64 KiB)
-	// arguments and results with each event. Off by default.
+	// arguments and results with each event. Off by default. The agent companion settings
+	// in Sancho can turn it off, or down to arguments only, but never on when it is false.
 	CapturePayloads *bool
+	// CapturePayloadsRemote (SANCHO_CAPTURE_PAYLOADS=remote) lets the agent companion
+	// settings in Sancho decide whether payloads are captured (off until they say so).
+	// It overrides CapturePayloads.
+	CapturePayloadsRemote bool
+	// DisableRemoteConfig (SANCHO_REMOTE_CONFIG=off) stops fetching the agent companion
+	// settings from the collector; only these options apply.
+	DisableRemoteConfig bool
+	// DisableSurveys (SANCHO_SURVEYS=off) never offers the feedback tool to agents and never
+	// adds questions to tool results, whatever the agent companion settings say.
+	DisableSurveys bool
 	// Debug (SANCHO_DEBUG) logs diagnostics to stderr.
 	Debug *bool
 	// RedactKey decides which object keys have their values replaced in captured
@@ -94,7 +106,9 @@ func Bool(b bool) *bool { return &b }
 type config struct {
 	token, endpoint           string
 	serverName, serverVersion string
-	capture, debug            bool
+	capture                   captureCeiling
+	debug                     bool
+	remoteConfig, surveys     bool
 	redactKey                 func(string) bool
 	transport                 Transport
 	attributes                map[string]string
@@ -132,7 +146,6 @@ func resolveConfig(o *Options) config {
 		endpoint:       strings.TrimRight(pick(o.Endpoint, "SANCHO_ENDPOINT"), "/"),
 		serverName:     pick(o.ServerName, "SANCHO_SERVER_NAME"),
 		serverVersion:  pick(o.ServerVersion, "SANCHO_SERVER_VERSION"),
-		capture:        pickBool(o.CapturePayloads, "SANCHO_CAPTURE_PAYLOADS"),
 		debug:          pickBool(o.Debug, "SANCHO_DEBUG"),
 		redactKey:      o.RedactKey,
 		transport:      o.Transport,
@@ -146,6 +159,27 @@ func resolveConfig(o *Options) config {
 		flushAt:        o.FlushAt,
 		maxQueue:       o.MaxQueue,
 	}
+	envOff := func(env string) bool {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(env))) {
+		case "0", "false", "no", "off":
+			return true
+		}
+		return false
+	}
+	switch {
+	case o.CapturePayloadsRemote:
+		c.capture = captureRemote
+	case o.CapturePayloads != nil:
+		if *o.CapturePayloads {
+			c.capture = captureOn
+		}
+	case strings.EqualFold(strings.TrimSpace(os.Getenv("SANCHO_CAPTURE_PAYLOADS")), "remote"):
+		c.capture = captureRemote
+	case pickBool(nil, "SANCHO_CAPTURE_PAYLOADS"):
+		c.capture = captureOn
+	}
+	c.remoteConfig = !o.DisableRemoteConfig && !envOff("SANCHO_REMOTE_CONFIG")
+	c.surveys = !o.DisableSurveys && !envOff("SANCHO_SURVEYS")
 	if c.identitySalt == "" {
 		c.identitySalt = os.Getenv("SANCHO_IDENTITY_SALT") // not trimmed: it is a key
 	}
@@ -203,6 +237,14 @@ type Client struct {
 
 	internalSessions sync.Map // sessions opened by the catalog watcher
 	resources        resourceIndex
+
+	// Agent companion (ADR 0016).
+	companion     atomic.Pointer[companionState]
+	surveys       *surveys
+	companionKick chan struct{}
+	catalogHash   string            // guarded by mu
+	toolHashes    map[string]string // tool name -> definition hash; guarded by mu
+	serverTools   sync.Map          // tool names the server itself offers
 }
 
 // NewClient returns a client configured from opts and the environment. Without a token
@@ -212,7 +254,8 @@ func NewClient(opts *Options) *Client {
 }
 
 func newClient(cfg config, stderr io.Writer) *Client {
-	c := &Client{cfg: cfg, stderr: stderr, serverName: cfg.serverName, serverVersion: cfg.serverVersion}
+	c := &Client{cfg: cfg, stderr: stderr, serverName: cfg.serverName, serverVersion: cfg.serverVersion, surveys: newSurveys()}
+	c.companion.Store(newCompanionState(0, companionConfig{}, cfg.capture, cfg.surveys))
 	if cfg.token == "" {
 		return c
 	}
@@ -227,6 +270,11 @@ func newClient(cfg config, stderr io.Writer) *Client {
 	c.loopDone = make(chan struct{})
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	go c.loop()
+	if cfg.remoteConfig {
+		c.companionKick = make(chan struct{}, 1)
+		c.watchers.Add(1)
+		go c.companionLoop()
+	}
 	c.debugf("enabled: endpoint=%s instance=%s", cfg.endpoint, c.instanceID)
 	return c
 }
@@ -255,7 +303,13 @@ func (c *Client) Record(e Event) {
 		return
 	}
 	defer c.recoverPanic("Record")
-	w := e.toWire(c.cfg.capture, c.cfg.redactKey)
+	mode := c.state().payloadMode()
+	if mode == payloadsArguments && e.Payload != nil {
+		p := *e.Payload
+		p.ResultJSON = ""
+		e.Payload = &p
+	}
+	w := e.toWire(mode != payloadsOff, c.cfg.redactKey)
 	w.UserID, w.AccountID, w.Traits = wireIdentity(e.UserID, e.AccountID, e.Traits, c.cfg.hashIdentities, c.cfg.identitySalt)
 	c.enqueue(w)
 }
@@ -446,6 +500,18 @@ func (c *Client) nextBatch() *exportRequest {
 }
 
 func (c *Client) resourceLocked() wireResource {
+	attrs := c.cfg.attributes
+	if c.cfg.remoteConfig {
+		st := c.state()
+		attrs = make(map[string]string, len(c.cfg.attributes)+2)
+		for k, v := range c.cfg.attributes {
+			attrs[k] = v
+		}
+		attrs[attrRevision] = strconv.FormatUint(st.revision, 10)
+		if len(st.blocked) > 0 {
+			attrs[attrCeiling] = strings.Join(st.blocked, ",")
+		}
+	}
 	return wireResource{
 		SDKName:       sdkName,
 		SDKVersion:    Version,
@@ -453,7 +519,7 @@ func (c *Client) resourceLocked() wireResource {
 		ServerName:    c.serverName,
 		ServerVersion: c.serverVersion,
 		InstanceID:    c.instanceID,
-		Attributes:    c.cfg.attributes,
+		Attributes:    attrs,
 	}
 }
 
@@ -463,8 +529,15 @@ func (c *Client) setServerInfo(name, version string) {
 	if c.serverName == "" {
 		c.serverName = name
 	}
-	if c.serverVersion == "" {
+	if c.serverVersion == "" && version != "" {
 		c.serverVersion = version
+		// Campaigns can target server versions: fetch the settings for this one.
+		if c.companionKick != nil {
+			select {
+			case c.companionKick <- struct{}{}:
+			default:
+			}
+		}
 	}
 }
 

@@ -96,9 +96,21 @@ func (c *Client) RecordCatalog(cat Catalog) {
 	defer c.recoverPanic("RecordCatalog")
 	sorted := cat.sorted()
 	c.resources.set(sorted.Resources)
+	hash := cat.Hash()
+	hashes := make(map[string]string, len(sorted.Tools))
+	for _, t := range sorted.Tools {
+		hashes[t.Name] = toolHash(t)
+		c.serverTools.Store(t.Name, struct{}{})
+	}
+	c.mu.Lock()
+	c.catalogHash, c.toolHashes = hash, hashes
+	c.mu.Unlock()
+	if !c.state().catalog() {
+		return
+	}
 	w := wireCatalog{
 		TimeUnixNano: strconv.FormatInt(time.Now().UnixNano(), 10),
-		Hash:         cat.Hash(),
+		Hash:         hash,
 		Tools:        sorted.Tools,
 		Prompts:      sorted.Prompts,
 		Resources:    sorted.Resources,
