@@ -2,7 +2,7 @@
 
 All notable changes to the Go SDK. Versions are released with tags `sdk/go/vX.Y.Z`.
 
-## [0.3.0] - 2026-12-05
+## [0.3.1] - 2026-12-05
 
 ### Added
 

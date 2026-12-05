@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sancho-observer"
-version = "0.3.0"
+version = "0.3.1"
 description = "Sancho SDK for Python: analytics and observability for MCP servers"
 readme = "README.md"
 license = "Apache-2.0"

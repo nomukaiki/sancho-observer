@@ -1,6 +1,6 @@
 {
   "name": "sancho-observer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Sancho SDK for MCP servers built with @modelcontextprotocol/sdk: records one event per MCP request and sends it to a Sancho collector.",
   "keywords": ["mcp", "model-context-protocol", "observability", "analytics", "telemetry", "sancho"],
   "license": "Apache-2.0",
