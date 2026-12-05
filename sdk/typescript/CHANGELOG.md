@@ -3,7 +3,7 @@
 All notable changes to the `sancho-observer` npm package. Versions follow
 [Semantic Versioning](https://semver.org/); releases are tagged `sdk/typescript/vX.Y.Z`.
 
-## Unreleased
+## 0.3.1 — 2026-12-05
 
 - Built-in result rating (ADR 0017), switched on in the Sancho companion settings
   (`surveys.resultRating`) or with the new `feedback` option of `instrument()`

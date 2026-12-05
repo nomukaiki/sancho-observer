@@ -4,7 +4,7 @@ All notable changes to the `sancho-observer` Python package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
 uses [Semantic Versioning](https://semver.org/). Releases are tagged `sdk/python/vX.Y.Z`.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-05
 
 ### Added
 
