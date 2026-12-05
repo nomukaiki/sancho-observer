@@ -29,6 +29,8 @@ message CompanionInstances {
   uint64 instances = 2;
   // What the code's ceiling prevented, e.g. ["capture_payloads"].
   repeated string ceiling = 3;
+  // False for SDK instances without agent companion support (they report no revision).
+  bool supported = 4;
 }
 
 message GetCompanionConfigResponse {
@@ -39,7 +41,7 @@ message GetCompanionConfigResponse {
   // Email or name of who saved it last.
   string updated_by = 4;
   // SDK instances of the last hour, by applied revision. Instances of SDKs without companion
-  // support report revision 0.
+  // support have supported = false.
   repeated CompanionInstances instances = 5;
 }
 

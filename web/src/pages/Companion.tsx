@@ -118,12 +118,12 @@ export function Companion({ serverId }: { serverId: string }) {
           <table className="kv small" style={{ marginTop: 8 }}>
             <tbody>
               {res.data.instances.map((i) => (
-                <tr key={String(i.revision)}>
-                  <th>{i.revision ? `Revision ${i.revision}` : "No companion support"}</th>
+                <tr key={`${i.supported}-${i.revision}`}>
+                  <th>{!i.supported ? "No companion support" : i.revision ? `Revision ${i.revision}` : "Defaults"}</th>
                   <td>
                     {num(i.instances)} SDK instance{Number(i.instances) === 1 ? "" : "s"} in the last hour
                     {i.ceiling.length > 0 && <span className="muted"> · blocked by code: {i.ceiling.join(", ")}</span>}
-                    {!i.revision && <span className="muted"> · update the Sancho SDK to use these settings</span>}
+                    {!i.supported && <span className="muted"> · update the Sancho SDK to use these settings</span>}
                   </td>
                 </tr>
               ))}

@@ -90,7 +90,7 @@ func (s *CompanionService) instances(ctx context.Context, sid uuid.UUID) ([]*mon
 		return nil, err
 	}
 	defer rows.Close()
-	byRev := map[uint64]*monitorv1.CompanionInstances{}
+	byRev := map[int64]*monitorv1.CompanionInstances{}
 	var out []*monitorv1.CompanionInstances
 	for rows.Next() {
 		var revS, ceiling string
@@ -98,11 +98,16 @@ func (s *CompanionService) instances(ctx context.Context, sid uuid.UUID) ([]*mon
 		if err := rows.Scan(&revS, &ceiling, &n); err != nil {
 			return nil, err
 		}
-		rev, _ := strconv.ParseUint(revS, 10, 64)
-		in := byRev[rev]
+		rev, err := strconv.ParseUint(revS, 10, 64)
+		supported := err == nil
+		key := int64(rev)
+		if !supported {
+			key = -1
+		}
+		in := byRev[key]
 		if in == nil {
-			in = &monitorv1.CompanionInstances{Revision: rev}
-			byRev[rev] = in
+			in = &monitorv1.CompanionInstances{Revision: rev, Supported: supported}
+			byRev[key] = in
 			out = append(out, in)
 		}
 		in.Instances += n

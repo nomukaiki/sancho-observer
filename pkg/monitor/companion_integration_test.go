@@ -168,7 +168,7 @@ func TestCompanionAndAgentFeedback(t *testing.T) {
 
 	// SDK instances report the applied revision.
 	got, err = alice.comp.GetCompanionConfig(ctx, connect.NewRequest(&monitorv1.GetCompanionConfigRequest{ServerId: srv}))
-	if err != nil || len(got.Msg.GetInstances()) != 1 || got.Msg.GetInstances()[0].GetRevision() != 1 || got.Msg.GetInstances()[0].GetInstances() != 2 {
+	if err != nil || len(got.Msg.GetInstances()) != 1 || got.Msg.GetInstances()[0].GetRevision() != 1 || !got.Msg.GetInstances()[0].GetSupported() || got.Msg.GetInstances()[0].GetInstances() != 2 {
 		t.Fatalf("instances: %v %v", got.Msg.GetInstances(), err)
 	}
 }

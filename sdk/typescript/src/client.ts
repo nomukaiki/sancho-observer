@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   MAX_CATALOGS_PER_REQUEST,
   MAX_EVENTS_PER_REQUEST,
@@ -6,6 +6,7 @@ import {
   type ClientOptions,
   type ResolvedConfig,
 } from './config.js';
+import { ATTR_CEILING, ATTR_REVISION, CompanionState, Surveys } from './companion.js';
 import { buildFeedback, RecentEvents, type FeedbackInput } from './feedback.js';
 import { identityFields, type Identity, type IdentityFields } from './identity.js';
 import { createLogger, type Logger } from './log.js';
@@ -16,6 +17,7 @@ import type {
   ExportRequest,
   ExportResponse,
   Feedback,
+  GetCompanionConfigResponse,
   McpEvent,
   Resource,
 } from './types.js';
@@ -23,6 +25,10 @@ import { SDK_LANGUAGE, SDK_NAME, SDK_VERSION } from './version.js';
 
 const EXPORT_PATH = '/sancho.collector.v1.CollectorService/Export';
 const EXPORT_FEEDBACK_PATH = '/sancho.collector.v1.CollectorService/ExportFeedback';
+const COMPANION_PATH = '/sancho.collector.v1.CollectorService/GetCompanionConfig';
+const COMPANION_POLL_MIN_MS = 60_000;
+const COMPANION_POLL_MAX_MS = 60 * 60_000;
+const COMPANION_RETRY_MS = 5 * 60_000;
 /** Collector limit and queue bound for feedback. */
 const MAX_FEEDBACK = 1000;
 const MAX_ATTEMPTS = 10;
@@ -57,6 +63,10 @@ export class SanchoClient {
   }
 
   readonly config: ResolvedConfig;
+  /** Agent companion settings in effect (ADR 0016). */
+  readonly companion: CompanionState;
+  /** @internal Agent surveys. */
+  readonly surveys: Surveys;
   private readonly log: Logger;
   private readonly active: boolean;
   private readonly resource: Resource;
@@ -67,6 +77,9 @@ export class SanchoClient {
   private feedbackQueue: Feedback[] = [];
   private readonly recent = new RecentEvents();
   private lastCatalogHash: string | undefined;
+  private toolHashes = new Map<string, string>();
+  private companionTimer: NodeJS.Timeout | undefined;
+  private companionReady: Promise<void> | undefined;
   private retry: Batch | undefined;
   private inflight: Promise<void> | undefined;
   private timer: NodeJS.Timeout | undefined;
@@ -79,6 +92,11 @@ export class SanchoClient {
   constructor(options: ClientOptions = {}) {
     this.config = resolveConfig(options);
     this.log = createLogger(this.config.debug);
+    this.companion = new CompanionState({
+      capturePayloads: this.config.capturePayloadsRemote ? 'remote' : this.config.capturePayloads,
+      surveys: this.config.surveys,
+    });
+    this.surveys = new Surveys(this.companion);
     this.serverNameFromConfig = this.config.serverName !== undefined;
     this.serverVersionFromConfig = this.config.serverVersion !== undefined;
     this.resource = {
@@ -88,7 +106,7 @@ export class SanchoClient {
       serverName: this.config.serverName,
       serverVersion: this.config.serverVersion,
       instanceId: randomUUID(),
-      attributes: this.config.attributes,
+      attributes: { ...this.config.attributes },
     };
     if (!this.config.token) {
       this.active = false;
@@ -103,6 +121,90 @@ export class SanchoClient {
     this.active = true;
     exitHook.add(this);
     this.log.debug(`exporting to ${this.config.endpoint} (instance ${this.resource.instanceId})`);
+    if (this.config.remoteConfig) {
+      this.resource.attributes = { ...this.config.attributes, [ATTR_REVISION]: '0' };
+      this.companionReady = this.refreshCompanion();
+    }
+  }
+
+  /** Resolves once the first companion settings fetch finished (or failed). For tests and start-up hooks. */
+  async companionLoaded(): Promise<void> {
+    await this.companionReady;
+  }
+
+  /** Fetches the agent companion settings now and schedules the next poll. Never rejects. */
+  async refreshCompanion(): Promise<void> {
+    if (!this.enabled) return;
+    let next = COMPANION_RETRY_MS;
+    try {
+      const doFetch = this.config.fetch ?? globalThis.fetch;
+      const res = await doFetch(this.config.endpoint + COMPANION_PATH, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${this.config.token}`,
+          'user-agent': `${SDK_NAME}/${SDK_VERSION}`,
+        },
+        body: JSON.stringify({ resource: this.resource, knownRevision: String(this.companion.revision) }),
+        signal: AbortSignal.timeout(this.config.requestTimeoutMs),
+      });
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      const code = typeof (json as { code?: unknown })?.code === 'string' ? (json as { code: string }).code : '';
+      if (res.status === 404 || code === 'unimplemented') {
+        this.log.debug('the collector has no agent companion settings; using local options only');
+        return;
+      }
+      if (!res.ok) {
+        this.log.debug(`companion settings fetch failed: HTTP ${res.status}${code ? ` ${code}` : ''}`);
+      } else {
+        const r = (json ?? {}) as GetCompanionConfigResponse;
+        if (!r.notModified) {
+          const revision = Number(r.revision ?? 0) || 0;
+          this.companion.apply(revision, r.config ?? {});
+          this.resource.attributes = { ...this.config.attributes, [ATTR_REVISION]: String(revision) };
+          if (this.companion.blocked.length) this.resource.attributes[ATTR_CEILING] = this.companion.blocked.join(',');
+          this.log.debug(`applied companion settings revision ${revision}`);
+        }
+        const poll = toNumber(r.pollAfterMs);
+        next = poll ? Math.min(Math.max(poll, COMPANION_POLL_MIN_MS), COMPANION_POLL_MAX_MS) : COMPANION_RETRY_MS;
+      }
+    } catch (err) {
+      this.log.debug(`companion settings fetch failed: ${errorMessage(err)}`);
+    }
+    if (!this.enabled) return;
+    if (this.companionTimer) clearTimeout(this.companionTimer);
+    this.companionTimer = setTimeout(() => {
+      this.companionTimer = undefined;
+      void this.refreshCompanion();
+    }, next);
+    this.companionTimer.unref();
+  }
+
+  /** @internal Hash of the newest catalog, and of each tool's definition in it. */
+  catalogHash(): string | undefined {
+    return this.lastCatalogHash;
+  }
+
+  /** @internal */
+  toolHash(name: string): string | undefined {
+    return this.toolHashes.get(name);
+  }
+
+  /** @internal Queues feedback built by the agent companion. */
+  queueFeedback(fb: Feedback): void {
+    if (!this.enabled) return;
+    try {
+      this.feedbackQueue.push(fb);
+      if (this.feedbackQueue.length > MAX_FEEDBACK) this.feedbackQueue.shift();
+      this.schedule(Date.now() + this.config.flushIntervalMs);
+    } catch (err) {
+      this.log.debug(`queueFeedback failed: ${String(err)}`);
+    }
   }
 
   /** Fills the server name/version from the MCP server's own info unless set explicitly. */
@@ -149,6 +251,8 @@ export class SanchoClient {
     try {
       if (snapshot.hash === this.lastCatalogHash) return;
       this.lastCatalogHash = snapshot.hash;
+      this.toolHashes = new Map(snapshot.tools.map((t) => [t.name, toolHash(t)]));
+      if (!this.companion.catalog()) return;
       this.catalogs.push(snapshot);
       if (this.catalogs.length > MAX_CATALOGS_PER_REQUEST) this.catalogs.shift();
       this.kick();
@@ -206,6 +310,8 @@ export class SanchoClient {
     if (!this.active || this.stopped) return;
     exitHook.delete(this);
     this.clearTimer();
+    if (this.companionTimer) clearTimeout(this.companionTimer);
+    this.companionTimer = undefined;
     let t: NodeJS.Timeout | undefined;
     await Promise.race([
       this.flush(),
@@ -396,6 +502,13 @@ const exitHook = {
     this.clients.delete(c);
   },
 };
+
+function toolHash(t: { name: string; title?: string; description?: string; inputSchemaJson?: string; outputSchemaJson?: string }): string {
+  return createHash('sha256')
+    .update(JSON.stringify([t.name, t.title ?? '', t.description ?? '', t.inputSchemaJson ?? '', t.outputSchemaJson ?? '']))
+    .digest('hex')
+    .slice(0, 32);
+}
 
 function describe(batch: Batch): string {
   return batch.feedback.length > 0 ? `${batch.feedback.length} feedback item(s)` : `${batch.events.length} event(s)`;

@@ -77,7 +77,9 @@ type CompanionInstances struct {
 	// Distinct SDK instances seen in the last hour with this revision.
 	Instances uint64 `protobuf:"varint,2,opt,name=instances,proto3" json:"instances,omitempty"`
 	// What the code's ceiling prevented, e.g. ["capture_payloads"].
-	Ceiling       []string `protobuf:"bytes,3,rep,name=ceiling,proto3" json:"ceiling,omitempty"`
+	Ceiling []string `protobuf:"bytes,3,rep,name=ceiling,proto3" json:"ceiling,omitempty"`
+	// False for SDK instances without agent companion support (they report no revision).
+	Supported     bool `protobuf:"varint,4,opt,name=supported,proto3" json:"supported,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -133,6 +135,13 @@ func (x *CompanionInstances) GetCeiling() []string {
 	return nil
 }
 
+func (x *CompanionInstances) GetSupported() bool {
+	if x != nil {
+		return x.Supported
+	}
+	return false
+}
+
 type GetCompanionConfigResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Config *v1.CompanionConfig    `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
@@ -142,7 +151,7 @@ type GetCompanionConfigResponse struct {
 	// Email or name of who saved it last.
 	UpdatedBy string `protobuf:"bytes,4,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	// SDK instances of the last hour, by applied revision. Instances of SDKs without companion
-	// support report revision 0.
+	// support have supported = false.
 	Instances     []*CompanionInstances `protobuf:"bytes,5,rep,name=instances,proto3" json:"instances,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -332,11 +341,12 @@ const file_sancho_monitor_v1_companion_proto_rawDesc = "" +
 	"\n" +
 	"!sancho/monitor/v1/companion.proto\x12\x11sancho.monitor.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#sancho/companion/v1/companion.proto\"8\n" +
 	"\x19GetCompanionConfigRequest\x12\x1b\n" +
-	"\tserver_id\x18\x01 \x01(\tR\bserverId\"h\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\"\x86\x01\n" +
 	"\x12CompanionInstances\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x12\x1c\n" +
 	"\tinstances\x18\x02 \x01(\x04R\tinstances\x12\x18\n" +
-	"\aceiling\x18\x03 \x03(\tR\aceiling\"\x99\x02\n" +
+	"\aceiling\x18\x03 \x03(\tR\aceiling\x12\x1c\n" +
+	"\tsupported\x18\x04 \x01(\bR\tsupported\"\x99\x02\n" +
 	"\x1aGetCompanionConfigResponse\x12<\n" +
 	"\x06config\x18\x01 \x01(\v2$.sancho.companion.v1.CompanionConfigR\x06config\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x04R\brevision\x12=\n" +

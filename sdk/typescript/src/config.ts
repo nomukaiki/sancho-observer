@@ -8,8 +8,21 @@ export interface ClientOptions {
   serverName?: string;
   /** Overrides the server version reported by the MCP server. Env: `SANCHO_SERVER_VERSION`. */
   serverVersion?: string;
-  /** Record redacted, truncated arguments and results. Off by default. Env: `SANCHO_CAPTURE_PAYLOADS`. */
-  capturePayloads?: boolean;
+  /**
+   * Record redacted, truncated arguments and results. Off by default. `'remote'` lets the agent
+   * companion settings in Sancho decide (ADR 0016). Env: `SANCHO_CAPTURE_PAYLOADS` (`true`/`remote`).
+   */
+  capturePayloads?: boolean | 'remote';
+  /**
+   * Fetch the agent companion settings of this server from the collector (ADR 0016). Default
+   * true. Env: `SANCHO_REMOTE_CONFIG=off` disables it.
+   */
+  remoteConfig?: boolean;
+  /**
+   * Allow agent surveys (the feedback tool, follow-up asks, task debriefs) when they are switched
+   * on in Sancho. Default true; false keeps them off whatever the settings say. Env: `SANCHO_SURVEYS=off`.
+   */
+  surveys?: boolean;
   /** Log what the SDK does to stderr. Env: `SANCHO_DEBUG`. */
   debug?: boolean;
   /** Low-cardinality labels sent with every batch (e.g. `{ env: 'prod' }`). */
@@ -39,6 +52,10 @@ export interface ResolvedConfig {
   serverName: string | undefined;
   serverVersion: string | undefined;
   capturePayloads: boolean;
+  /** capturePayloads: 'remote' — the companion settings decide. */
+  capturePayloadsRemote: boolean;
+  remoteConfig: boolean;
+  surveys: boolean;
   debug: boolean;
   attributes: Record<string, string>;
   flushIntervalMs: number;
@@ -56,7 +73,11 @@ export function resolveConfig(options: ClientOptions = {}, env: NodeJS.ProcessEn
     endpoint: trimTrailingSlashes(nonEmpty(options.endpoint) ?? nonEmpty(env.SANCHO_ENDPOINT)),
     serverName: nonEmpty(options.serverName) ?? nonEmpty(env.SANCHO_SERVER_NAME),
     serverVersion: nonEmpty(options.serverVersion) ?? nonEmpty(env.SANCHO_SERVER_VERSION),
-    capturePayloads: options.capturePayloads ?? truthy(env.SANCHO_CAPTURE_PAYLOADS),
+    capturePayloads: options.capturePayloads === undefined ? truthy(env.SANCHO_CAPTURE_PAYLOADS) : options.capturePayloads === true,
+    capturePayloadsRemote:
+      options.capturePayloads === 'remote' || (options.capturePayloads === undefined && (env.SANCHO_CAPTURE_PAYLOADS ?? '').trim().toLowerCase() === 'remote'),
+    remoteConfig: options.remoteConfig ?? !falsy(env.SANCHO_REMOTE_CONFIG),
+    surveys: options.surveys ?? !falsy(env.SANCHO_SURVEYS),
     debug: options.debug ?? truthy(env.SANCHO_DEBUG),
     attributes: { ...(options.attributes ?? {}) },
     flushIntervalMs: positive(options.flushIntervalMs, 2000),
@@ -89,6 +110,10 @@ function trimTrailingSlashes(v: string | undefined): string | undefined {
 
 function truthy(v: string | undefined): boolean {
   return ['1', 'true', 'yes', 'on'].includes((v ?? '').trim().toLowerCase());
+}
+
+function falsy(v: string | undefined): boolean {
+  return ['0', 'false', 'no', 'off'].includes((v ?? '').trim().toLowerCase());
 }
 
 function positive(v: number | undefined, fallback: number): number {

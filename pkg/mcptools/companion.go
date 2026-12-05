@@ -250,7 +250,7 @@ func (t *tools) getCompanionConfig(ctx context.Context, args json.RawMessage) (a
 	}
 	instances := []map[string]any{}
 	for _, in := range res.Msg.GetInstances() {
-		x := map[string]any{"revision": in.GetRevision(), "instances": in.GetInstances()}
+		x := map[string]any{"revision": in.GetRevision(), "instances": in.GetInstances(), "companion_support": in.GetSupported()}
 		if len(in.GetCeiling()) > 0 {
 			x["blocked_by_code"] = in.GetCeiling()
 		}

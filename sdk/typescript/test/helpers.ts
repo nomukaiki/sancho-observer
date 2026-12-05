@@ -13,6 +13,10 @@ export type Responder = (req: Received, n: number) => { status: number; body?: u
 /** A fake collector that records Export requests and answers with `respond` (default: 200). */
 export class FakeCollector {
   readonly requests: Received[] = [];
+  /** GetCompanionConfig requests; not in `requests`. */
+  readonly configRequests: Received[] = [];
+  /** Answer to GetCompanionConfig (default: defaults, revision 0). */
+  respondConfig: Responder = () => ({ status: 200, body: { revision: '0', config: {}, pollAfterMs: 300000 } });
   respond: Responder = (req) =>
     req.url.endsWith('/ExportFeedback')
       ? { status: 200, body: { acceptedFeedback: req.body.feedback?.length ?? 0 } }
@@ -27,8 +31,9 @@ export class FakeCollector {
       req.on('data', (c: Buffer) => chunks.push(c));
       req.on('end', () => {
         const r: Received = { headers: req.headers, url: req.url ?? '', body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
-        this.requests.push(r);
-        const out = this.respond(r, this.requests.length);
+        const isConfig = r.url.endsWith('/GetCompanionConfig');
+        (isConfig ? this.configRequests : this.requests).push(r);
+        const out = isConfig ? this.respondConfig(r, this.configRequests.length) : this.respond(r, this.requests.length);
         res.writeHead(out.status, { 'content-type': 'application/json', ...(out.headers ?? {}) });
         res.end(JSON.stringify(out.body ?? {}));
         for (const w of this.waiters.splice(0)) w();
