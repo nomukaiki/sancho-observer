@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the version of this SDK, sent as the resource's sdkVersion.
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 const (
 	sdkName     = "sancho-go"
