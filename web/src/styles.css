@@ -311,3 +311,8 @@ tr.fresh td { animation: fresh 1.2s ease-out; }
 .steps li.done .n { background: var(--status-bg-good); border-color: transparent; color: var(--good-ink); }
 .banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--status-bg-neutral); border-bottom: 1px solid var(--border); }
 .topbar select { max-width: 220px; }
+
+/* Key/value tables (agent feedback, companion settings) */
+table.kv { border-collapse: collapse; }
+table.kv th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 4px 14px 4px 0; vertical-align: top; white-space: nowrap; border: 0; background: none; }
+table.kv td { padding: 4px 0; vertical-align: top; border: 0; }
