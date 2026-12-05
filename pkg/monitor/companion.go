@@ -98,15 +98,18 @@ func (s *CompanionService) instances(ctx context.Context, sid uuid.UUID) ([]*mon
 		if err := rows.Scan(&revS, &ceiling, &n); err != nil {
 			return nil, err
 		}
-		rev, err := strconv.ParseUint(revS, 10, 64)
-		supported := err == nil
-		key := int64(rev)
+		// Revisions are Postgres bigints: parse as int64 so the map key cannot overflow.
+		key, err := strconv.ParseInt(revS, 10, 64)
+		supported := err == nil && key >= 0
 		if !supported {
 			key = -1
 		}
 		in := byRev[key]
 		if in == nil {
-			in = &monitorv1.CompanionInstances{Revision: rev, Supported: supported}
+			in = &monitorv1.CompanionInstances{Supported: supported}
+			if supported {
+				in.Revision = uint64(key)
+			}
 			byRev[key] = in
 			out = append(out, in)
 		}
