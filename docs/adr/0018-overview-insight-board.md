@@ -1,4 +1,4 @@
-# ADR 0017 — The server Overview is an insight board
+# ADR 0018 — The server Overview is an insight board
 
 - Status: **Accepted**
 - Date: 2026-12-05
