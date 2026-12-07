@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { serversApi, toDate } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
@@ -27,6 +28,22 @@ const TABS = [
 export function ServerDetail({ id, tab }: { id: string; tab: string }) {
   const srv = useAsync(() => serversApi.getServer({ id }), [id]);
   const s = srv.data?.server;
+  // The header's "Last event" must not go stale while the page stays open: re-read the server
+  // every minute, re-render the relative time, and take newer events from the Live stream.
+  const [liveLast, setLiveLast] = useState<Date>();
+  const [, setNow] = useState(0);
+  const { reload } = srv;
+  useEffect(() => setLiveLast(undefined), [id]);
+  useEffect(() => {
+    const render = setInterval(() => setNow((n) => n + 1), 10_000);
+    const refetch = setInterval(reload, 60_000);
+    return () => {
+      clearInterval(render);
+      clearInterval(refetch);
+    };
+  }, [reload]);
+  const stored = toDate(s?.lastEventTime);
+  const lastEvent = liveLast && (!stored || liveLast > stored) ? liveLast : stored;
   return (
     <main className="fluid">
       <div className="page-head">
@@ -39,7 +56,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
           </a>
         )}
         <div style={{ flex: 1 }} />
-        {s && <span className="muted small">Last event {ago(toDate(s.lastEventTime))}</span>}
+        {s && <span className="muted small">Last event {ago(lastEvent)}</span>}
       </div>
       <ErrorNotice error={srv.error} />
       <nav className="tabs">
@@ -50,7 +67,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
         ))}
       </nav>
       {tab === "overview" && <Overview serverId={id} />}
-      {tab === "live" && <Live serverId={id} />}
+      {tab === "live" && <Live serverId={id} onEvent={setLiveLast} />}
       {tab === "events" && <Events serverId={id} />}
       {tab === "usability" && <Usability serverId={id} />}
       {tab === "sessions" && <Sessions serverId={id} />}
