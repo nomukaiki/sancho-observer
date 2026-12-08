@@ -1,0 +1,93 @@
+name: release
+
+# Every merge to main whose CI passes gets the next patch tag (v0.3.1 -> v0.3.2). The hosted
+# distribution picks new tags up by itself (it checks for engine releases every 15 minutes).
+#
+# Bigger bumps, when you decide one is due:
+#   - label the pull request `release:minor` or `release:major` before merging it, or
+#   - Actions -> release -> Run workflow, pick minor or major: tags main's head, or
+#   - push the tag yourself: git tag v0.4.0 <commit on main> && git push origin v0.4.0
+# Later merges continue from the highest tag. scripts/next-release.sh picks the number.
+#
+# The "release tags" ruleset limits who may create v* tags: GitHub Actions must be on its
+# bypass list (Settings -> Rules -> Rulesets -> release tags -> Bypass list -> GitHub Actions).
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to increase
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+
+permissions:
+  contents: read
+
+# One release at a time, in merge order, so two merges never get the same number.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    permissions:
+      contents: write      # create the tag and its release
+      pull-requests: read  # read the merged pull request's labels
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Next version
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BUMP: ${{ inputs.bump }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            bump=$INPUT_BUMP
+          else
+            # Already released (re-run, or tagged by hand): nothing to do.
+            if git tag --points-at "$sha" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "$sha already has a release tag: $(git tag --points-at "$sha" | xargs)"
+              exit 0
+            fi
+            # Only the newest main commit is released; an older CI run finishing late is skipped.
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [[ $head != "$sha" ]]; then
+              echo "$sha is no longer main's head ($head); its own CI run releases it"
+              exit 0
+            fi
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq '[.[].labels[].name] | join(" ")')
+            bump=patch
+            [[ " $labels " == *" release:minor "* ]] && bump=minor
+            [[ " $labels " == *" release:major "* ]] && bump=major
+          fi
+          tag=$(scripts/next-release.sh "$bump")
+          echo "$bump bump: $tag on $sha"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Tag and publish the release
+        if: steps.next.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+          SHA: ${{ steps.next.outputs.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" --jq .ref
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG"
+          echo "Tagged **$TAG** ($SHA)." >> "$GITHUB_STEP_SUMMARY"
