@@ -1,16 +1,19 @@
 name: release
 
-# Every merge to main whose CI passes gets the next patch tag (v0.3.1 -> v0.3.2). The hosted
-# distribution picks new tags up by itself (it checks for engine releases every 15 minutes).
+# Every merge to main whose CI passes gets a draft GitHub release for the next patch version
+# (v0.3.1 -> v0.3.2), with notes listing the merged pull requests. There is one draft at a time:
+# each merge replaces it, pointing at the newest main. Publishing the draft (Releases -> Edit ->
+# Publish release) creates the tag; the hosted distribution picks new tags up by itself (it
+# checks for engine releases every 15 minutes) and deploys them.
+#
+# The draft does not create the tag, so the "release tags" ruleset (only admins create v*
+# tags) stays as it is: the person who publishes creates the tag.
 #
 # Bigger bumps, when you decide one is due:
 #   - label the pull request `release:minor` or `release:major` before merging it, or
-#   - Actions -> release -> Run workflow, pick minor or major: tags main's head, or
-#   - push the tag yourself: git tag v0.4.0 <commit on main> && git push origin v0.4.0
+#   - Actions -> release -> Run workflow, pick minor or major: drafts it for main's head, or
+#   - change the tag name on the draft before publishing it.
 # Later merges continue from the highest tag. scripts/next-release.sh picks the number.
-#
-# The "release tags" ruleset limits who may create v* tags: GitHub Actions must be on its
-# bypass list (Settings -> Rules -> Rulesets -> release tags -> Bypass list -> GitHub Actions).
 on:
   workflow_run:
     workflows: [ci]
@@ -40,7 +43,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
     permissions:
-      contents: write      # create the tag and its release
+      contents: write      # create the draft release (not the tag)
       pull-requests: read  # read the merged pull request's labels
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,13 +84,16 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - name: Tag and publish the release
+      - name: Draft the release
         if: steps.next.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.next.outputs.tag }}
           SHA: ${{ steps.next.outputs.sha }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" --jq .ref
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG"
-          echo "Tagged **$TAG** ($SHA)." >> "$GITHUB_STEP_SUMMARY"
+          # Replace the previous draft: it described an older main (or another bump).
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+          url=$(gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" --generate-notes --title "$TAG")
+          echo "Drafted **$TAG** on $SHA: publish it to release ($url)." >> "$GITHUB_STEP_SUMMARY"
