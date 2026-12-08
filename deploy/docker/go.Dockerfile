@@ -7,8 +7,14 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY gen/go ./gen/go
 COPY pkg ./pkg
 COPY cmd ./cmd
+# Reported by /healthz and the web UI (pkg/buildinfo). The build context has no .git, so pass
+# them: --build-arg VERSION=v1.2.3 --build-arg COMMIT=$(git rev-parse HEAD).
+ARG VERSION=dev
+ARG COMMIT=
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/collector ./cmd/monitor ./cmd/migrate ./cmd/exporter
+    CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/nomukaiki/sancho-observer/pkg/buildinfo.Version=${VERSION} -X github.com/nomukaiki/sancho-observer/pkg/buildinfo.Commit=${COMMIT}" \
+    -o /out/ ./cmd/collector ./cmd/monitor ./cmd/migrate ./cmd/exporter
 
 FROM gcr.io/distroless/static-debian12:nonroot AS base
 USER nonroot:nonroot

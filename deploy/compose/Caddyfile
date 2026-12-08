@@ -23,8 +23,9 @@
 		reverse_proxy h2c://collector:8081
 	}
 
+	# The monitor's health: {"status":"ok","version":...,"commit":...} (pkg/httpserver).
 	handle /healthz {
-		respond "ok" 200
+		reverse_proxy monitor:8082
 	}
 
 	handle {

@@ -9,6 +9,12 @@
 
 name: sancho
 
+# Version and commit the Go services report on /healthz and in the web UI (pkg/buildinfo), e.g.
+#   SANCHO_BUILD_VERSION=$(git describe --tags --always) SANCHO_BUILD_COMMIT=$(git rev-parse HEAD) docker compose up -d --build
+x-build-args: &build-args
+  VERSION: ${SANCHO_BUILD_VERSION:-dev}
+  COMMIT: ${SANCHO_BUILD_COMMIT:-}
+
 x-db-env: &db-env
   SANCHO_POSTGRES_URL: postgres://sancho:${POSTGRES_PASSWORD:-sancho}@postgres:5432/sancho?sslmode=disable
   SANCHO_CLICKHOUSE_URL: clickhouse://sancho:${CLICKHOUSE_PASSWORD:-sancho}@clickhouse:9000/sancho
@@ -49,7 +55,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: migrate }
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: migrate, args: *build-args }
     image: sancho/migrate:dev
     environment: *db-env
     depends_on:
@@ -58,7 +64,7 @@ services:
     restart: "no"
 
   collector:
-    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: collector }
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: collector, args: *build-args }
     image: sancho/collector:dev
     environment:
       <<: *db-env
@@ -70,7 +76,7 @@ services:
     restart: unless-stopped
 
   monitor:
-    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: monitor }
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: monitor, args: *build-args }
     image: sancho/monitor:dev
     environment:
       <<: *db-env
@@ -86,7 +92,7 @@ services:
     restart: unless-stopped
 
   exporter:
-    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: exporter }
+    build: { context: ., dockerfile: deploy/docker/go.Dockerfile, target: exporter, args: *build-args }
     image: sancho/exporter:dev
     environment:
       <<: *db-env

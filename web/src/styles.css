@@ -165,6 +165,14 @@ h3 { font: 600 11.5px var(--mono); margin: 0 0 8px; color: var(--text-muted); te
 .topbar .spacer { flex: 1; }
 /* Fill the window like the top bar does, capped so lines and charts stay readable on very wide screens. */
 main { max-width: 1920px; margin: 0 auto; padding: 24px 24px 64px; }
+/* Deployed version in the bottom right corner of the page (below the content on long pages):
+   just the string, deliberately faint in both themes. */
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+#root > main { width: 100%; }
+.build-version {
+  margin-top: auto; padding: 0 16px 10px; text-align: right;
+  font: 11px/1.4 var(--mono); color: color-mix(in srgb, var(--text-muted) 45%, var(--surface-0));
+}
 .page-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head .sub { color: var(--text-secondary); }
 .grid { display: grid; gap: 16px; }

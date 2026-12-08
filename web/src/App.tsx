@@ -21,6 +21,7 @@ import { Team } from "./pages/Team";
 import { ErrorNotice } from "./components/ui";
 import { Windmill } from "./components/Windmill";
 import { ThemeSwitch } from "./components/ThemeSwitch";
+import { BuildVersion } from "./components/BuildVersion";
 import { Role, type GetCurrentUserResponse, type Invitation } from "./gen/sancho/account/v1/account_pb";
 
 type Boot =
@@ -116,6 +117,7 @@ export function App() {
       ) : (
         <Servers />
       )}
+      <BuildVersion />
     </>
   );
 }

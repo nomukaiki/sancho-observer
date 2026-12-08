@@ -36,7 +36,7 @@ if [[ -z ${SKIP_BUILD:-} ]]; then
     --project="$PROJECT" --region="$REGION" \
     --config=deploy/gcp/cloudbuild.yaml \
     --service-account="projects/$PROJECT/serviceAccounts/$BUILD_SA" \
-    --substitutions="_REGION=$REGION,_REPO=$REPO,_BUCKET=$BUCKET,_VERSION=$VERSION"
+    --substitutions="_REGION=$REGION,_REPO=$REPO,_BUCKET=$BUCKET,_VERSION=$VERSION,_COMMIT=$(git rev-parse HEAD)"
 fi
 
 DEPLOY_ID=$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM

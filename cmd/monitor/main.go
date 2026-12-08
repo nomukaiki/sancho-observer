@@ -36,6 +36,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nomukaiki/sancho-observer/pkg/account"
+	"github.com/nomukaiki/sancho-observer/pkg/buildinfo"
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
 	"github.com/nomukaiki/sancho-observer/pkg/httpserver"
@@ -44,9 +45,6 @@ import (
 	"github.com/nomukaiki/sancho-observer/pkg/oauth"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
-
-// version is set at build time (-ldflags "-X main.version=...").
-var version = "dev"
 
 func main() {
 	log := config.Logger("monitor")
@@ -193,7 +191,7 @@ func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logg
 	// mcpserver has rebuilt its Principal; the tenant check runs as for the web app.
 	err = mcpserver.Register(mux, mcpserver.Options{
 		OAuth: as, API: monitor.NewHandler(c.api), Accounts: c.accounts, TrustedProxyHops: c.proxyHops,
-		CollectorURL: c.collectorURL, Version: version, Logger: log,
+		CollectorURL: c.collectorURL, Version: buildinfo.Get().Version, Logger: log,
 	})
 	if err != nil {
 		return err
