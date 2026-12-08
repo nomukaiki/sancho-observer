@@ -90,9 +90,10 @@ One line in the MCP server, no-op without `SANCHO_TOKEN`; the same packages work
 collector, hosted or self-hosted (set `SANCHO_ENDPOINT`). Each SDK is versioned and released on
 its own from a tag `sdk/<language>/vX.Y.Z`.
 
-The engine itself is released on every merge to `main` whose CI passes: the release workflow
-tags the next patch version (`vX.Y.Z`) and publishes a GitHub release. Label a pull request
-`release:minor` or `release:major` for a bigger bump.
+Engine releases are drafted automatically: after every merge to `main` whose CI passes, the
+release workflow prepares a draft GitHub release for the next patch version (`vX.Y.Z`) with its
+notes. Publishing the draft creates the tag. Label a pull request `release:minor` or
+`release:major` for a bigger bump.
 
 | Language | Package | Install | Built on |
 |---|---|---|---|
