@@ -1,10 +1,6 @@
-// Per-language prompts people paste into the coding agent that works on their MCP server, so
-// the agent adds the Sancho SDK (sdk/<language> in this repository) and sets its environment.
-// The token itself never appears in the prompt: the agent keeps an existing one, gets one
-// through the Sancho MCP server (create_ingest_token, which also returns SANCHO_ENDPOINT) or
-// asks for one created on the server's Setup page.
-
-import { connectCommand, mcpUrl } from "./agentPrompt";
+// The prompt people paste into the coding agent that works on their MCP server, so the agent
+// adds the Sancho SDK (sdk/<language> in this repository) for whichever language it uses.
+// The token never appears in the prompt: the person copies it into the server's environment.
 
 export const SDK_REPO = "https://github.com/nomukaiki/sancho-observer";
 
@@ -85,16 +81,27 @@ sancho.shutdown().await;`,
   },
 ];
 
-export function sdkInstallPrompt(sdk: Sdk, server: { id: string; name: string }, url: string = mcpUrl()): string {
-  return `Add the Sancho SDK to the ${sdk.label} MCP server in this project, so Sancho (analytics for MCP servers) records how it is used. It is registered in Sancho as "${server.name}" (server id ${server.id}).
-
-1. Install the package: \`${sdk.install}\`. It needs ${sdk.requires}. If the server is built on something else, stop and tell me.
-2. ${sdk.instrument} For example:
+/**
+ * One prompt for every SDK: the agent picks the one that matches the server's language, so
+ * the person doesn't have to choose first. The person sets the token themselves (it is shown
+ * once in the UI), so the prompt leaves the variables' values alone.
+ */
+export function sdkInstallPrompt(server: { id: string; name: string }): string {
+  const sdks = SDKS.map(
+    (sdk) => `### ${sdk.label}
+- Install: \`${sdk.install}\` (needs ${sdk.requires})
+- ${sdk.instrument}
 
 ${sdk.example}
 
-3. The SDK reads SANCHO_TOKEN and SANCHO_ENDPOINT from the environment and does nothing while SANCHO_TOKEN is unset. If both are already set for this server, keep them. Otherwise, if you have the Sancho MCP tools, call create_ingest_token with server id ${server.id} and follow next_steps in the result. If you don't, ask me to connect Sancho (Claude Code: \`${connectCommand(url)}\`) or to paste a token from the server's Setup page in Sancho. Store the token as a secret (a git-ignored .env, the deployment's secret store or the MCP client config that launches the server), never commit it or show it in full, and list both names without values in the example env file, if there is one.
-4. Build and run the tests. Then tell me what you changed and where the variables are set.
+Docs: ${SDK_REPO}/tree/main/sdk/${sdk.id}`,
+  ).join("\n\n");
+  return `Add the Sancho SDK to the MCP server in this project, so Sancho (analytics for MCP servers) records how it is used. It is registered in Sancho as "${server.name}" (server id ${server.id}).
 
-SDK docs: ${SDK_REPO}/tree/main/sdk/${sdk.id}`;
+1. Work out the language and MCP library the server is built with, and use the matching SDK below. If none matches, stop and tell me.
+2. Install the package and make the one change to the server's code that the SDK describes.
+3. The SDK reads SANCHO_TOKEN and SANCHO_ENDPOINT from the environment and does nothing while SANCHO_TOKEN is unset. I set their values myself: don't create, write or ask me for a token. List both names without values in the example env file, if there is one, and tell me where the server reads its environment (a .env file, the deployment's secret store, or the MCP client config that launches it).
+4. Build and run the tests. Then tell me what you changed.
+
+${sdks}`;
 }

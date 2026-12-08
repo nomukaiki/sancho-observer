@@ -2,8 +2,7 @@ import { useState } from "react";
 import { accountApi, setActiveOrg } from "../api";
 import { Card, ErrorNotice } from "../components/ui";
 import type { GetCurrentUserResponse, Invitation } from "../gen/sancho/account/v1/account_pb";
-import type { CreateServerResponse } from "../gen/sancho/monitor/v1/servers_pb";
-import { AddServer, TokenReveal } from "./Servers";
+import { AddServer } from "./Servers";
 import { InviteForm } from "./Team";
 
 type Step = "organization" | "server" | "team";
@@ -16,7 +15,6 @@ type Step = "organization" | "server" | "team";
 export function Onboarding({ me, onDone }: { me: GetCurrentUserResponse; onDone: (path?: string) => void }) {
   const [step, setStep] = useState<Step>("organization");
   const [orgName, setOrgName] = useState("");
-  const [created, setCreated] = useState<CreateServerResponse | null>(null);
   const [invited, setInvited] = useState<string[]>([]);
 
   // Deployments with a single organization: people join it by invitation only.
@@ -67,26 +65,14 @@ export function Onboarding({ me, onDone }: { me: GetCurrentUserResponse; onDone:
           </>
         )}
 
-        {step === "server" &&
-          (created ? (
-            <>
-              <TokenReveal created={created} onClose={() => setStep("team")} onOpen={(id) => onDone(`/servers/${id}/overview`)} />
-              <div className="row">
-                <button className="primary" onClick={() => setStep("team")}>
-                  Next: invite your team
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <AddServer onCreated={setCreated} onCancel={() => setStep("team")} />
-              <div className="row">
-                <button className="link" onClick={() => setStep("team")}>
-                  Skip for now
-                </button>
-              </div>
-            </>
-          ))}
+        {step === "server" && (
+          <AddServer
+            onClose={() => setStep("team")}
+            closeLabel="Skip for now"
+            doneLabel="Next: invite your team"
+            onOpen={(id) => onDone(`/servers/${id}/overview`)}
+          />
+        )}
 
         {step === "team" && (
           <>
