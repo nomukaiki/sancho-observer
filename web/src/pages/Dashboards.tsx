@@ -267,7 +267,12 @@ function WidgetBody({ w, serverId, range }: { w: Widget; serverId: string; range
       case Metric.TOOL_CALLS: value = num(o.toolCalls); break;
       default: value = Number(o.stats?.calls ?? 0) || !isLatency(w.metric) ? formatMetric(w.metric)(statValue(o.stats, w.metric)) : "–";
     }
-    return <div className="tile"><div className="value">{value}</div><div className="foot">{num(o.stats?.calls ?? 0)} requests in range</div></div>;
+    return (
+      <div className="dash-stat">
+        <div className="value">{value}</div>
+        <div className="foot">{num(o.stats?.calls ?? 0)} requests in range</div>
+      </div>
+    );
   }
   if (r.series) {
     const series = r.series.series;
