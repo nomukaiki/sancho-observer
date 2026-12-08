@@ -33,7 +33,7 @@ breaking: ## Check protos for wire-incompatible changes against main
 	PATH="$(GOBIN):$$PATH" $(BUF) breaking --against '.git#branch=main'
 
 build: ## Build all Go services into ./bin
-	CGO_ENABLED=0 go build -o bin/ ./cmd/...
+	CGO_ENABLED=0 go build -ldflags="-X github.com/nomukaiki/sancho-observer/pkg/buildinfo.Version=$$(git describe --tags --always --dirty)" -o bin/ ./cmd/...
 
 web: ## Build the web UI into web/dist
 	cd web && npm ci --no-audit --no-fund && npm run build

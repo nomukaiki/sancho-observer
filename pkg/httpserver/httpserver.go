@@ -4,19 +4,35 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/nomukaiki/sancho-observer/pkg/buildinfo"
 )
 
-// Run serves h on addr until ctx is cancelled. /healthz always answers 200; /readyz
-// answers 200 when ready() returns nil.
+// Health is the body of /healthz: the status and the build that is running (pkg/buildinfo).
+type Health struct {
+	Status string `json:"status"`
+	buildinfo.Info
+}
+
+// Run serves h on addr until ctx is cancelled. /healthz always answers 200 with a JSON
+// Health body, so it also tells which version is deployed; /readyz answers 200 when ready()
+// returns nil.
 func Run(ctx context.Context, addr string, h http.Handler, ready func(context.Context) error) error {
+	return serve(ctx, addr, Handler(h, ready))
+}
+
+// Handler wraps h with the /healthz and /readyz endpoints that Run serves.
+func Handler(h http.Handler, ready func(context.Context) error) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok\n"))
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(Health{Status: "ok", Info: buildinfo.Get()})
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if ready != nil {
@@ -28,14 +44,17 @@ func Run(ctx context.Context, addr string, h http.Handler, ready func(context.Co
 		_, _ = w.Write([]byte("ready\n"))
 	})
 	mux.Handle("/", h)
+	return mux
+}
 
+func serve(ctx context.Context, addr string, h http.Handler) error {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           h,
 		Protocols:         protocols,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

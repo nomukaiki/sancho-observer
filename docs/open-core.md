@@ -44,6 +44,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |
+| The version and commit `/healthz` and the web UI report | `-ldflags "-X …/pkg/buildinfo.Version=… -X …/pkg/buildinfo.Commit=…"` | `pkg/buildinfo` |
 | Environment config, logging, DB connections | `config`, `db` | `pkg/config`, `pkg/db` |
 
 ### Signing users in with browser sessions

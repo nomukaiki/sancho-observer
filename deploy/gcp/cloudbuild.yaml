@@ -5,6 +5,7 @@ substitutions:
   _REPO: sancho
   _BUCKET: ""
   _VERSION: dev
+  _COMMIT: ""
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -24,6 +25,7 @@ steps:
         set -euo pipefail
         for t in migrate collector monitor exporter; do
           docker build -f deploy/docker/go.Dockerfile --target "$$t" \
+            --build-arg VERSION="${_VERSION}" --build-arg COMMIT="${_COMMIT}" \
             -t "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$$t:${_VERSION}" .
         done
 

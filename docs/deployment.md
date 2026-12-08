@@ -37,7 +37,11 @@ sudo docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
 sudo grep SANCHO_ADMIN_TOKEN /srv/sancho/.env      # sign-in token for the web UI
 ```
 
-Upgrade: `git pull`, then the same `docker compose ... up -d --build`.
+Upgrade: `git pull`, then the same `docker compose ... up -d --build`. To see which version
+runs, open `https://<domain>/healthz` (`{"status":"ok","version":…,"commit":…}`; the web UI shows
+the same version, faintly, in the bottom right corner). Built from source it reports what
+`SANCHO_BUILD_VERSION` / `SANCHO_BUILD_COMMIT` were set to (`dev` otherwise); `deploy/gcp/deploy.sh`
+sets both.
 To use prebuilt images instead of building on the host, set `SANCHO_IMAGE_PREFIX`
 (registry path) and `SANCHO_VERSION` (tag), `docker compose ... pull`, then `up -d`.
 
