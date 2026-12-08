@@ -300,6 +300,11 @@ tr.fresh td { animation: fresh 1.2s ease-out; }
 .dash-cell { min-width: 0; }
 .dash-widget { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 .dash-widget .flush-body { margin: 0 -16px -16px; }
+/* Stat widgets often share a row with a taller chart or table: center the number in the
+   card instead of leaving it at the top of an empty box. */
+.dash-stat { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; min-height: 96px; }
+.dash-stat .value { font: 700 clamp(32px, 4vw, 56px)/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dash-stat .foot { color: var(--text-muted); font-size: 12px; }
 @media (max-width: 760px) { .dash-cell { grid-column: 1 / -1 !important; } }
 
 /* Onboarding and team */

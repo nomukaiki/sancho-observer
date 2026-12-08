@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "prova": {
+      "type": "http",
+      "url": "https://app.prova.observer/mcp",
+      "headers": {
+        "Authorization": "Bearer ${PROVA_TOKEN}"
+      }
+    }
+  }
+}

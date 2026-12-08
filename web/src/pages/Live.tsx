@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { liveApi, toDate, errorMessage } from "../api";
 import type { Event } from "../gen/sancho/monitor/v1/analytics_pb";
 import type { LiveTick } from "../gen/sancho/monitor/v1/live_pb";
@@ -8,12 +8,14 @@ import { ClientName } from "../clients";
 
 const MAX_ROWS = 200;
 
-export function Live({ serverId }: { serverId: string }) {
+export function Live({ serverId, onEvent }: { serverId: string; onEvent?: (newest: Date) => void }) {
   const [events, setEvents] = useState<{ ev: Event; fresh: boolean }[]>([]);
   const [tick, setTick] = useState<LiveTick>();
   const [state, setState] = useState<"connecting" | "live" | "error">("connecting");
   const [error, setError] = useState("");
   const [paused, setPaused] = useState(false);
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
 
   useEffect(() => {
     if (paused) return;
@@ -27,6 +29,10 @@ export function Live({ serverId }: { serverId: string }) {
           if (msg.message.case === "tick") setTick(msg.message.value);
           if (msg.message.case === "events") {
             const incoming = [...msg.message.value.events].reverse().map((ev) => ({ ev, fresh: true }));
+            const newest = incoming
+              .map(({ ev }) => toDate(ev.time))
+              .reduce<Date | undefined>((a, d) => (d && (!a || d > a) ? d : a), undefined);
+            if (newest) onEventRef.current?.(newest);
             setEvents((prev) => [...incoming, ...prev.map((p) => ({ ...p, fresh: false }))].slice(0, MAX_ROWS));
           }
         }
