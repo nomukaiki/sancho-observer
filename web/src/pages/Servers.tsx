@@ -6,11 +6,11 @@ import { navigate } from "../router";
 import { Card, CopyButton, ErrorNotice } from "../components/ui";
 import type { CreateServerResponse } from "../gen/sancho/monitor/v1/servers_pb";
 import { agentSetupPrompt, connectCommand, mcpUrl } from "../agentPrompt";
+import { ConnectSteps, Step } from "./Connect";
 
 export function Servers() {
   const list = useAsync(() => serversApi.listServers({}), []);
   const [showForm, setShowForm] = useState(false);
-  const [created, setCreated] = useState<CreateServerResponse | null>(null);
 
   // While the add card is open, an agent may register the server through the Sancho MCP
   // server: refresh the list so it shows up here.
@@ -28,7 +28,7 @@ export function Servers() {
         <span className="sub">{list.data ? `${list.data.servers.length} registered` : ""}</span>
         <div style={{ flex: 1 }} />
         {!showForm && (
-          <button className="primary" onClick={() => { setShowForm(true); setCreated(null); }}>
+          <button className="primary" onClick={() => setShowForm(true)}>
             Add MCP server
           </button>
         )}
@@ -37,15 +37,10 @@ export function Servers() {
       <div className="stack">
         {showForm && (
           <AddServer
-            onCancel={() => setShowForm(false)}
-            onCreated={(r) => {
-              setCreated(r);
-              setShowForm(false);
-              list.reload();
-            }}
+            onClose={() => setShowForm(false)}
+            onCreated={() => list.reload()}
           />
         )}
-        {created && <TokenReveal created={created} onClose={() => setCreated(null)} />}
         <ErrorNotice error={list.error} />
         <Card flush>
           {list.data && list.data.servers.length === 0 ? (
@@ -90,69 +85,74 @@ export function Servers() {
   );
 }
 
-export function AddServer({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
-  const [mode, setMode] = useState<"agent" | "manual">("agent");
+/**
+ * The "Add MCP server" card: four numbered steps on one card. The person names the server,
+ * copies the ingest token and endpoint into the server's environment themselves (the token
+ * is shown once, to them only), adds the SDK, and sees the first event arrive. Handing the
+ * whole job to a coding agent stays available as a secondary option.
+ */
+export function AddServer({
+  onCreated,
+  onClose,
+  closeLabel = "Close",
+  doneLabel = "Done",
+  onOpen = (id) => navigate(`/servers/${id}/overview`),
+}: {
+  onCreated?: (r: CreateServerResponse) => void;
+  onClose: () => void;
+  closeLabel?: string;
+  doneLabel?: string;
+  onOpen?: (serverId: string) => void;
+}) {
+  const [created, setCreated] = useState<CreateServerResponse | null>(null);
+  const [useAgent, setUseAgent] = useState(false);
+  const server = created?.server;
+
   return (
     <Card
       title="Add MCP server"
       hint={
-        <span className="segmented">
-          <button type="button" className={mode === "agent" ? "on" : ""} onClick={() => setMode("agent")}>
-            With your agent
+        !created && (
+          <button type="button" className="link" onClick={() => setUseAgent((v) => !v)}>
+            {useAgent ? "Set it up myself" : "Let a coding agent do it"}
           </button>
-          <button type="button" className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>
-            Manually
-          </button>
-        </span>
+        )
       }
     >
-      {mode === "agent" ? <AgentSetup onCancel={onCancel} /> : <ManualSetup onCreated={onCreated} onCancel={onCancel} />}
+      {useAgent && !created ? (
+        <AgentSetup onCancel={onClose} />
+      ) : (
+        <div className="stack">
+          <ol className="setup-steps">
+            <Step n={1} title="Name your server" state={created ? "done" : "on"}>
+              {server ? (
+                <div className="muted">
+                  <strong className="ink">{server.name}</strong>
+                  {server.url && <> · {server.url}</>}
+                </div>
+              ) : (
+                <NameForm
+                  onCreated={(r) => {
+                    setCreated(r);
+                    onCreated?.(r);
+                  }}
+                />
+              )}
+            </Step>
+            <ConnectSteps server={server} first={2} token={created?.tokenSecret} onOpen={onOpen} />
+          </ol>
+          <div className="row">
+            <button type="button" onClick={onClose}>
+              {created ? doneLabel : closeLabel}
+            </button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
 
-function AgentSetup({ onCancel }: { onCancel: () => void }) {
-  const url = mcpUrl();
-  const prompt = agentSetupPrompt(url);
-  return (
-    <div className="stack">
-      <p className="muted" style={{ margin: 0 }}>
-        Paste this prompt into the coding agent that works on your MCP server's code (Claude Code, Cursor, …). It registers
-        the server here through the Sancho MCP server and stores the ingest token in the server's environment.
-      </p>
-      <div>
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <h3 style={{ margin: 0 }}>Prompt</h3>
-          <CopyButton text={prompt} />
-        </div>
-        <pre className="block" style={{ whiteSpace: "pre-wrap" }}>
-          {prompt}
-        </pre>
-      </div>
-      <div>
-        <h3>Connect Sancho to your agent first</h3>
-        <div className="secret">
-          <code>{connectCommand(url)}</code>
-          <CopyButton text={connectCommand(url)} />
-        </div>
-        <p className="muted small">
-          Claude Code shown; in other clients add <code>{url}</code> as a remote MCP server. Sign in when the browser opens
-          and approve all permissions, including registering MCP servers.
-        </p>
-      </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        The server appears in the list below as soon as the agent has registered it.
-      </p>
-      <div className="row">
-        <button type="button" onClick={onCancel}>
-          Close
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ManualSetup({ onCreated, onCancel }: { onCreated: (r: CreateServerResponse) => void; onCancel: () => void }) {
+function NameForm({ onCreated }: { onCreated: (r: CreateServerResponse) => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState<unknown>();
@@ -165,71 +165,69 @@ function ManualSetup({ onCreated, onCancel }: { onCreated: (r: CreateServerRespo
       onCreated(await serversApi.createServer({ name, url }));
     } catch (err) {
       setError(err);
-    } finally {
       setBusy(false);
     }
   };
   return (
     <form className="form" onSubmit={submit}>
-      <label className="field">
-        Name
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Issue tracker MCP" required maxLength={200} autoFocus />
-      </label>
-      <label className="field">
-        Reference URL (optional)
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/acme/issue-mcp" type="url" />
-      </label>
+      <div className="name-row">
+        <label className="field">
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Issue tracker MCP" required maxLength={200} autoFocus />
+        </label>
+        <label className="field">
+          Repository or docs URL (optional)
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/acme/issue-mcp" type="url" />
+        </label>
+      </div>
       <ErrorNotice error={error} />
       <div className="row">
         <button className="primary" disabled={busy || !name.trim()}>
-          {busy ? "Creating…" : "Create and get token"}
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
+          {busy ? "Creating…" : "Create token"}
         </button>
       </div>
     </form>
   );
 }
 
-export function TokenReveal({
-  created,
-  onClose,
-  onOpen = (id) => navigate(`/servers/${id}/overview`),
-}: {
-  created: { tokenSecret: string; server?: { id: string; name: string } };
-  onClose: () => void;
-  onOpen?: (serverId: string) => void;
-}) {
-  // Production (Caddy) serves the collector on the same origin; the plain compose setup
-  // publishes it on port 8081 next to the UI on 8080 (or Vite on 5173).
-  const { protocol, hostname, port, origin } = window.location;
-  const endpoint = port === "8080" || port === "5173" ? `${protocol}//${hostname}:8081` : origin;
-  const env = `SANCHO_TOKEN=${created.tokenSecret}\nSANCHO_ENDPOINT=${endpoint}`;
+function AgentSetup({ onCancel }: { onCancel: () => void }) {
+  const url = mcpUrl();
+  const prompt = agentSetupPrompt(url);
   return (
-    <Card title={created.server ? `${created.server.name} is registered` : "New token"}>
-      <div className="stack">
-        <div className="notice success">Copy this token now. It is shown only once; Sancho stores only a hash of it.</div>
+    <ol className="setup-steps">
+      <Step n={1} title="Connect Sancho to your coding agent" state="on">
         <div className="secret">
-          <code>{created.tokenSecret}</code>
-          <CopyButton text={created.tokenSecret} />
+          <code>{connectCommand(url)}</code>
+          <CopyButton text={connectCommand(url)} />
         </div>
-        <div>
-          <h3>Environment of the MCP server</h3>
-          <pre className="block">{env}</pre>
-          <p className="muted small">
-            <code>SANCHO_ENDPOINT</code> must be the collector address as your MCP servers reach it.
-          </p>
+        <p className="muted small">
+          That is the Claude Code command; in other agents add <code>{url}</code> as a remote MCP server. Sign in when the
+          browser opens and approve all permissions.
+        </p>
+      </Step>
+      <Step n={2} title="Paste this prompt into the agent that works on your server's code" state="on">
+        <div className="row" style={{ gap: 12 }}>
+          <CopyButton className="primary" text={prompt} label="Copy prompt" />
+          <span className="muted small">It registers the server here and stores the token in the server's environment.</span>
         </div>
-        <div className="row">
-          {created.server && (
-            <button className="primary" onClick={() => onOpen(created.server!.id)}>
-              Open dashboard
-            </button>
-          )}
-          <button onClick={onClose}>Done</button>
+        <details>
+          <summary className="muted small">Show the prompt</summary>
+          <pre className="block" style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>
+            {prompt}
+          </pre>
+        </details>
+      </Step>
+      <Step n={3} title="Wait for it to appear in the list below" state="on">
+        <p className="muted small" style={{ margin: 0 }}>
+          If the agent can't write to where your server's environment lives, choose “Set it up myself” above: you get a token
+          to copy.
+        </p>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button type="button" onClick={onCancel}>
+            Close
+          </button>
         </div>
-      </div>
-    </Card>
+      </Step>
+    </ol>
   );
 }
