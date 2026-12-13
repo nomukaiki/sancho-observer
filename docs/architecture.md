@@ -86,9 +86,15 @@ over the analytics RPCs, edited from the UI and from MCP tools.
 - Multiple active tokens per server allow rotation; revocation takes effect when the
   collector's cache entry expires (≤ 60 s by default, `SANCHO_TOKEN_CACHE_TTL`).
 - Tokens are write-only: they can send events but not read anything.
-- Agents can do the same through the Sancho MCP server (`register_server`,
-  `create_ingest_token`, scope `servers:write`); the web app's *Add MCP server* card has a
-  prompt to paste into the agent working on the server's code.
+- Tokens can expire (`expires_at`) and a revocation can be scheduled (rotation with a grace
+  period); the collector accepts a token until the earlier of the two and records
+  `last_used_at` at most once a minute.
+- The `sancho` CLI creates tokens and writes them straight to a pipe or a secret store
+  (`sancho tokens create … | gcloud secrets versions add …`), so they never appear on screen
+  ([cli.md](cli.md), [ADR 0021](adr/0021-command-line-client.md)).
+- Agents use the Sancho MCP server (`register_server`, `create_ingest_token`, scope
+  `servers:write`): it returns the `sancho tokens create` command, not the token; the web
+  app's *Add MCP server* card has a prompt to paste into the agent working on the server's code.
 
 ## Storage
 

@@ -40,6 +40,9 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
 | The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |
+| Command-line access to the monitor API (the `sancho` CLI): OAuth tokens for the `/api` resource become the request's Principal | `apiauth.Middleware` in front of your session middleware, with `oauth.Options.Resources: apiauth.Resource()` and `oauth.Options.NativeClients: apiauth.CLIClient` | `pkg/apiauth`, `pkg/oauth` |
+| Scopes for a distribution's own RPCs when the caller is an OAuth grant (every monitor RPC already has one) | `monitor.Options.ProcedureScopes` | `pkg/monitor` |
+| Which sign-in provider the user picked (`provider=google|github` from `sancho login --provider`), and which one they used | `oauth.ProviderHint(r)` in `SignIn.StartSignIn`; set `account.Principal.Provider` (shown by `whoami`) | `pkg/oauth`, `pkg/account` |
 | Usage of the Sancho MCP server itself (e.g. reported to a Sancho collector with the Go SDK's `Client.Record`) | `mcpserver.Options.Observer` (`mcp.Observer`) | `pkg/mcpserver`, `pkg/mcp` |
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |

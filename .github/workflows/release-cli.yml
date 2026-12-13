@@ -1,0 +1,66 @@
+name: release-cli
+
+# Publishes the sancho CLI to npm when a tag cli/vX.Y.Z is pushed: one package per platform
+# (sancho-cli-<os>-<cpu>, the Go binary) and the sancho-cli launcher that depends on them.
+# Uses npm trusted publishing (OIDC) with provenance: no npm token is stored in the
+# repository. Each package needs a trusted publisher set up on npmjs.com for this workflow;
+# a package that does not exist yet has to be published once by hand first (see docs/cli.md).
+#
+# The repository variable SANCHO_CLI_DEFAULT_URL, if set, is the Sancho URL the CLI signs in
+# to when the user configured none.
+
+on:
+  push:
+    tags: ["cli/v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing + provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package.json version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./cli/npm/sancho-cli/package.json').version")"
+          if [ "$TAG" != "cli/v$version" ]; then
+            echo "::error::tag $TAG does not match cli/npm/sancho-cli/package.json version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: go test ./pkg/cli/...
+      - name: Build
+        env:
+          SANCHO_CLI_DEFAULT_URL: ${{ vars.SANCHO_CLI_DEFAULT_URL }}
+        run: cli/npm/build.sh "$VERSION"
+      - name: Package installs and runs
+        run: cli/npm/test.sh
+      - name: Build again for publishing
+        env:
+          SANCHO_CLI_DEFAULT_URL: ${{ vars.SANCHO_CLI_DEFAULT_URL }}
+        run: cli/npm/build.sh "$VERSION"
+      # Platform packages first, so the launcher never points at versions that do not exist.
+      - name: Publish
+        run: |
+          for dir in dist/npm/sancho-cli-*/; do
+            (cd "$dir" && npm publish --provenance --access public)
+          done
+          (cd dist/npm/sancho-cli && npm publish --provenance --access public)
