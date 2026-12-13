@@ -8,9 +8,12 @@
 # containers' output to Cloud Logging as log "gcplogs-docker-driver".
 
 locals {
-  alerts   = var.enable_alerts
-  vm_log   = "logName=\"projects/${var.project_id}/logs/gcplogs-docker-driver\" AND resource.labels.instance_id=\"${google_compute_instance.sancho.instance_id}\""
-  vm_label = "resource.type=\"gce_instance\" AND resource.labels.instance_id=\"${google_compute_instance.sancho.instance_id}\""
+  alerts = var.enable_alerts
+  # The project is dedicated to Sancho (variables.tf), so its one VM is every gce_instance in
+  # it. Filtering by the instance's id would make every policy depend on the VM resource, and
+  # a targeted apply of the alerts would then also apply pending changes to the VM.
+  vm_log   = "logName=\"projects/${var.project_id}/logs/gcplogs-docker-driver\" AND resource.type=\"gce_instance\""
+  vm_label = "resource.type=\"gce_instance\""
   ssh      = "gcloud compute ssh ${var.name} --zone ${var.zone} --project ${var.project_id} --tunnel-through-iap"
   compose  = "sudo docker compose -p sancho"
   channels = concat(
