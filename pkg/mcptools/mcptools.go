@@ -23,14 +23,16 @@ import (
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/mcp"
 )
 
 // Scopes used by the tools.
 const (
-	ScopeAnalyticsRead   = "analytics:read"
-	ScopeDashboardsWrite = "dashboards:write"
-	ScopeServersWrite    = "servers:write"
+	ScopeAnalyticsRead   = account.ScopeAnalyticsRead
+	ScopeDashboardsWrite = account.ScopeDashboardsWrite
+	ScopeServersWrite    = account.ScopeServersWrite
+	ScopeTokensWrite     = account.ScopeTokensWrite
 )
 
 // Options configures the tools.

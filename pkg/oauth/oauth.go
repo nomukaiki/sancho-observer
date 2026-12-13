@@ -108,6 +108,26 @@ type Scope struct {
 	Description string // shown on the consent page
 }
 
+// Resource is a further protected resource on the issuer origin, next to Options.ResourcePath,
+// with its own scopes: for example the monitor API that the command-line client calls. Tokens
+// are bound to one resource (RFC 8707); clients name it with the resource parameter.
+type Resource struct {
+	// Path on the issuer origin, e.g. "/api".
+	Path string
+	// Name is shown in its metadata and on the consent page.
+	Name   string
+	Scopes []Scope
+}
+
+// NativeClient is a first-party public client built into the deployment, such as the sancho
+// command-line tool. It needs no registration: it may redirect to any port of the loopback
+// addresses http://127.0.0.1/callback and http://[::1]/callback (RFC 8252 §7.3), and it may use
+// the device authorization grant (RFC 8628). The consent page shows Name as verified.
+type NativeClient struct {
+	ID   string
+	Name string
+}
+
 // Options configures a Server.
 type Options struct {
 	// Issuer is the public origin of the application, e.g. https://app.example.com. It is
@@ -122,6 +142,12 @@ type Options struct {
 	Store  *Store
 	SignIn SignIn
 
+	// Resources are further protected resources with their own scopes. Optional.
+	Resources []Resource
+	// NativeClients are first-party clients (the command-line tool). Optional; the device
+	// authorization endpoints are served only when there is one.
+	NativeClients []NativeClient
+
 	// StaticToken optionally accepts non-OAuth bearer tokens on the resource (for example
 	// the operator's admin token). It returns nil for unknown tokens. The returned grant
 	// must name an organization (Identity.OrgID).
@@ -133,6 +159,7 @@ type Options struct {
 	AccessTTL  time.Duration // default 1h
 	RefreshTTL time.Duration // default 30 days
 	CodeTTL    time.Duration // default 5 minutes
+	DeviceTTL  time.Duration // device and user codes, default 10 minutes
 
 	// DisableDynamicRegistration turns off RFC 7591 registration (deprecated by MCP
 	// 2026-07-28 in favour of client metadata documents).
@@ -149,7 +176,11 @@ type Server struct {
 	o        Options
 	issuer   *url.URL
 	resource string
-	log      *slog.Logger
+	// scopes maps each resource URL (the primary one and Options.Resources) to its scopes.
+	scopes map[string][]Scope
+	// names maps each resource URL to its display name.
+	names map[string]string
+	log   *slog.Logger
 }
 
 // NewServer validates o and returns a Server.
@@ -177,17 +208,51 @@ func NewServer(o Options) (*Server, error) {
 	if o.CodeTTL <= 0 {
 		o.CodeTTL = 5 * time.Minute
 	}
+	if o.DeviceTTL <= 0 {
+		o.DeviceTTL = 10 * time.Minute
+	}
 	if o.ResourceName == "" {
 		o.ResourceName = "MCP server"
 	}
 	if o.MetadataClient == nil {
 		o.MetadataClient = publicOnlyClient()
 	}
-	s := &Server{o: o, issuer: u, resource: u.String() + o.ResourcePath, log: o.Logger}
+	s := &Server{o: o, issuer: u, resource: u.String() + o.ResourcePath, log: o.Logger,
+		scopes: map[string][]Scope{}, names: map[string]string{}}
+	s.scopes[s.resource], s.names[s.resource] = o.Scopes, o.ResourceName
+	for _, r := range o.Resources {
+		if !strings.HasPrefix(r.Path, "/") || r.Path == o.ResourcePath || s.scopes[u.String()+r.Path] != nil || len(r.Scopes) == 0 {
+			return nil, errors.New("oauth: each Resource needs its own path starting with / and scopes")
+		}
+		if r.Name == "" {
+			r.Name = o.ResourceName
+		}
+		s.scopes[u.String()+r.Path], s.names[u.String()+r.Path] = r.Scopes, r.Name
+	}
+	for _, c := range o.NativeClients {
+		if c.ID == "" || c.Name == "" || isMetadataDocumentID(c.ID) {
+			return nil, errors.New("oauth: native clients need an ID (not a URL) and a Name")
+		}
+	}
 	if s.log == nil {
 		s.log = slog.Default()
 	}
 	return s, nil
+}
+
+// ResourceURL returns the canonical URL (token audience) of the resource at path, the
+// primary resource's or one of Options.Resources, or "" for unknown paths.
+func (s *Server) ResourceURL(path string) string {
+	u := s.Issuer() + path
+	if _, ok := s.scopes[u]; ok {
+		return u
+	}
+	return ""
+}
+
+func (s *Server) knownResource(u string) bool {
+	_, ok := s.scopes[u]
+	return ok
 }
 
 // Issuer returns the issuer identifier (the public origin).
@@ -201,10 +266,26 @@ func (s *Server) ResourceMetadataURL() string {
 	return s.Issuer() + "/.well-known/oauth-protected-resource" + s.o.ResourcePath
 }
 
-func (s *Server) scopeNames() []string {
-	out := make([]string, len(s.o.Scopes))
-	for i, sc := range s.o.Scopes {
-		out[i] = sc.Name
+// scopeNames returns the primary resource's scope names.
+func (s *Server) scopeNames() []string { return s.scopeNamesFor(s.resource) }
+
+func (s *Server) scopeNamesFor(resource string) []string {
+	var out []string
+	for _, sc := range s.scopes[resource] {
+		out = append(out, sc.Name)
+	}
+	return out
+}
+
+// allScopeNames returns the scope names of every resource, without duplicates.
+func (s *Server) allScopeNames() []string {
+	out := s.scopeNames()
+	for _, r := range s.o.Resources {
+		for _, sc := range r.Scopes {
+			if !slices.Contains(out, sc.Name) {
+				out = append(out, sc.Name)
+			}
+		}
 	}
 	return out
 }
@@ -214,6 +295,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	prm := cors(http.HandlerFunc(s.protectedResourceMetadata))
 	mux.Handle("/.well-known/oauth-protected-resource", prm)
 	mux.Handle("/.well-known/oauth-protected-resource"+s.o.ResourcePath, prm)
+	for _, r := range s.o.Resources {
+		mux.Handle("/.well-known/oauth-protected-resource"+r.Path, cors(s.resourceMetadata(s.Issuer()+r.Path)))
+	}
 	mux.Handle("/.well-known/oauth-authorization-server", cors(http.HandlerFunc(s.authorizationServerMetadata)))
 	mux.HandleFunc("/oauth/authorize", s.authorize)
 	mux.Handle("/oauth/token", cors(http.HandlerFunc(s.token)))
@@ -221,22 +305,32 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	if !s.o.DisableDynamicRegistration {
 		mux.Handle("/oauth/register", cors(http.HandlerFunc(s.register)))
 	}
+	if len(s.o.NativeClients) > 0 {
+		mux.Handle("/oauth/device_authorization", cors(http.HandlerFunc(s.deviceAuthorization)))
+		mux.HandleFunc(DevicePath, s.devicePage)
+	}
 	if rr, ok := s.o.SignIn.(RouteRegistrar); ok {
 		rr.RegisterRoutes(mux)
 	}
 }
 
 func (s *Server) protectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"resource":                 s.resource,
-		"authorization_servers":    []string{s.Issuer()},
-		"scopes_supported":         s.scopeNames(),
-		"bearer_methods_supported": []string{"header"},
-		"resource_name":            s.o.ResourceName,
+	s.resourceMetadata(s.resource).ServeHTTP(w, r)
+}
+
+func (s *Server) resourceMetadata(resource string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"resource":                 resource,
+			"authorization_servers":    []string{s.Issuer()},
+			"scopes_supported":         s.scopeNamesFor(resource),
+			"bearer_methods_supported": []string{"header"},
+			"resource_name":            s.names[resource],
+		})
 	})
 }
 
@@ -250,7 +344,7 @@ func (s *Server) authorizationServerMetadata(w http.ResponseWriter, r *http.Requ
 		"authorization_endpoint":                         s.Issuer() + "/oauth/authorize",
 		"token_endpoint":                                 s.Issuer() + "/oauth/token",
 		"revocation_endpoint":                            s.Issuer() + "/oauth/revoke",
-		"scopes_supported":                               s.scopeNames(),
+		"scopes_supported":                               s.allScopeNames(),
 		"response_types_supported":                       []string{"code"},
 		"response_modes_supported":                       []string{"query"},
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
@@ -262,6 +356,10 @@ func (s *Server) authorizationServerMetadata(w http.ResponseWriter, r *http.Requ
 	}
 	if !s.o.DisableDynamicRegistration {
 		md["registration_endpoint"] = s.Issuer() + "/oauth/register"
+	}
+	if len(s.o.NativeClients) > 0 {
+		md["grant_types_supported"] = []string{"authorization_code", "refresh_token", DeviceCodeGrantType}
+		md["device_authorization_endpoint"] = s.Issuer() + "/oauth/device_authorization"
 	}
 	writeJSON(w, http.StatusOK, md)
 }

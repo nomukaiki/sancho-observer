@@ -20,6 +20,8 @@ type authRequest struct {
 	codeChallenge string
 	scopes        []string
 	resource      string
+	// provider is an optional sign-in provider hint (e.g. "google"), kept through sign-in.
+	provider string
 }
 
 func (a *authRequest) values() url.Values {
@@ -34,7 +36,33 @@ func (a *authRequest) values() url.Values {
 	if a.state != "" {
 		v.Set("state", a.state)
 	}
+	if a.provider != "" {
+		v.Set(ProviderParam, a.provider)
+	}
 	return v
+}
+
+// ProviderParam is an optional parameter of authorization requests and device verification
+// URLs naming the sign-in provider the person wants, for example "google" or "github". The
+// authorization server does not use it; it stays in the request (and in StartSignIn's
+// returnTo), so a sign-in page can skip the choice of provider. Read it with ProviderHint.
+const ProviderParam = "provider"
+
+// ProviderHint returns the sign-in provider named in the request's query (ProviderParam), or
+// "" when there is none or it is malformed. Values are lowercase letters, digits, "-" and
+// "_", at most 32 characters.
+func ProviderHint(r *http.Request) string { return validProvider(r.URL.Query().Get(ProviderParam)) }
+
+func validProvider(p string) string {
+	if p == "" || len(p) > 32 {
+		return ""
+	}
+	for _, c := range p {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return ""
+		}
+	}
+	return p
 }
 
 // authError is an error in an authorization request. When redirect is false the error is
@@ -45,7 +73,7 @@ type authError struct {
 }
 
 func (s *Server) parseAuthRequest(r *http.Request, v url.Values) (*authRequest, *authError) {
-	a := &authRequest{clientID: v.Get("client_id"), redirectURI: v.Get("redirect_uri"), state: v.Get("state")}
+	a := &authRequest{clientID: v.Get("client_id"), redirectURI: v.Get("redirect_uri"), state: v.Get("state"), provider: validProvider(v.Get(ProviderParam))}
 	client, err := s.resolveClient(r.Context(), a.clientID)
 	if err != nil {
 		s.log.Error("oauth: resolve client", "err", err)
@@ -69,11 +97,18 @@ func (s *Server) parseAuthRequest(r *http.Request, v url.Values) (*authRequest, 
 	if v.Get("code_challenge_method") != "S256" || len(a.codeChallenge) != 43 {
 		return a, &authError{redirect: true, code: "invalid_request", desc: "PKCE with code_challenge_method=S256 is required"}
 	}
-	if res := v.Get("resource"); res != "" && res != s.resource {
-		return a, &authError{redirect: true, code: "invalid_target", desc: "unknown resource; use " + s.resource}
-	}
 	a.resource = s.resource
-	known := s.scopeNames()
+	if res := v.Get("resource"); res != "" {
+		if !s.knownResource(res) {
+			return a, &authError{redirect: true, code: "invalid_target", desc: "unknown resource; use " + s.resource}
+		}
+		a.resource = res
+	}
+	if a.resource != s.resource && a.client.Kind != "native" {
+		// Only the built-in clients may call the other resources (the monitor API).
+		return a, &authError{redirect: true, code: "invalid_target", desc: "this application may only use " + s.resource}
+	}
+	known := s.scopeNamesFor(a.resource)
 	if raw, ok := v["scope"]; !ok || strings.TrimSpace(strings.Join(raw, " ")) == "" {
 		a.scopes = known
 	} else {
@@ -131,14 +166,19 @@ func (s *Server) authorizeGet(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf := newToken("")
 	http.SetCookie(w, s.cookie(csrfCookie, csrf, 600))
+	redirectHost := hostOf(a.redirectURI)
+	if a.client.Kind == "native" {
+		redirectHost = "this computer (" + redirectHost + ")"
+	}
 	s.renderConsent(w, consentData{
-		Resource:     s.o.ResourceName,
+		Resource:     s.names[a.resource],
 		Client:       a.client.DisplayName(),
 		Verified:     a.client.Kind == "cimd",
+		FirstParty:   a.client.Kind == "native",
 		ClientHost:   hostOf(a.clientID),
-		RedirectHost: hostOf(a.redirectURI),
+		RedirectHost: redirectHost,
 		Account:      id.Name,
-		Scopes:       s.describeScopes(a.scopes),
+		Scopes:       s.describeScopes(a.resource, a.scopes),
 		Hidden:       a.values(),
 		CSRF:         csrf,
 	})
@@ -216,9 +256,9 @@ func (s *Server) authFail(w http.ResponseWriter, r *http.Request, a *authRequest
 	s.renderError(w, http.StatusBadRequest, e.desc)
 }
 
-func (s *Server) describeScopes(names []string) []Scope {
+func (s *Server) describeScopes(resource string, names []string) []Scope {
 	var out []Scope
-	for _, sc := range s.o.Scopes {
+	for _, sc := range s.scopes[resource] {
 		if slices.Contains(names, sc.Name) {
 			out = append(out, sc)
 		}
@@ -255,7 +295,7 @@ func (s *Server) cookie(base, value string, maxAge int) *http.Cookie {
 
 type consentData struct {
 	Resource, Client, ClientHost, RedirectHost, Account, CSRF string
-	Verified                                                  bool
+	Verified, FirstParty                                      bool
 	Scopes                                                    []Scope
 	Hidden                                                    url.Values
 }
@@ -302,7 +342,7 @@ var consentTmpl = template.Must(template.New("consent").Parse(`<!doctype html>
 <p>{{.Client}} will be able to:</p>
 <ul>{{range .Scopes}}<li>{{.Description}}</li>{{end}}</ul>
 <p class="muted">After you allow access you will be sent to <strong>{{.RedirectHost}}</strong>.
-{{if .Verified}}Application identity published at {{.ClientHost}}.{{else}}<span class="warn">The application's name is not verified; only continue if you just started connecting it.</span>{{end}}</p>
+{{if .FirstParty}}Only continue if you just ran this command yourself.{{else if .Verified}}Application identity published at {{.ClientHost}}.{{else}}<span class="warn">The application's name is not verified; only continue if you just started connecting it.</span>{{end}}</p>
 <form method="post" action="/oauth/authorize">
 {{range $k, $vs := .Hidden}}{{range $vs}}<input type="hidden" name="{{$k}}" value="{{.}}">{{end}}{{end}}
 <input type="hidden" name="csrf" value="{{.CSRF}}">

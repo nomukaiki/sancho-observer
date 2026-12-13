@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
 	"github.com/nomukaiki/sancho-observer/pkg/mcp"
 	"github.com/nomukaiki/sancho-observer/pkg/monitor"
+	"github.com/nomukaiki/sancho-observer/pkg/oauth"
 )
 
 const serverID = "11111111-1111-1111-1111-111111111111"
@@ -109,11 +111,19 @@ func (f *fakeServers) CreateServer(ctx context.Context, req *connect.Request[mon
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name is too long"))
 	}
 	f.created = req.Msg
-	return connect.NewResponse(&monitorv1.CreateServerResponse{
-		Server:      &monitorv1.McpServer{Id: serverID, Name: req.Msg.GetName(), Url: req.Msg.GetUrl()},
-		Token:       &monitorv1.IngestToken{Id: "t1", ServerId: serverID, Name: "default", DisplayPrefix: "sancho_abc"},
-		TokenSecret: "sancho_abc_secret",
-	}), nil
+	res := &monitorv1.CreateServerResponse{Server: &monitorv1.McpServer{Id: serverID, Name: req.Msg.GetName(), Url: req.Msg.GetUrl()}}
+	if !req.Msg.GetWithoutToken() {
+		res.Token = &monitorv1.IngestToken{Id: "t1", ServerId: serverID, Name: "default", DisplayPrefix: "sancho_abc"}
+		res.TokenSecret = "sancho_abc_secret"
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (f *fakeServers) GetServer(_ context.Context, req *connect.Request[monitorv1.GetServerRequest]) (*connect.Response[monitorv1.GetServerResponse], error) {
+	if req.Msg.GetId() != serverID {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("server not found"))
+	}
+	return connect.NewResponse(&monitorv1.GetServerResponse{Server: &monitorv1.McpServer{Id: serverID, Name: "Issue tracker"}}), nil
 }
 
 func (f *fakeServers) CreateToken(ctx context.Context, req *connect.Request[monitorv1.CreateTokenRequest]) (*connect.Response[monitorv1.CreateTokenResponse], error) {
@@ -307,29 +317,54 @@ func TestServerTools(t *testing.T) {
 		}
 	}
 
+	// By default no token reaches the model: the result has the sancho commands instead.
 	out, err := run(t, tools, "register_server", `{"name":"Issue tracker","url":" https://github.com/acme/issues-mcp "}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fs.created.GetName() != "Issue tracker" || fs.created.GetUrl() != "https://github.com/acme/issues-mcp" {
+	if fs.created.GetName() != "Issue tracker" || fs.created.GetUrl() != "https://github.com/acme/issues-mcp" || !fs.created.GetWithoutToken() {
 		t.Errorf("request %v", fs.created)
 	}
 	env := out["env"].(map[string]any)
-	if env["SANCHO_TOKEN"] != "sancho_abc_secret" || env["SANCHO_ENDPOINT"] != "https://ingest.example.com" {
+	if _, ok := env["SANCHO_TOKEN"]; ok || env["SANCHO_ENDPOINT"] != "https://ingest.example.com" {
 		t.Errorf("env %v", env)
+	}
+	cmds := out["commands"].(map[string]any)
+	if cmds["login"] != "npx sancho-cli login --url https://app.example.com" ||
+		cmds["pipe"] != "npx sancho-cli tokens create --server "+serverID+" --name production | gcloud secrets versions add SECRET --data-file=- --project PROJECT" ||
+		cmds["env_file"] != "npx sancho-cli tokens create --server "+serverID+" --name production --to env-file:.env" {
+		t.Errorf("commands %v", cmds)
 	}
 	if out["server"].(map[string]any)["id"] != serverID ||
 		out["dashboard_url"] != "https://app.example.com/#/servers/"+serverID+"/overview" ||
-		!strings.Contains(out["next_steps"].(string), "Never commit") {
+		!strings.Contains(out["next_steps"].(string), "Never ask the person to paste the token") {
 		t.Errorf("result %v", out)
 	}
+	if strings.Contains(fmt.Sprint(out), "sancho_abc") {
+		t.Errorf("token leaked: %v", out)
+	}
 
-	out, err = run(t, tools, "create_ingest_token", `{"server_id":"`+serverID+`"}`)
+	out, err = run(t, tools, "create_ingest_token", `{"server_id":"`+serverID+`","name":"production (Cloud Run)"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs.token != nil || out["server_id"] != serverID ||
+		out["commands"].(map[string]any)["gcp_secret"] != "npx sancho-cli tokens create --server "+serverID+" --name 'production (Cloud Run)' --to gcp-secret:PROJECT/SECRET" {
+		t.Errorf("token request %v, result %v", fs.token, out)
+	}
+
+	// return_token keeps the old behaviour, explicitly.
+	out, err = run(t, tools, "create_ingest_token", `{"server_id":"`+serverID+`","return_token":true}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fs.token.GetName() != "agent" || out["env"].(map[string]any)["SANCHO_TOKEN"] != "sancho_def_secret" || out["server_id"] != serverID {
 		t.Errorf("token request %v, result %v", fs.token, out)
+	}
+	out, err = run(t, tools, "register_server", `{"name":"x","return_token":true}`)
+	if err != nil || fs.created.GetWithoutToken() || out["env"].(map[string]any)["SANCHO_TOKEN"] != "sancho_abc_secret" ||
+		!strings.Contains(out["next_steps"].(string), "Never commit") {
+		t.Errorf("register with token: %v %v", out, err)
 	}
 
 	// Errors the agent can act on come back as tool errors.
@@ -339,8 +374,10 @@ func TestServerTools(t *testing.T) {
 			t.Errorf("register_server %s: %v", args, err)
 		}
 	}
-	if _, err := run(t, tools, "create_ingest_token", `{"server_id":"`+strings.Repeat("9", 8)+`"}`); !errors.As(err, &te) || !strings.Contains(err.Error(), "not_found") {
-		t.Errorf("unknown server: %v", err)
+	for _, rt := range []string{"false", "true"} {
+		if _, err := run(t, tools, "create_ingest_token", `{"server_id":"`+strings.Repeat("9", 8)+`","return_token":`+rt+`}`); !errors.As(err, &te) || !strings.Contains(err.Error(), "not_found") {
+			t.Errorf("unknown server (return_token %s): %v", rt, err)
+		}
 	}
 
 	// Without a collector address the agent is told to ask for it.
@@ -349,8 +386,29 @@ func TestServerTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := out["env"].(map[string]any)["SANCHO_ENDPOINT"]; ok || out["dashboard_url"] != nil ||
-		!strings.Contains(out["next_steps"].(string), "ask the person for SANCHO_ENDPOINT") {
+	if out["env"] != nil || out["dashboard_url"] != nil ||
+		!strings.Contains(out["next_steps"].(string), "ask the person for SANCHO_ENDPOINT") ||
+		out["commands"].(map[string]any)["login"] != "npx sancho-cli login" {
 		t.Errorf("result %v", out)
+	}
+}
+
+func TestReturnTokenNeedsTokensScope(t *testing.T) {
+	tools, _, _, fs := setupWith(t, Options{})
+	ctx := oauth.WithGrant(context.WithValue(context.Background(), callerKey{}, "alice"), &oauth.Grant{Scopes: []string{ScopeServersWrite}})
+	_, err := tools["create_ingest_token"].Handler(ctx, json.RawMessage(`{"server_id":"`+serverID+`","return_token":true}`))
+	if te, ok := mcp.AsToolError(err); !ok || !strings.Contains(te.Message, "insufficient_scope") || fs.token != nil {
+		t.Fatalf("err %v, token request %v", err, fs.token)
+	}
+	if _, err := tools["register_server"].Handler(ctx, json.RawMessage(`{"name":"x","return_token":true}`)); err == nil || fs.created != nil {
+		t.Fatalf("register without tokens:write: %v %v", err, fs.created)
+	}
+}
+
+func TestShellQuote(t *testing.T) {
+	for in, want := range map[string]string{"production": "production", "a b": "'a b'", "it's": `'it'\''s'`, "": "''", "x;rm": "'x;rm'"} {
+		if got := shellQuote(in); got != want {
+			t.Errorf("%q: %s, want %s", in, got, want)
+		}
 	}
 }

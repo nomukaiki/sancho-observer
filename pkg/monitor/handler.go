@@ -63,6 +63,11 @@ type Options struct {
 	// not be given handlerOpts: the tenant check rejects unauthenticated calls.
 	Register func(mux *http.ServeMux, handlerOpts ...connect.HandlerOption)
 
+	// ProcedureScopes maps procedures of services added with Register to the OAuth scope a
+	// caller with an OAuth grant (MCP tools, the command-line client) needs, "" for any grant.
+	// Unlisted procedures are refused to OAuth grants (ScopeInterceptor). Nil: none.
+	ProcedureScopes map[string]string
+
 	// Limits enforces quotas on servers, tokens and retention. Nil: no quotas.
 	Limits Limits
 
@@ -90,7 +95,8 @@ type Options struct {
 // SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
-// Tenant isolation is not optional: TenantInterceptor always runs first, and the server,
+// Tenant isolation is not optional: TenantInterceptor always runs first, then
+// ScopeInterceptor (OAuth grants only reach the RPCs their scopes allow), and the server,
 // settings, dashboard and account handlers scope their queries by the caller's organization.
 func NewHandler(o Options) http.Handler {
 	poll := o.LivePoll
@@ -98,7 +104,7 @@ func NewHandler(o Options) http.Handler {
 		poll = time.Second
 	}
 	store := account.NewStore(o.Postgres, o.Logger)
-	interceptors := append([]connect.Interceptor{TenantInterceptor(PostgresServerChecker(o.Postgres))}, o.Interceptors...)
+	interceptors := append([]connect.Interceptor{TenantInterceptor(PostgresServerChecker(o.Postgres)), ScopeInterceptor(o.ProcedureScopes)}, o.Interceptors...)
 	opts := []connect.HandlerOption{
 		connect.WithCompressMinBytes(1024),
 		connect.WithInterceptors(interceptors...),

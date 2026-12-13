@@ -96,6 +96,17 @@ func (c *Client) DisplayName() string {
 	return name
 }
 
+// nativeClient returns the built-in client with this id (Options.NativeClients), or nil.
+func (s *Server) nativeClient(id string) *Client {
+	for _, n := range s.o.NativeClients {
+		if n.ID == id {
+			return &Client{ID: n.ID, Kind: "native", Name: n.Name,
+				RedirectURIs: []string{"http://127.0.0.1/callback", "http://[::1]/callback"}}
+		}
+	}
+	return nil
+}
+
 // isMetadataDocumentID reports whether id is a Client ID Metadata Document URL.
 func isMetadataDocumentID(id string) bool { return strings.HasPrefix(id, "https://") }
 
@@ -104,6 +115,9 @@ func isMetadataDocumentID(id string) bool { return strings.HasPrefix(id, "https:
 func (s *Server) resolveClient(ctx context.Context, id string) (*Client, error) {
 	if id == "" || len(id) > maxURILength {
 		return nil, nil
+	}
+	if c := s.nativeClient(id); c != nil {
+		return c, nil
 	}
 	c, err := s.o.Store.getClient(ctx, id)
 	if err != nil {

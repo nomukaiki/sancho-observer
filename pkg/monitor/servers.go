@@ -89,6 +89,7 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[m
 	if err := s.checkLimits(ctx, tx, p.OrgID, true); err != nil {
 		return nil, err
 	}
+	withToken := !req.Msg.GetWithoutToken()
 	id := uuid.New()
 	srv := &monitorv1.McpServer{Id: id.String(), Name: name, Url: u}
 	var created time.Time
@@ -98,19 +99,27 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[m
 	srv.CreateTime = timestamppb.New(created)
 	srv.UpdateTime = srv.CreateTime
 
-	tok, secret, err := insertToken(ctx, tx, id, "default")
-	if err != nil {
-		return nil, err
+	var tok *monitorv1.IngestToken
+	var secret string
+	if withToken {
+		if tok, secret, err = insertToken(ctx, tx, id, "default", nil); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 	s.store.Record(ctx, "server.create", "server", id.String(), map[string]string{"name": name})
-	s.store.Record(ctx, "token.create", "token", tok.Id, map[string]string{"server_id": id.String(), "prefix": tok.DisplayPrefix})
+	if tok != nil {
+		s.store.Record(ctx, "token.create", "token", tok.Id, map[string]string{"server_id": id.String(), "prefix": tok.DisplayPrefix, "name": tok.Name})
+	}
 	return connect.NewResponse(&monitorv1.CreateServerResponse{Server: srv, Token: tok, TokenSecret: secret}), nil
 }
 
-func insertToken(ctx context.Context, tx pgx.Tx, serverID uuid.UUID, name string) (*monitorv1.IngestToken, string, error) {
+// maxRevokeDelay bounds scheduled revocations (rotation grace periods).
+const maxRevokeDelay = 30 * 24 * time.Hour
+
+func insertToken(ctx context.Context, tx pgx.Tx, serverID uuid.UUID, name string, expires *time.Time) (*monitorv1.IngestToken, string, error) {
 	t, err := tokens.New()
 	if err != nil {
 		return nil, "", err
@@ -118,14 +127,18 @@ func insertToken(ctx context.Context, tx pgx.Tx, serverID uuid.UUID, name string
 	id := uuid.New()
 	var created time.Time
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO ingest_tokens (id, server_id, name, public_id, secret_hash) VALUES ($1, $2, $3, $4, $5) RETURNING created_at`,
-		id, serverID, name, t.PublicID, t.SecretHash).Scan(&created); err != nil {
+		`INSERT INTO ingest_tokens (id, server_id, name, public_id, secret_hash, expires_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`,
+		id, serverID, name, t.PublicID, t.SecretHash, expires).Scan(&created); err != nil {
 		return nil, "", err
 	}
-	return &monitorv1.IngestToken{
+	tok := &monitorv1.IngestToken{
 		Id: id.String(), ServerId: serverID.String(), Name: name,
 		DisplayPrefix: tokens.DisplayPrefix(t.PublicID), CreateTime: timestamppb.New(created),
-	}, t.String(), nil
+	}
+	if expires != nil {
+		tok.ExpireTime = timestamppb.New(*expires)
+	}
+	return tok, t.String(), nil
 }
 
 // lastEventTimes returns the latest rollup minute per server, for the given servers only.
@@ -284,6 +297,17 @@ func (s *ServerService) CreateToken(ctx context.Context, req *connect.Request[mo
 	if len(name) > 200 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name too long"))
 	}
+	var expires *time.Time
+	if req.Msg.ExpireTime != nil {
+		if err := req.Msg.GetExpireTime().CheckValid(); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expire_time is not a valid time"))
+		}
+		t := req.Msg.GetExpireTime().AsTime()
+		if !t.After(time.Now()) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expire_time must be in the future"))
+		}
+		expires = &t
+	}
 	tx, err := s.pg.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -292,14 +316,18 @@ func (s *ServerService) CreateToken(ctx context.Context, req *connect.Request[mo
 	if err := s.checkLimits(ctx, tx, p.OrgID, false); err != nil {
 		return nil, err
 	}
-	tok, secret, err := insertToken(ctx, tx, sid, name)
+	tok, secret, err := insertToken(ctx, tx, sid, name, expires)
 	if err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	s.store.Record(ctx, "token.create", "token", tok.Id, map[string]string{"server_id": sid.String(), "prefix": tok.DisplayPrefix})
+	details := map[string]string{"server_id": sid.String(), "prefix": tok.DisplayPrefix, "name": name}
+	if expires != nil {
+		details["expires_at"] = expires.UTC().Format(time.RFC3339)
+	}
+	s.store.Record(ctx, "token.create", "token", tok.Id, details)
 	return connect.NewResponse(&monitorv1.CreateTokenResponse{Token: tok, TokenSecret: secret}), nil
 }
 
@@ -315,7 +343,7 @@ func (s *ServerService) ListTokens(ctx context.Context, req *connect.Request[mon
 	if _, err := s.getServer(ctx, p.OrgID, sid); err != nil {
 		return nil, err
 	}
-	rows, err := s.pg.Query(ctx, `SELECT t.id::text, t.server_id::text, t.name, t.public_id, t.created_at, t.revoked_at
+	rows, err := s.pg.Query(ctx, `SELECT t.id::text, t.server_id::text, t.name, t.public_id, t.created_at, t.revoked_at, t.expires_at, t.last_used_at
 		FROM ingest_tokens t JOIN mcp_servers s ON s.id = t.server_id
 		WHERE t.server_id = $1 AND s.org_id = $2 ORDER BY t.created_at`, sid, p.OrgID)
 	if err != nil {
@@ -326,13 +354,19 @@ func (s *ServerService) ListTokens(ctx context.Context, req *connect.Request[mon
 	for rows.Next() {
 		var id, serverID, name, pub string
 		var created time.Time
-		var revoked *time.Time
-		if err := rows.Scan(&id, &serverID, &name, &pub, &created, &revoked); err != nil {
+		var revoked, expires, used *time.Time
+		if err := rows.Scan(&id, &serverID, &name, &pub, &created, &revoked, &expires, &used); err != nil {
 			return nil, err
 		}
 		t := &monitorv1.IngestToken{Id: id, ServerId: serverID, Name: name, DisplayPrefix: tokens.DisplayPrefix(pub), CreateTime: timestamppb.New(created)}
 		if revoked != nil {
 			t.RevokeTime = timestamppb.New(*revoked)
+		}
+		if expires != nil {
+			t.ExpireTime = timestamppb.New(*expires)
+		}
+		if used != nil {
+			t.LastUseTime = timestamppb.New(*used)
 		}
 		res.Tokens = append(res.Tokens, t)
 	}
@@ -348,14 +382,33 @@ func (s *ServerService) RevokeToken(ctx context.Context, req *connect.Request[mo
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.pg.Exec(ctx, `UPDATE ingest_tokens t SET revoked_at = now() FROM mcp_servers s
-		WHERE t.id = $1 AND t.revoked_at IS NULL AND s.id = t.server_id AND s.org_id = $2`, id, p.OrgID)
+	at := time.Now()
+	if req.Msg.RevokeTime != nil {
+		if err := req.Msg.GetRevokeTime().CheckValid(); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("revoke_time is not a valid time"))
+		}
+		if t := req.Msg.GetRevokeTime().AsTime(); t.After(at) {
+			if t.Sub(at) > maxRevokeDelay {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("revoke_time must be at most 30 days ahead"))
+			}
+			at = t
+		}
+	}
+	// An active token, or one whose scheduled revocation is later than the new time.
+	var prefix string
+	err = s.pg.QueryRow(ctx, `UPDATE ingest_tokens t SET revoked_at = $3 FROM mcp_servers s
+		WHERE t.id = $1 AND (t.revoked_at IS NULL OR t.revoked_at > $3) AND s.id = t.server_id AND s.org_id = $2
+		RETURNING t.public_id`, id, p.OrgID, at).Scan(&prefix)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("active token not found"))
+	}
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("active token not found"))
+	details := map[string]string{"prefix": tokens.DisplayPrefix(prefix)}
+	if req.Msg.RevokeTime != nil {
+		details["revoke_at"] = at.UTC().Format(time.RFC3339)
 	}
-	s.store.Record(ctx, "token.revoke", "token", id.String(), nil)
+	s.store.Record(ctx, "token.revoke", "token", id.String(), details)
 	return connect.NewResponse(&monitorv1.RevokeTokenResponse{}), nil
 }

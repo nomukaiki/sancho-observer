@@ -35,7 +35,8 @@ const Path = "/mcp"
 var Scopes = []oauth.Scope{
 	{Name: mcptools.ScopeAnalyticsRead, Description: "Read analytics of your MCP servers and your dashboards"},
 	{Name: mcptools.ScopeDashboardsWrite, Description: "Create, change and delete dashboards"},
-	{Name: mcptools.ScopeServersWrite, Description: "Register MCP servers and create their ingest tokens"},
+	{Name: mcptools.ScopeServersWrite, Description: "Register MCP servers and change their settings"},
+	{Name: mcptools.ScopeTokensWrite, Description: "Create ingest tokens and show them to the application (only when asked to)"},
 }
 
 // ScopeNames lists the names of Scopes.

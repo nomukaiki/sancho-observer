@@ -123,8 +123,13 @@ type IngestToken struct {
 	// Non-secret prefix shown in the UI to identify the token, e.g. "sancho_ab12cd34ef56".
 	DisplayPrefix string                 `protobuf:"bytes,4,opt,name=display_prefix,json=displayPrefix,proto3" json:"display_prefix,omitempty"`
 	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// Unset while active.
-	RevokeTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	// Unset while active. A time in the future is a scheduled revocation (rotation with a
+	// grace period): the token works until then.
+	RevokeTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	// When the token stops working on its own. Unset: never.
+	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	// Last time the collector accepted the token (updated at most once a minute). Unset: never used.
+	LastUseTime   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_use_time,json=lastUseTime,proto3" json:"last_use_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,10 +206,27 @@ func (x *IngestToken) GetRevokeTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *IngestToken) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+func (x *IngestToken) GetLastUseTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUseTime
+	}
+	return nil
+}
+
 type CreateServerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Url   string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	// Register the server without issuing a token (token and token_secret stay empty). Callers
+	// that hold an OAuth grant without the tokens:write scope must set it.
+	WithoutToken  bool `protobuf:"varint,3,opt,name=without_token,json=withoutToken,proto3" json:"without_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -253,10 +275,18 @@ func (x *CreateServerRequest) GetUrl() string {
 	return ""
 }
 
+func (x *CreateServerRequest) GetWithoutToken() bool {
+	if x != nil {
+		return x.WithoutToken
+	}
+	return false
+}
+
 type CreateServerResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Server *McpServer             `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
-	Token  *IngestToken           `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	// Unset when the request set without_token.
+	Token *IngestToken `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
 	// Full token to place in the MCP server's SANCHO_TOKEN env var. Shown once.
 	TokenSecret   string `protobuf:"bytes,3,opt,name=token_secret,json=tokenSecret,proto3" json:"token_secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -667,9 +697,11 @@ func (*DeleteServerResponse) Descriptor() ([]byte, []int) {
 }
 
 type CreateTokenRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ServerId      string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Optional expiry; must be in the future. Unset: the token never expires.
+	ExpireTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -716,6 +748,13 @@ func (x *CreateTokenRequest) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *CreateTokenRequest) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
 }
 
 type CreateTokenResponse struct {
@@ -859,8 +898,12 @@ func (x *ListTokensResponse) GetTokens() []*IngestToken {
 }
 
 type RevokeTokenRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Optional: revoke at this future time instead of now (at most 30 days ahead), so a
+	// rotated token keeps working while deployments pick up its replacement. Revoking again
+	// with an earlier time (or none) brings the revocation forward.
+	RevokeTime    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -900,6 +943,13 @@ func (x *RevokeTokenRequest) GetId() string {
 		return x.Id
 	}
 	return ""
+}
+
+func (x *RevokeTokenRequest) GetRevokeTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokeTime
+	}
+	return nil
 }
 
 type RevokeTokenResponse struct {
@@ -951,7 +1001,7 @@ const file_sancho_monitor_v1_servers_proto_rawDesc = "" +
 	"createTime\x12;\n" +
 	"\vupdate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updateTime\x12B\n" +
-	"\x0flast_event_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\rlastEventTime\"\xef\x01\n" +
+	"\x0flast_event_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\rlastEventTime\"\xec\x02\n" +
 	"\vIngestToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12\x12\n" +
@@ -960,10 +1010,14 @@ const file_sancho_monitor_v1_servers_proto_rawDesc = "" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12;\n" +
 	"\vrevoke_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"revokeTime\";\n" +
+	"revokeTime\x12;\n" +
+	"\vexpire_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\x12>\n" +
+	"\rlast_use_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vlastUseTime\"`\n" +
 	"\x13CreateServerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\xa5\x01\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12#\n" +
+	"\rwithout_token\x18\x03 \x01(\bR\fwithoutToken\"\xa5\x01\n" +
 	"\x14CreateServerResponse\x124\n" +
 	"\x06server\x18\x01 \x01(\v2\x1c.sancho.monitor.v1.McpServerR\x06server\x124\n" +
 	"\x05token\x18\x02 \x01(\v2\x1e.sancho.monitor.v1.IngestTokenR\x05token\x12!\n" +
@@ -983,19 +1037,23 @@ const file_sancho_monitor_v1_servers_proto_rawDesc = "" +
 	"\x06server\x18\x01 \x01(\v2\x1c.sancho.monitor.v1.McpServerR\x06server\"%\n" +
 	"\x13DeleteServerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14DeleteServerResponse\"E\n" +
+	"\x14DeleteServerResponse\"\x82\x01\n" +
 	"\x12CreateTokenRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"n\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
+	"\vexpire_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\"n\n" +
 	"\x13CreateTokenResponse\x124\n" +
 	"\x05token\x18\x01 \x01(\v2\x1e.sancho.monitor.v1.IngestTokenR\x05token\x12!\n" +
 	"\ftoken_secret\x18\x02 \x01(\tR\vtokenSecret\"0\n" +
 	"\x11ListTokensRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\"L\n" +
 	"\x12ListTokensResponse\x126\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x1e.sancho.monitor.v1.IngestTokenR\x06tokens\"$\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x1e.sancho.monitor.v1.IngestTokenR\x06tokens\"a\n" +
 	"\x12RevokeTokenRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
+	"\vrevoke_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"revokeTime\"\x15\n" +
 	"\x13RevokeTokenResponse2\x8f\x06\n" +
 	"\rServerService\x12a\n" +
 	"\fCreateServer\x12&.sancho.monitor.v1.CreateServerRequest\x1a'.sancho.monitor.v1.CreateServerResponse\"\x00\x12^\n" +
@@ -1048,34 +1106,38 @@ var file_sancho_monitor_v1_servers_proto_depIdxs = []int32{
 	18, // 2: sancho.monitor.v1.McpServer.last_event_time:type_name -> google.protobuf.Timestamp
 	18, // 3: sancho.monitor.v1.IngestToken.create_time:type_name -> google.protobuf.Timestamp
 	18, // 4: sancho.monitor.v1.IngestToken.revoke_time:type_name -> google.protobuf.Timestamp
-	0,  // 5: sancho.monitor.v1.CreateServerResponse.server:type_name -> sancho.monitor.v1.McpServer
-	1,  // 6: sancho.monitor.v1.CreateServerResponse.token:type_name -> sancho.monitor.v1.IngestToken
-	0,  // 7: sancho.monitor.v1.ListServersResponse.servers:type_name -> sancho.monitor.v1.McpServer
-	0,  // 8: sancho.monitor.v1.GetServerResponse.server:type_name -> sancho.monitor.v1.McpServer
-	0,  // 9: sancho.monitor.v1.UpdateServerResponse.server:type_name -> sancho.monitor.v1.McpServer
-	1,  // 10: sancho.monitor.v1.CreateTokenResponse.token:type_name -> sancho.monitor.v1.IngestToken
-	1,  // 11: sancho.monitor.v1.ListTokensResponse.tokens:type_name -> sancho.monitor.v1.IngestToken
-	2,  // 12: sancho.monitor.v1.ServerService.CreateServer:input_type -> sancho.monitor.v1.CreateServerRequest
-	4,  // 13: sancho.monitor.v1.ServerService.ListServers:input_type -> sancho.monitor.v1.ListServersRequest
-	6,  // 14: sancho.monitor.v1.ServerService.GetServer:input_type -> sancho.monitor.v1.GetServerRequest
-	8,  // 15: sancho.monitor.v1.ServerService.UpdateServer:input_type -> sancho.monitor.v1.UpdateServerRequest
-	10, // 16: sancho.monitor.v1.ServerService.DeleteServer:input_type -> sancho.monitor.v1.DeleteServerRequest
-	12, // 17: sancho.monitor.v1.ServerService.CreateToken:input_type -> sancho.monitor.v1.CreateTokenRequest
-	14, // 18: sancho.monitor.v1.ServerService.ListTokens:input_type -> sancho.monitor.v1.ListTokensRequest
-	16, // 19: sancho.monitor.v1.ServerService.RevokeToken:input_type -> sancho.monitor.v1.RevokeTokenRequest
-	3,  // 20: sancho.monitor.v1.ServerService.CreateServer:output_type -> sancho.monitor.v1.CreateServerResponse
-	5,  // 21: sancho.monitor.v1.ServerService.ListServers:output_type -> sancho.monitor.v1.ListServersResponse
-	7,  // 22: sancho.monitor.v1.ServerService.GetServer:output_type -> sancho.monitor.v1.GetServerResponse
-	9,  // 23: sancho.monitor.v1.ServerService.UpdateServer:output_type -> sancho.monitor.v1.UpdateServerResponse
-	11, // 24: sancho.monitor.v1.ServerService.DeleteServer:output_type -> sancho.monitor.v1.DeleteServerResponse
-	13, // 25: sancho.monitor.v1.ServerService.CreateToken:output_type -> sancho.monitor.v1.CreateTokenResponse
-	15, // 26: sancho.monitor.v1.ServerService.ListTokens:output_type -> sancho.monitor.v1.ListTokensResponse
-	17, // 27: sancho.monitor.v1.ServerService.RevokeToken:output_type -> sancho.monitor.v1.RevokeTokenResponse
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 5: sancho.monitor.v1.IngestToken.expire_time:type_name -> google.protobuf.Timestamp
+	18, // 6: sancho.monitor.v1.IngestToken.last_use_time:type_name -> google.protobuf.Timestamp
+	0,  // 7: sancho.monitor.v1.CreateServerResponse.server:type_name -> sancho.monitor.v1.McpServer
+	1,  // 8: sancho.monitor.v1.CreateServerResponse.token:type_name -> sancho.monitor.v1.IngestToken
+	0,  // 9: sancho.monitor.v1.ListServersResponse.servers:type_name -> sancho.monitor.v1.McpServer
+	0,  // 10: sancho.monitor.v1.GetServerResponse.server:type_name -> sancho.monitor.v1.McpServer
+	0,  // 11: sancho.monitor.v1.UpdateServerResponse.server:type_name -> sancho.monitor.v1.McpServer
+	18, // 12: sancho.monitor.v1.CreateTokenRequest.expire_time:type_name -> google.protobuf.Timestamp
+	1,  // 13: sancho.monitor.v1.CreateTokenResponse.token:type_name -> sancho.monitor.v1.IngestToken
+	1,  // 14: sancho.monitor.v1.ListTokensResponse.tokens:type_name -> sancho.monitor.v1.IngestToken
+	18, // 15: sancho.monitor.v1.RevokeTokenRequest.revoke_time:type_name -> google.protobuf.Timestamp
+	2,  // 16: sancho.monitor.v1.ServerService.CreateServer:input_type -> sancho.monitor.v1.CreateServerRequest
+	4,  // 17: sancho.monitor.v1.ServerService.ListServers:input_type -> sancho.monitor.v1.ListServersRequest
+	6,  // 18: sancho.monitor.v1.ServerService.GetServer:input_type -> sancho.monitor.v1.GetServerRequest
+	8,  // 19: sancho.monitor.v1.ServerService.UpdateServer:input_type -> sancho.monitor.v1.UpdateServerRequest
+	10, // 20: sancho.monitor.v1.ServerService.DeleteServer:input_type -> sancho.monitor.v1.DeleteServerRequest
+	12, // 21: sancho.monitor.v1.ServerService.CreateToken:input_type -> sancho.monitor.v1.CreateTokenRequest
+	14, // 22: sancho.monitor.v1.ServerService.ListTokens:input_type -> sancho.monitor.v1.ListTokensRequest
+	16, // 23: sancho.monitor.v1.ServerService.RevokeToken:input_type -> sancho.monitor.v1.RevokeTokenRequest
+	3,  // 24: sancho.monitor.v1.ServerService.CreateServer:output_type -> sancho.monitor.v1.CreateServerResponse
+	5,  // 25: sancho.monitor.v1.ServerService.ListServers:output_type -> sancho.monitor.v1.ListServersResponse
+	7,  // 26: sancho.monitor.v1.ServerService.GetServer:output_type -> sancho.monitor.v1.GetServerResponse
+	9,  // 27: sancho.monitor.v1.ServerService.UpdateServer:output_type -> sancho.monitor.v1.UpdateServerResponse
+	11, // 28: sancho.monitor.v1.ServerService.DeleteServer:output_type -> sancho.monitor.v1.DeleteServerResponse
+	13, // 29: sancho.monitor.v1.ServerService.CreateToken:output_type -> sancho.monitor.v1.CreateTokenResponse
+	15, // 30: sancho.monitor.v1.ServerService.ListTokens:output_type -> sancho.monitor.v1.ListTokensResponse
+	17, // 31: sancho.monitor.v1.ServerService.RevokeToken:output_type -> sancho.monitor.v1.RevokeTokenResponse
+	24, // [24:32] is the sub-list for method output_type
+	16, // [16:24] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_sancho_monitor_v1_servers_proto_init() }
