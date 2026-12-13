@@ -5,9 +5,11 @@ name: release
 # publishing it creates the tag. The hosted distribution picks new tags up by itself (it checks
 # for engine releases every 15 minutes) and deploys them.
 #
-# The "release tags" ruleset only lets admins create v* tags, so GitHub Actions must be on its
-# bypass list (Settings -> Rules -> release tags -> Bypass list -> GitHub Actions). Without it
-# publishing fails, and the release stays a draft for an admin to publish by hand.
+# The "release tags" ruleset decides who may create v* tags. Either it allows tag creation
+# (keep its update/deletion rules so published tags never move), or the repository secret
+# RELEASE_TOKEN holds a fine-grained token of an admin (contents: read and write on this
+# repository), which the ruleset's admin bypass lets through. If publishing is refused, the
+# release stays a draft for an admin to publish by hand and the run fails.
 #
 # Minor and major bumps happen only when asked for:
 #   - label the pull request `release:minor` or `release:major` before merging it, or
@@ -86,7 +88,7 @@ jobs:
       - name: Release
         if: steps.next.outputs.tag != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           TAG: ${{ steps.next.outputs.tag }}
           SHA: ${{ steps.next.outputs.sha }}
         run: |
@@ -100,7 +102,7 @@ jobs:
           if gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest; then
             echo "Released **$TAG** on $SHA." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::error::could not publish $TAG (is GitHub Actions on the release tags ruleset's bypass list?); left as a draft: $url"
-            echo "Could not publish **$TAG**: it is a draft ($url). Publish it by hand, and add GitHub Actions to the release tags ruleset's bypass list." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::could not publish $TAG (does the release tags ruleset allow this token to create v* tags?); left as a draft: $url"
+            echo "Could not publish **$TAG**: it is a draft ($url). Publish it by hand, and see the comment at the top of release.yml." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
