@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sancho/monitor/v1/servers.proto.
  */
 export const file_sancho_monitor_v1_servers: GenFile = /*@__PURE__*/
-  fileDesc("Ch9zYW5jaG8vbW9uaXRvci92MS9zZXJ2ZXJzLnByb3RvEhFzYW5jaG8ubW9uaXRvci52MSLJAQoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbGFzdF9ldmVudF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCK0AQoLSW5nZXN0VG9rZW4SCgoCaWQYASABKAkSEQoJc2VydmVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSFgoOZGlzcGxheV9wcmVmaXgYBCABKAkSLwoLY3JlYXRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3Jldm9rZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIwChNDcmVhdGVTZXJ2ZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkSCwoDdXJsGAIgASgJIokBChRDcmVhdGVTZXJ2ZXJSZXNwb25zZRIsCgZzZXJ2ZXIYASABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5NY3BTZXJ2ZXISLQoFdG9rZW4YAiABKAsyHi5zYW5jaG8ubW9uaXRvci52MS5Jbmdlc3RUb2tlbhIUCgx0b2tlbl9zZWNyZXQYAyABKAkiFAoSTGlzdFNlcnZlcnNSZXF1ZXN0IkQKE0xpc3RTZXJ2ZXJzUmVzcG9uc2USLQoHc2VydmVycxgBIAMoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciIeChBHZXRTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkEKEUdldFNlcnZlclJlc3BvbnNlEiwKBnNlcnZlchgBIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciI8ChNVcGRhdGVTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIkQKFFVwZGF0ZVNlcnZlclJlc3BvbnNlEiwKBnNlcnZlchgBIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciIhChNEZWxldGVTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFERlbGV0ZVNlcnZlclJlc3BvbnNlIjUKEkNyZWF0ZVRva2VuUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJaChNDcmVhdGVUb2tlblJlc3BvbnNlEi0KBXRva2VuGAEgASgLMh4uc2FuY2hvLm1vbml0b3IudjEuSW5nZXN0VG9rZW4SFAoMdG9rZW5fc2VjcmV0GAIgASgJIiYKEUxpc3RUb2tlbnNSZXF1ZXN0EhEKCXNlcnZlcl9pZBgBIAEoCSJEChJMaXN0VG9rZW5zUmVzcG9uc2USLgoGdG9rZW5zGAEgAygLMh4uc2FuY2hvLm1vbml0b3IudjEuSW5nZXN0VG9rZW4iIAoSUmV2b2tlVG9rZW5SZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1Jldm9rZVRva2VuUmVzcG9uc2UyjwYKDVNlcnZlclNlcnZpY2USYQoMQ3JlYXRlU2VydmVyEiYuc2FuY2hvLm1vbml0b3IudjEuQ3JlYXRlU2VydmVyUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLkNyZWF0ZVNlcnZlclJlc3BvbnNlIgASXgoLTGlzdFNlcnZlcnMSJS5zYW5jaG8ubW9uaXRvci52MS5MaXN0U2VydmVyc1JlcXVlc3QaJi5zYW5jaG8ubW9uaXRvci52MS5MaXN0U2VydmVyc1Jlc3BvbnNlIgASWAoJR2V0U2VydmVyEiMuc2FuY2hvLm1vbml0b3IudjEuR2V0U2VydmVyUmVxdWVzdBokLnNhbmNoby5tb25pdG9yLnYxLkdldFNlcnZlclJlc3BvbnNlIgASYQoMVXBkYXRlU2VydmVyEiYuc2FuY2hvLm1vbml0b3IudjEuVXBkYXRlU2VydmVyUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLlVwZGF0ZVNlcnZlclJlc3BvbnNlIgASYQoMRGVsZXRlU2VydmVyEiYuc2FuY2hvLm1vbml0b3IudjEuRGVsZXRlU2VydmVyUmVxdWVzdBonLnNhbmNoby5tb25pdG9yLnYxLkRlbGV0ZVNlcnZlclJlc3BvbnNlIgASXgoLQ3JlYXRlVG9rZW4SJS5zYW5jaG8ubW9uaXRvci52MS5DcmVhdGVUb2tlblJlcXVlc3QaJi5zYW5jaG8ubW9uaXRvci52MS5DcmVhdGVUb2tlblJlc3BvbnNlIgASWwoKTGlzdFRva2VucxIkLnNhbmNoby5tb25pdG9yLnYxLkxpc3RUb2tlbnNSZXF1ZXN0GiUuc2FuY2hvLm1vbml0b3IudjEuTGlzdFRva2Vuc1Jlc3BvbnNlIgASXgoLUmV2b2tlVG9rZW4SJS5zYW5jaG8ubW9uaXRvci52MS5SZXZva2VUb2tlblJlcXVlc3QaJi5zYW5jaG8ubW9uaXRvci52MS5SZXZva2VUb2tlblJlc3BvbnNlIgBCSVpHZ2l0aHViLmNvbS9ub211a2Fpa2kvc2FuY2hvLW9ic2VydmVyL2dlbi9nby9zYW5jaG8vbW9uaXRvci92MTttb25pdG9ydjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ch9zYW5jaG8vbW9uaXRvci92MS9zZXJ2ZXJzLnByb3RvEhFzYW5jaG8ubW9uaXRvci52MSLJAQoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbGFzdF9ldmVudF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKYAgoLSW5nZXN0VG9rZW4SCgoCaWQYASABKAkSEQoJc2VydmVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSFgoOZGlzcGxheV9wcmVmaXgYBCABKAkSLwoLY3JlYXRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3Jldm9rZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtleHBpcmVfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNbGFzdF91c2VfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRwoTQ3JlYXRlU2VydmVyUmVxdWVzdBIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCRIVCg13aXRob3V0X3Rva2VuGAMgASgIIokBChRDcmVhdGVTZXJ2ZXJSZXNwb25zZRIsCgZzZXJ2ZXIYASABKAsyHC5zYW5jaG8ubW9uaXRvci52MS5NY3BTZXJ2ZXISLQoFdG9rZW4YAiABKAsyHi5zYW5jaG8ubW9uaXRvci52MS5Jbmdlc3RUb2tlbhIUCgx0b2tlbl9zZWNyZXQYAyABKAkiFAoSTGlzdFNlcnZlcnNSZXF1ZXN0IkQKE0xpc3RTZXJ2ZXJzUmVzcG9uc2USLQoHc2VydmVycxgBIAMoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciIeChBHZXRTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkEKEUdldFNlcnZlclJlc3BvbnNlEiwKBnNlcnZlchgBIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciI8ChNVcGRhdGVTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIkQKFFVwZGF0ZVNlcnZlclJlc3BvbnNlEiwKBnNlcnZlchgBIAEoCzIcLnNhbmNoby5tb25pdG9yLnYxLk1jcFNlcnZlciIhChNEZWxldGVTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFERlbGV0ZVNlcnZlclJlc3BvbnNlImYKEkNyZWF0ZVRva2VuUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIvCgtleHBpcmVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiWgoTQ3JlYXRlVG9rZW5SZXNwb25zZRItCgV0b2tlbhgBIAEoCzIeLnNhbmNoby5tb25pdG9yLnYxLkluZ2VzdFRva2VuEhQKDHRva2VuX3NlY3JldBgCIAEoCSImChFMaXN0VG9rZW5zUmVxdWVzdBIRCglzZXJ2ZXJfaWQYASABKAkiRAoSTGlzdFRva2Vuc1Jlc3BvbnNlEi4KBnRva2VucxgBIAMoCzIeLnNhbmNoby5tb25pdG9yLnYxLkluZ2VzdFRva2VuIlEKElJldm9rZVRva2VuUmVxdWVzdBIKCgJpZBgBIAEoCRIvCgtyZXZva2VfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFQoTUmV2b2tlVG9rZW5SZXNwb25zZTKPBgoNU2VydmVyU2VydmljZRJhCgxDcmVhdGVTZXJ2ZXISJi5zYW5jaG8ubW9uaXRvci52MS5DcmVhdGVTZXJ2ZXJSZXF1ZXN0Gicuc2FuY2hvLm1vbml0b3IudjEuQ3JlYXRlU2VydmVyUmVzcG9uc2UiABJeCgtMaXN0U2VydmVycxIlLnNhbmNoby5tb25pdG9yLnYxLkxpc3RTZXJ2ZXJzUmVxdWVzdBomLnNhbmNoby5tb25pdG9yLnYxLkxpc3RTZXJ2ZXJzUmVzcG9uc2UiABJYCglHZXRTZXJ2ZXISIy5zYW5jaG8ubW9uaXRvci52MS5HZXRTZXJ2ZXJSZXF1ZXN0GiQuc2FuY2hvLm1vbml0b3IudjEuR2V0U2VydmVyUmVzcG9uc2UiABJhCgxVcGRhdGVTZXJ2ZXISJi5zYW5jaG8ubW9uaXRvci52MS5VcGRhdGVTZXJ2ZXJSZXF1ZXN0Gicuc2FuY2hvLm1vbml0b3IudjEuVXBkYXRlU2VydmVyUmVzcG9uc2UiABJhCgxEZWxldGVTZXJ2ZXISJi5zYW5jaG8ubW9uaXRvci52MS5EZWxldGVTZXJ2ZXJSZXF1ZXN0Gicuc2FuY2hvLm1vbml0b3IudjEuRGVsZXRlU2VydmVyUmVzcG9uc2UiABJeCgtDcmVhdGVUb2tlbhIlLnNhbmNoby5tb25pdG9yLnYxLkNyZWF0ZVRva2VuUmVxdWVzdBomLnNhbmNoby5tb25pdG9yLnYxLkNyZWF0ZVRva2VuUmVzcG9uc2UiABJbCgpMaXN0VG9rZW5zEiQuc2FuY2hvLm1vbml0b3IudjEuTGlzdFRva2Vuc1JlcXVlc3QaJS5zYW5jaG8ubW9uaXRvci52MS5MaXN0VG9rZW5zUmVzcG9uc2UiABJeCgtSZXZva2VUb2tlbhIlLnNhbmNoby5tb25pdG9yLnYxLlJldm9rZVRva2VuUmVxdWVzdBomLnNhbmNoby5tb25pdG9yLnYxLlJldm9rZVRva2VuUmVzcG9uc2UiAEJJWkdnaXRodWIuY29tL25vbXVrYWlraS9zYW5jaG8tb2JzZXJ2ZXIvZ2VuL2dvL3NhbmNoby9tb25pdG9yL3YxO21vbml0b3J2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message sancho.monitor.v1.McpServer
@@ -100,11 +100,26 @@ export type IngestToken = Message<"sancho.monitor.v1.IngestToken"> & {
   createTime?: Timestamp | undefined;
 
   /**
-   * Unset while active.
+   * Unset while active. A time in the future is a scheduled revocation (rotation with a
+   * grace period): the token works until then.
    *
    * @generated from field: google.protobuf.Timestamp revoke_time = 6;
    */
   revokeTime?: Timestamp | undefined;
+
+  /**
+   * When the token stops working on its own. Unset: never.
+   *
+   * @generated from field: google.protobuf.Timestamp expire_time = 7;
+   */
+  expireTime?: Timestamp | undefined;
+
+  /**
+   * Last time the collector accepted the token (updated at most once a minute). Unset: never used.
+   *
+   * @generated from field: google.protobuf.Timestamp last_use_time = 8;
+   */
+  lastUseTime?: Timestamp | undefined;
 };
 
 /**
@@ -127,6 +142,14 @@ export type CreateServerRequest = Message<"sancho.monitor.v1.CreateServerRequest
    * @generated from field: string url = 2;
    */
   url: string;
+
+  /**
+   * Register the server without issuing a token (token and token_secret stay empty). Callers
+   * that hold an OAuth grant without the tokens:write scope must set it.
+   *
+   * @generated from field: bool without_token = 3;
+   */
+  withoutToken: boolean;
 };
 
 /**
@@ -146,6 +169,8 @@ export type CreateServerResponse = Message<"sancho.monitor.v1.CreateServerRespon
   server?: McpServer | undefined;
 
   /**
+   * Unset when the request set without_token.
+   *
    * @generated from field: sancho.monitor.v1.IngestToken token = 2;
    */
   token?: IngestToken | undefined;
@@ -316,6 +341,13 @@ export type CreateTokenRequest = Message<"sancho.monitor.v1.CreateTokenRequest">
    * @generated from field: string name = 2;
    */
   name: string;
+
+  /**
+   * Optional expiry; must be in the future. Unset: the token never expires.
+   *
+   * @generated from field: google.protobuf.Timestamp expire_time = 3;
+   */
+  expireTime?: Timestamp | undefined;
 };
 
 /**
@@ -389,6 +421,15 @@ export type RevokeTokenRequest = Message<"sancho.monitor.v1.RevokeTokenRequest">
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * Optional: revoke at this future time instead of now (at most 30 days ahead), so a
+   * rotated token keeps working while deployments pick up its replacement. Revoking again
+   * with an earlier time (or none) brings the revocation forward.
+   *
+   * @generated from field: google.protobuf.Timestamp revoke_time = 2;
+   */
+  revokeTime?: Timestamp | undefined;
 };
 
 /**

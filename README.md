@@ -103,6 +103,30 @@ notes. Publishing the draft creates the tag. Label a pull request `release:minor
 | Rust | [`sdk/rust`](sdk/rust) | `cargo add sancho-observer` | `rmcp` |
 | .NET | `sdk/dotnet` | `dotnet add package Sancho.Observer` | `ModelContextProtocol` |
 
+## Command-line client
+
+`sancho` (npm package [`sancho-cli`](cli/npm/sancho-cli)) runs the Sancho MCP tools from a
+terminal and creates ingest tokens without showing them: piped, it prints only the token, so it
+can go straight into a secret store.
+
+```bash
+npm install -g sancho-cli
+sancho login --url https://sancho.example.com      # browser sign-in; --device for a code
+sancho health --server my-server --last 24h
+
+# Cloud Run + Secret Manager: the token never appears on screen or in a chat.
+sancho tokens create --server my-server --name "production (Cloud Run)" \
+  | gcloud secrets versions add my-sancho-token --data-file=- --project my-project
+gcloud run services update my-mcp-server --region europe-west1 --project my-project \
+  --update-secrets SANCHO_TOKEN=my-sancho-token:latest
+
+sancho tokens rotate --server my-server --name "production (Cloud Run)" \
+  --to gcp-secret:my-project/my-sancho-token --grace 24h
+```
+
+`--to` also writes GitHub Actions secrets (`github-secret:<owner>/<repo>/<NAME>`) and env files
+(`env-file:.env`). See [docs/cli.md](docs/cli.md).
+
 ## Development
 
 ```bash
@@ -122,6 +146,7 @@ cd web && npm install && npm run dev      # http://localhost:5173, proxies /api 
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, storage, security |
 | [docs/protocols.md](docs/protocols.md) | Collection protocol (for SDK authors) and monitor API |
 | [docs/mcp-server.md](docs/mcp-server.md) | The Sancho MCP server: connecting clients, tools, OAuth endpoints |
+| [docs/cli.md](docs/cli.md) | The `sancho` command-line client: sign-in, commands, ingest tokens |
 | [docs/deployment.md](docs/deployment.md) | Production on any VM; automated GCP deployment (`deploy/gcp/`) |
 | [docs/open-core.md](docs/open-core.md) | What belongs in the engine, extension points, building a distribution |
 | [docs/adr/](docs/adr/) | Decisions |

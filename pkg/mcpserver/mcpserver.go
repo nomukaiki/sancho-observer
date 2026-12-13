@@ -35,7 +35,8 @@ const Path = "/mcp"
 var Scopes = []oauth.Scope{
 	{Name: mcptools.ScopeAnalyticsRead, Description: "Read analytics of your MCP servers and your dashboards"},
 	{Name: mcptools.ScopeDashboardsWrite, Description: "Create, change and delete dashboards"},
-	{Name: mcptools.ScopeServersWrite, Description: "Register MCP servers and create their ingest tokens"},
+	{Name: mcptools.ScopeServersWrite, Description: "Register MCP servers and change their settings"},
+	{Name: mcptools.ScopeTokensWrite, Description: "Create ingest tokens and show them to the application (only when asked to)"},
 }
 
 // ScopeNames lists the names of Scopes.
@@ -195,7 +196,7 @@ func principal(ctx context.Context, store *account.Store, g *oauth.Grant) (*acco
 		if !ok {
 			return nil, ErrNoAccess
 		}
-		return &account.Principal{OrgID: id.OrgID, Role: account.RoleOwner, Operator: true}, nil
+		return &account.Principal{OrgID: id.OrgID, Role: account.RoleOwner, Operator: true, Provider: id.Claims[oauth.ProviderClaim]}, nil
 	}
 	user, err := uuid.Parse(id.Subject)
 	if err != nil {
@@ -208,5 +209,5 @@ func principal(ctx context.Context, store *account.Store, g *oauth.Grant) (*acco
 	if role == "" {
 		return nil, ErrNoAccess
 	}
-	return &account.Principal{UserID: user, Email: id.Name, OrgID: id.OrgID, Role: role}, nil
+	return &account.Principal{UserID: user, Email: id.Name, OrgID: id.OrgID, Role: role, Provider: id.Claims[oauth.ProviderClaim]}, nil
 }

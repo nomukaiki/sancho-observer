@@ -66,7 +66,7 @@ func (s *Store) OrgExists(ctx context.Context, id uuid.UUID) (bool, error) {
 func (s *Store) Usage(ctx context.Context, orgID uuid.UUID) (servers, activeTokens int, err error) {
 	err = s.pg.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM mcp_servers WHERE org_id = $1),
-		(SELECT count(*) FROM ingest_tokens t JOIN mcp_servers s ON s.id = t.server_id WHERE s.org_id = $1 AND t.revoked_at IS NULL)`, orgID).
+		(SELECT count(*) FROM ingest_tokens t JOIN mcp_servers s ON s.id = t.server_id WHERE s.org_id = $1 AND COALESCE(LEAST(t.expires_at, t.revoked_at) > now(), true))`, orgID).
 		Scan(&servers, &activeTokens)
 	return
 }

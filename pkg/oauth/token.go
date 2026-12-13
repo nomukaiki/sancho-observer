@@ -50,7 +50,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "only public clients are supported (token_endpoint_auth_method none)")
 		return
 	}
-	if res := f.Get("resource"); res != "" && res != s.resource {
+	if res := f.Get("resource"); res != "" && !s.knownResource(res) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "unknown resource")
 		return
 	}
@@ -59,9 +59,22 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		s.exchangeCode(w, r)
 	case "refresh_token":
 		s.refresh(w, r)
+	case DeviceCodeGrantType:
+		if len(s.o.NativeClients) == 0 {
+			writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
+			return
+		}
+		s.exchangeDeviceCode(w, r)
 	default:
 		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
 	}
+}
+
+// resourceMatches reports whether the token request's optional resource parameter names
+// the resource the grant was bound to.
+func resourceMatches(f interface{ Get(string) string }, bound string) bool {
+	res := f.Get("resource")
+	return res == "" || res == bound
 }
 
 func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
@@ -84,6 +97,9 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		return
 	case !pkceMatches(f.Get("code_verifier"), code.challenge):
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "PKCE verification failed")
+		return
+	case !resourceMatches(f, code.resource):
+		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "the code was issued for another resource")
 		return
 	}
 	s.issue(w, r, tokenRow{family: uuid.New(), clientID: code.clientID, scope: code.scope, resource: code.resource, identity: code.identity})
@@ -109,6 +125,10 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 	}
 	if t == nil || t.clientID != f.Get("client_id") {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "unknown, revoked or expired refresh token")
+		return
+	}
+	if !resourceMatches(f, t.resource) {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "the refresh token was issued for another resource")
 		return
 	}
 	if req := strings.Fields(f.Get("scope")); len(req) > 0 {
@@ -193,6 +213,26 @@ func (s *Server) Protect(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(WithGrant(r.Context(), g)))
 	})
 }
+
+// GrantFor returns the grant of a valid OAuth access token (from the Authorization header)
+// issued for the resource at path (the primary resource or one of Options.Resources), or nil
+// when the request carries no such token. It is how other handlers on the issuer origin, for
+// example the monitor API, accept tokens of the built-in command-line client.
+func (s *Server) GrantFor(r *http.Request, path string) (*Grant, error) {
+	resource := s.ResourceURL(path)
+	bearer := tokens.FromAuthorization(r.Header.Get("Authorization"))
+	if resource == "" || !IsAccessToken(bearer) {
+		return nil, nil
+	}
+	t, err := s.o.Store.lookupAccess(r.Context(), bearer)
+	if err != nil || t == nil || t.resource != resource {
+		return nil, err
+	}
+	return t.grant(), nil
+}
+
+// IsAccessToken reports whether a bearer token has the form of this server's access tokens.
+func IsAccessToken(bearer string) bool { return strings.HasPrefix(bearer, "sat_") }
 
 func (s *Server) challenge(w http.ResponseWriter, errCode string) {
 	h := fmt.Sprintf(`Bearer resource_metadata=%q, scope=%q`, s.ResourceMetadataURL(), strings.Join(s.scopeNames(), " "))

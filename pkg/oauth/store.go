@@ -24,7 +24,7 @@ func NewStore(pg *pgxpool.Pool) *Store { return &Store{pg: pg} }
 // Client is a registered or metadata-document client. All clients are public.
 type Client struct {
 	ID           string
-	Kind         string // "dcr" or "cimd"
+	Kind         string // "dcr", "cimd" or "native" (Options.NativeClients, never stored)
 	Name         string
 	ClientURI    string
 	RedirectURIs []string
@@ -216,11 +216,12 @@ func (st *Store) revoke(ctx context.Context, token, clientID string) error {
 	return err
 }
 
-// Cleanup deletes expired codes, tokens expired for a day, and dynamically registered
+// Cleanup deletes expired codes (device codes an hour after they expire), tokens expired for a day, and dynamically registered
 // clients that never obtained a token within a day or were unused for 90 days.
 func (st *Store) Cleanup(ctx context.Context) error {
 	for _, q := range []string{
 		`DELETE FROM oauth_codes WHERE expires_at < now()`,
+		`DELETE FROM oauth_device_codes WHERE expires_at < now() - interval '1 hour'`,
 		`DELETE FROM oauth_tokens WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM oauth_clients WHERE kind = 'dcr' AND (
 			(last_used_at IS NULL AND created_at < now() - interval '1 day') OR last_used_at < now() - interval '90 days')`,

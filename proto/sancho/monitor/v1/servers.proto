@@ -47,17 +47,26 @@ message IngestToken {
   // Non-secret prefix shown in the UI to identify the token, e.g. "sancho_ab12cd34ef56".
   string display_prefix = 4;
   google.protobuf.Timestamp create_time = 5;
-  // Unset while active.
+  // Unset while active. A time in the future is a scheduled revocation (rotation with a
+  // grace period): the token works until then.
   google.protobuf.Timestamp revoke_time = 6;
+  // When the token stops working on its own. Unset: never.
+  google.protobuf.Timestamp expire_time = 7;
+  // Last time the collector accepted the token (updated at most once a minute). Unset: never used.
+  google.protobuf.Timestamp last_use_time = 8;
 }
 
 message CreateServerRequest {
   string name = 1;
   string url = 2;
+  // Register the server without issuing a token (token and token_secret stay empty). Callers
+  // that hold an OAuth grant without the tokens:write scope must set it.
+  bool without_token = 3;
 }
 
 message CreateServerResponse {
   McpServer server = 1;
+  // Unset when the request set without_token.
   IngestToken token = 2;
   // Full token to place in the MCP server's SANCHO_TOKEN env var. Shown once.
   string token_secret = 3;
@@ -96,6 +105,8 @@ message DeleteServerResponse {}
 message CreateTokenRequest {
   string server_id = 1;
   string name = 2;
+  // Optional expiry; must be in the future. Unset: the token never expires.
+  google.protobuf.Timestamp expire_time = 3;
 }
 
 message CreateTokenResponse {
@@ -113,6 +124,10 @@ message ListTokensResponse {
 
 message RevokeTokenRequest {
   string id = 1;
+  // Optional: revoke at this future time instead of now (at most 30 days ahead), so a
+  // rotated token keeps working while deployments pick up its replacement. Revoking again
+  // with an earlier time (or none) brings the revocation forward.
+  google.protobuf.Timestamp revoke_time = 2;
 }
 
 message RevokeTokenResponse {}

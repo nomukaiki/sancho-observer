@@ -36,6 +36,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nomukaiki/sancho-observer/pkg/account"
+	"github.com/nomukaiki/sancho-observer/pkg/apiauth"
 	"github.com/nomukaiki/sancho-observer/pkg/buildinfo"
 	"github.com/nomukaiki/sancho-observer/pkg/config"
 	"github.com/nomukaiki/sancho-observer/pkg/db"
@@ -93,9 +94,19 @@ func main() {
 	root := http.NewServeMux()
 	mcp := mcpConfig{api: apiOpts, accounts: accounts, adminToken: adminToken, publicURL: config.String("SANCHO_PUBLIC_URL", ""),
 		collectorURL: config.String("SANCHO_COLLECTOR_URL", ""), proxyHops: hops}
-	if err := mcp.mount(ctx, root, log); err != nil {
+	as, err := mcp.mount(ctx, root, log)
+	if err != nil {
 		log.Error("mcp", "err", err)
 		os.Exit(1)
+	}
+	if as != nil {
+		// The command-line client's OAuth tokens (resource <origin>/api), then the admin token.
+		cli, err := apiauth.Middleware(apiauth.Options{OAuth: as, Accounts: accounts, TrustedProxyHops: hops, Logger: log})
+		if err != nil {
+			log.Error("api auth", "err", err)
+			os.Exit(1)
+		}
+		public.Middleware = func(h http.Handler) http.Handler { return cli(auth.Middleware(h)) }
 	}
 	root.Handle("/", monitor.NewHandler(public))
 
@@ -121,25 +132,29 @@ type mcpConfig struct {
 	proxyHops    int
 }
 
-// mount serves the MCP endpoint and its OAuth authorization server (ADR 0008). The stock
+// mount serves the MCP endpoint and its OAuth authorization server (ADR 0008), which also
+// signs in the command-line client for the API (ADR 0021), and returns the server (nil when
+// SANCHO_PUBLIC_URL is unset). The stock
 // build's web app signs in with the admin token, so the authorization endpoint does too
 // (operator, default organization). The admin token is also accepted directly as a bearer
 // token on /mcp, in the organization named by X-Sancho-Org as on the API.
-func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logger) error {
+func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logger) (*oauth.Server, error) {
 	if c.publicURL == "" {
-		log.Warn("SANCHO_PUBLIC_URL not set: the MCP server (/mcp) is disabled")
-		return nil
+		log.Warn("SANCHO_PUBLIC_URL not set: the MCP server (/mcp) and CLI sign-in are disabled")
+		return nil, nil
 	}
 	origin := strings.TrimSuffix(c.publicURL, "/")
 	store := oauth.NewStore(c.api.Postgres)
 	o := oauth.Options{
-		Issuer:       origin,
-		ResourcePath: mcpserver.Path,
-		ResourceName: "Sancho",
-		Scopes:       mcpserver.Scopes,
-		Store:        store,
-		SignIn:       &oauth.AdminTokenSignIn{Token: c.adminToken, Origin: origin},
-		Logger:       log.With("component", "oauth"),
+		Issuer:        origin,
+		ResourcePath:  mcpserver.Path,
+		ResourceName:  "Sancho",
+		Scopes:        mcpserver.Scopes,
+		Resources:     []oauth.Resource{apiauth.Resource()},
+		NativeClients: []oauth.NativeClient{apiauth.CLIClient},
+		Store:         store,
+		SignIn:        &oauth.AdminTokenSignIn{Token: c.adminToken, Origin: origin},
+		Logger:        log.With("component", "oauth"),
 	}
 	// operator returns the operator's grant in the organization named by X-Sancho-Org
 	// (default organization if absent), or nil for a malformed header. mcpserver checks
@@ -171,7 +186,7 @@ func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logg
 	}
 	as, err := oauth.NewServer(o)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	go func() { // housekeeping: expired codes and tokens, abandoned registrations
 		t := time.NewTicker(10 * time.Minute)
@@ -194,8 +209,8 @@ func (c mcpConfig) mount(ctx context.Context, mux *http.ServeMux, log *slog.Logg
 		CollectorURL: c.collectorURL, Version: buildinfo.Get().Version, Logger: log,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	log.Info("MCP server enabled", "url", as.Resource())
-	return nil
+	return as, nil
 }

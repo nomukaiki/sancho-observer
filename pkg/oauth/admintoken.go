@@ -75,7 +75,10 @@ func (a *AdminTokenSignIn) StartSignIn(w http.ResponseWriter, r *http.Request, r
 }
 
 func safeReturn(p string) string {
-	if strings.HasPrefix(p, "/oauth/authorize?") {
+	if strings.ContainsAny(p, "\\\r\n") {
+		return "/"
+	}
+	if strings.HasPrefix(p, "/oauth/authorize?") || p == DevicePath || strings.HasPrefix(p, DevicePath+"?") {
 		return p
 	}
 	return "/"

@@ -1,0 +1,29 @@
+{
+  "name": "sancho-cli",
+  "version": "0.1.0",
+  "description": "The sancho command: Sancho analytics for MCP servers from your terminal, and ingest tokens that go straight into a secret store.",
+  "keywords": ["mcp", "model-context-protocol", "analytics", "observability", "cli", "sancho"],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nomukaiki/sancho-observer.git",
+    "directory": "cli/npm/sancho-cli"
+  },
+  "homepage": "https://github.com/nomukaiki/sancho-observer/blob/main/docs/cli.md",
+  "bugs": "https://github.com/nomukaiki/sancho-observer/issues",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "sancho": "bin/sancho.js"
+  },
+  "files": ["bin", "README.md", "LICENSE"],
+  "optionalDependencies": {
+    "sancho-cli-darwin-arm64": "0.1.0",
+    "sancho-cli-darwin-x64": "0.1.0",
+    "sancho-cli-linux-arm64": "0.1.0",
+    "sancho-cli-linux-x64": "0.1.0",
+    "sancho-cli-win32-arm64": "0.1.0",
+    "sancho-cli-win32-x64": "0.1.0"
+  }
+}

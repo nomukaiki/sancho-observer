@@ -52,8 +52,8 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `list_dashboards`, `get_dashboard` | `analytics:read` | Dashboards and their widgets |
 | `create_dashboard`, `update_dashboard`, `delete_dashboard` | `dashboards:write` | Manage dashboards |
 | `add_widget`, `update_widget`, `remove_widget` | `dashboards:write` | Edit widgets |
-| `register_server` | `servers:write` | Register an MCP server; returns its id and `SANCHO_TOKEN` / `SANCHO_ENDPOINT` |
-| `create_ingest_token` | `servers:write` | New ingest token for a registered server |
+| `register_server` | `servers:write` | Register an MCP server; returns its id, `SANCHO_ENDPOINT` and the `sancho tokens create` commands that put its token in a secret store |
+| `create_ingest_token` | `servers:write` | The `sancho tokens create` commands for a registered server (the token itself only with `return_token: true`, which needs `tokens:write`) |
 
 Common arguments: `server_id`; time range `last` (`"1h"`, `"24h"`, `"7d"`) or RFC 3339
 `start`/`end`; `filters` such as `{"tool": ["search"], "status": ["tool_error"]}`. Dimensions:
@@ -137,13 +137,19 @@ what they see (`ui/message`), and open the page in Sancho (`ui/open-link`).
 *MCP servers → Add MCP server* in the web app shows a prompt to paste into the coding agent
 that works on the MCP server's code (Claude Code, Cursor, …). With Sancho connected as above,
 the agent finds the server's name and repository, calls `list_servers`, then
-`register_server` (or `create_ingest_token` if it is already registered), and stores
-`SANCHO_TOKEN` and `SANCHO_ENDPOINT` in the server's environment without committing the
-token. The tool result carries the storage instructions (`next_steps`), so the prompt stays
-short and the steps can change with the SDKs.
+`register_server` (or `create_ingest_token` if it is already registered), and sets
+`SANCHO_ENDPOINT` in the server's environment. The token never passes through the model: the
+result carries a `commands` object with the exact [`sancho tokens create`](cli.md) command for
+each destination (`pipe`, `gcp_secret`, `github_secret`, `env_file`, plus `login`), which the
+agent runs or shows to the person, and the storage instructions (`next_steps`), so the prompt
+stays short and the steps can change with the SDKs ([ADR 0021](adr/0021-command-line-client.md)).
 
-Tokens created this way are ordinary ingest tokens (write-only, listed and revocable on the
-server's Setup tab). `SANCHO_ENDPOINT` is the monitor's `SANCHO_COLLECTOR_URL` (default
+`return_token: true` returns the raw token in the result as before. It needs the
+`tokens:write` scope, which the consent page lists separately ("Create ingest tokens and show
+them to the application"); use it only where no command line is available.
+
+Tokens are ordinary ingest tokens (write-only, listed and revocable on the server's Setup
+tab, optionally expiring). `SANCHO_ENDPOINT` is the monitor's `SANCHO_COLLECTOR_URL` (default
 `SANCHO_PUBLIC_URL`, right when the collector shares the web origin as in production;
 Compose sets `http://localhost:8081`). Connections approved before `servers:write` existed
 lack the scope: the tools answer `insufficient_scope` and the client asks to approve again.
@@ -159,6 +165,9 @@ lack the scope: the tools answer `insufficient_scope` and the client asks to app
 | `POST /oauth/token` | Code exchange, refresh (rotating) |
 | `POST /oauth/register` | Dynamic client registration (for 2025-era clients) |
 | `POST /oauth/revoke` | Token revocation |
+| `POST /oauth/device_authorization` | Device authorization (RFC 8628), for the `sancho` CLI's `login --device` |
+| `/oauth/device` | Page where a person enters and approves a device code |
+| `GET /.well-known/oauth-protected-resource/api` | Resource metadata of the monitor API (`/api`), used by the CLI |
 | `/oauth/login` | Admin-token sign-in page (single-tenant build only) |
 
 `serverInfo.icons` points clients to the windmill logo served by the web UI on the same
@@ -173,7 +182,12 @@ Clients may also identify themselves with a Client ID Metadata Document (an http
 
 - Access tokens last 1 hour, refresh tokens 30 days; refresh tokens rotate, and reuse of an
   old one revokes the whole grant. Postgres stores only SHA-256 hashes.
-- Tokens are bound to `<origin>/mcp` (RFC 8707) and are not accepted by the monitor API.
+- Tokens are bound to one resource (RFC 8707): `<origin>/mcp` for MCP clients, or
+  `<origin>/api` for the built-in `sancho-cli` client. An `/mcp` token is not accepted by the
+  monitor API and an `/api` token not by `/mcp`. Only native clients (loopback redirect URIs,
+  RFC 8252) may ask for `/api`.
+- Every monitor RPC needs a scope when the caller is an OAuth grant
+  (`monitor.ScopeInterceptor`); settings and member management stay web-only.
 - Codes and tokens store the organization they were granted in (`org_id`, deleted with the
   organization). Every MCP request rebuilds the caller (`account.Principal`) from the grant
   and checks the membership again, so removing a member revokes their agents' access.

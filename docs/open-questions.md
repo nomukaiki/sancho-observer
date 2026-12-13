@@ -13,6 +13,7 @@
 | Open source vs hosted | Engine here; hosted service (website, admin, billing, hosted sign-in) in a private repository — [ADR 0005](adr/0005-open-core.md) |
 | Agent access to analytics | Sancho MCP server at `/mcp` on the app's origin; OAuth 2.1 with the app's sign-in, tokens bound to one organization; analytics + dashboard tools — [ADR 0008](adr/0008-mcp-server.md) (Proposed) |
 | End-user / account identity | Explicit SDK identify API only, ids hashed in the SDK by default, rollup keeps `uniq` states, not user dimensions — [ADR 0012](adr/0012-user-and-account-context.md) (Proposed) |
+| Command line and ingest tokens | `sancho` CLI in Go in this repository, running the MCP tools' code against `/api`; npm package `sancho-cli`; OAuth native client with loopback and device flows; MCP returns token commands, not tokens — [ADR 0021](adr/0021-command-line-client.md) (Proposed) |
 | Multi-tenancy | Organizations own servers, tokens, retention, export; users with owner/member roles; isolation in the engine — [ADR 0006](adr/0006-tenancy.md) |
 
 ## Still open (current behaviour in **bold**)
