@@ -454,3 +454,4 @@ button.small { padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }
 .first-event.ok { color: var(--good-ink); font-weight: 600; }
 .wait-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); display: inline-block; animation: pulse 1.6s infinite; }
 @media (prefers-reduced-motion: reduce) { .wait-dot { animation: none; } }
+pre.prompt-preview { white-space: pre-wrap; max-height: 320px; overflow-y: auto; font-size: 12.5px; }
