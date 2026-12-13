@@ -42,6 +42,10 @@ type Principal struct {
 	Role  Role
 	// Operator is true for SANCHO_ADMIN_TOKEN callers (and for open single-tenant mode).
 	Operator bool
+	// Provider is how the user signed in, for example "google" or "github", if the
+	// distribution's sign-in sets it. It is kept in OAuth grants (MCP clients, the CLI) and
+	// reported by GetCurrentUser.
+	Provider string
 
 	IP        string
 	UserAgent string

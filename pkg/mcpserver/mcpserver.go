@@ -196,7 +196,7 @@ func principal(ctx context.Context, store *account.Store, g *oauth.Grant) (*acco
 		if !ok {
 			return nil, ErrNoAccess
 		}
-		return &account.Principal{OrgID: id.OrgID, Role: account.RoleOwner, Operator: true}, nil
+		return &account.Principal{OrgID: id.OrgID, Role: account.RoleOwner, Operator: true, Provider: id.Claims[oauth.ProviderClaim]}, nil
 	}
 	user, err := uuid.Parse(id.Subject)
 	if err != nil {
@@ -209,5 +209,5 @@ func principal(ctx context.Context, store *account.Store, g *oauth.Grant) (*acco
 	if role == "" {
 		return nil, ErrNoAccess
 	}
-	return &account.Principal{UserID: user, Email: id.Name, OrgID: id.OrgID, Role: role}, nil
+	return &account.Principal{UserID: user, Email: id.Name, OrgID: id.OrgID, Role: role, Provider: id.Claims[oauth.ProviderClaim]}, nil
 }

@@ -36,10 +36,18 @@ const (
 )
 
 // Options configures the tools.
+//
+// The MCP server runs them in process (API); the sancho command-line client runs the same
+// tools against the monitor API over the network (Client and BaseURL), so both share one
+// implementation (ADR 0021).
 type Options struct {
 	// API is the monitor API handler without authentication middleware (but with the
 	// interceptors). The caller's identity must already be in the request context.
 	API http.Handler
+	// Client and BaseURL call a remote monitor API instead of API, for example
+	// https://sancho.example.com/api with a client that adds the caller's credentials.
+	Client  *http.Client
+	BaseURL string
 	// PublicURL is the web app's origin, used for links to dashboards. Optional.
 	PublicURL string
 	// CollectorURL is the collector address MCP servers send events to (SANCHO_ENDPOINT),
@@ -69,8 +77,10 @@ type tools struct {
 }
 
 func newTools(o Options) *tools {
-	hc := &http.Client{Transport: handlerTransport{o.API}}
-	const base = "http://monitor.internal"
+	hc, base := o.Client, strings.TrimSuffix(o.BaseURL, "/")
+	if o.API != nil || hc == nil {
+		hc, base = &http.Client{Transport: handlerTransport{o.API}}, "http://monitor.internal"
+	}
 	return &tools{
 		servers:    monitorv1connect.NewServerServiceClient(hc, base),
 		analytics:  monitorv1connect.NewAnalyticsServiceClient(hc, base),

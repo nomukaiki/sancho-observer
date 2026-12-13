@@ -50,12 +50,22 @@ type Identity struct {
 // OperatorSubject is the Subject of the operator.
 const OperatorSubject = "operator"
 
+// ProviderClaim is the Identity claim that keeps how the person signed in
+// (account.Principal.Provider).
+const ProviderClaim = "provider"
+
 // IdentityOf returns the identity of a signed-in caller.
 func IdentityOf(p *account.Principal) Identity {
+	var id Identity
 	if p.Operator {
-		return Identity{Subject: OperatorSubject, Name: "Operator (admin token)", OrgID: p.OrgID}
+		id = Identity{Subject: OperatorSubject, Name: "Operator (admin token)", OrgID: p.OrgID}
+	} else {
+		id = Identity{Subject: p.UserID.String(), Name: p.Email, OrgID: p.OrgID}
 	}
-	return Identity{Subject: p.UserID.String(), Name: p.Email, OrgID: p.OrgID}
+	if p.Provider != "" {
+		id.Claims = map[string]string{ProviderClaim: p.Provider}
+	}
+	return id
 }
 
 // IsOperator reports whether the identity is the operator's.

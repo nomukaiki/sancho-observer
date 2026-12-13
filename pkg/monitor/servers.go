@@ -144,7 +144,7 @@ func insertToken(ctx context.Context, tx pgx.Tx, serverID uuid.UUID, name string
 // lastEventTimes returns the latest rollup minute per server, for the given servers only.
 func (s *ServerService) lastEventTimes(ctx context.Context, ids []string) map[string]time.Time {
 	out := map[string]time.Time{}
-	if len(ids) == 0 {
+	if len(ids) == 0 || s.ch == nil {
 		return out
 	}
 	rows, err := s.ch.Query(ctx, `SELECT toString(server_id), max(minute) FROM events_1m

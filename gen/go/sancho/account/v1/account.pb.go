@@ -374,8 +374,11 @@ type GetCurrentUserResponse struct {
 	Invitations []*Invitation `protobuf:"bytes,8,rep,name=invitations,proto3" json:"invitations,omitempty"`
 	// Whether the caller may call CreateOrganization on this deployment.
 	CanCreateOrganization bool `protobuf:"varint,9,opt,name=can_create_organization,json=canCreateOrganization,proto3" json:"can_create_organization,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// How the caller signed in, for example "google" or "github", when the deployment's
+	// sign-in reports it (account.Principal.Provider); "admin_token" for the operator.
+	SignInProvider string `protobuf:"bytes,10,opt,name=sign_in_provider,json=signInProvider,proto3" json:"sign_in_provider,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetCurrentUserResponse) Reset() {
@@ -462,6 +465,13 @@ func (x *GetCurrentUserResponse) GetCanCreateOrganization() bool {
 		return x.CanCreateOrganization
 	}
 	return false
+}
+
+func (x *GetCurrentUserResponse) GetSignInProvider() string {
+	if x != nil {
+		return x.SignInProvider
+	}
+	return ""
 }
 
 type UpdateOrganizationRequest struct {
@@ -1551,7 +1561,7 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\x05Usage\x12\x18\n" +
 	"\aservers\x18\x01 \x01(\rR\aservers\x12#\n" +
 	"\ractive_tokens\x18\x02 \x01(\rR\factiveTokens\"\x17\n" +
-	"\x15GetCurrentUserRequest\"\xcb\x03\n" +
+	"\x15GetCurrentUserRequest\"\xf5\x03\n" +
 	"\x16GetCurrentUserResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.sancho.account.v1.UserR\x04user\x12C\n" +
 	"\forganization\x18\x02 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\x12+\n" +
@@ -1560,7 +1570,9 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\x05usage\x18\x06 \x01(\v2\x18.sancho.account.v1.UsageR\x05usage\x12\x1a\n" +
 	"\boperator\x18\a \x01(\bR\boperator\x12?\n" +
 	"\vinvitations\x18\b \x03(\v2\x1d.sancho.account.v1.InvitationR\vinvitations\x126\n" +
-	"\x17can_create_organization\x18\t \x01(\bR\x15canCreateOrganizationJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
+	"\x17can_create_organization\x18\t \x01(\bR\x15canCreateOrganization\x12(\n" +
+	"\x10sign_in_provider\x18\n" +
+	" \x01(\tR\x0esignInProviderJ\x04\b\x05\x10\x06R\x06limits\"/\n" +
 	"\x19UpdateOrganizationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"a\n" +
 	"\x1aUpdateOrganizationResponse\x12C\n" +

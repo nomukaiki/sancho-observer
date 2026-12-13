@@ -99,6 +99,9 @@ message GetCurrentUserResponse {
   repeated Invitation invitations = 8;
   // Whether the caller may call CreateOrganization on this deployment.
   bool can_create_organization = 9;
+  // How the caller signed in, for example "google" or "github", when the deployment's
+  // sign-in reports it (account.Principal.Provider); "admin_token" for the operator.
+  string sign_in_provider = 10;
 }
 
 message UpdateOrganizationRequest {

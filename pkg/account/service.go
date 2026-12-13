@@ -79,7 +79,10 @@ func (s *Service) GetCurrentUser(ctx context.Context, _ *connect.Request[account
 	if err != nil {
 		return nil, err
 	}
-	res := &accountv1.GetCurrentUserResponse{Operator: p.Operator, CanCreateOrganization: s.allowCreate && !p.Operator && p.UserID != uuid.Nil}
+	res := &accountv1.GetCurrentUserResponse{Operator: p.Operator, CanCreateOrganization: s.allowCreate && !p.Operator && p.UserID != uuid.Nil, SignInProvider: p.Provider}
+	if p.Operator && p.Provider == "" {
+		res.SignInProvider = "admin_token"
+	}
 	if p.OrgID != uuid.Nil {
 		org, err := s.store.Org(ctx, p.OrgID)
 		if err != nil {
