@@ -296,7 +296,14 @@ func TestAdminTokenSignIn(t *testing.T) {
 	if id, _ := a.CurrentUser(forged); id != nil {
 		t.Fatal("forged cookie accepted")
 	}
-	if safeReturn("https://evil.example/") != "/" || safeReturn("//evil.example") != "/" {
+	if safeReturn("https://evil.example/") != "/" || safeReturn("//evil.example") != "/" || safeReturn("/oauth/devicex") != "/" ||
+		safeReturn("/oauth/device?x=\\evil") != "/" {
 		t.Fatal("open redirect")
+	}
+	// sancho login --device: signing in returns to the device page with the code.
+	for _, p := range []string{DevicePath, DevicePath + "?user_code=BCDF-GHJK", "/oauth/authorize?client_id=x"} {
+		if safeReturn(p) != p {
+			t.Fatalf("safeReturn(%q) = %q", p, safeReturn(p))
+		}
 	}
 }

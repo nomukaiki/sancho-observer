@@ -142,7 +142,7 @@ function tokenState(t: IngestToken): {
       label: "active",
       active: true,
       revocable: true,
-      until: `revoked at ${revoke.toLocaleString()}`,
+      until: `works until ${revoke.toLocaleString()}, then revoked`,
     };
   if (expire)
     return {

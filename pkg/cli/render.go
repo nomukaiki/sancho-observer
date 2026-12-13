@@ -154,7 +154,7 @@ func (c *call) renderResult(text string, v any, first []string) {
 	sort.Strings(keys)
 	sort.Strings(lists)
 	for _, k := range keys {
-		fmt.Fprintf(c.Stdout, "%s: %s\n", strings.ReplaceAll(k, "_", " "), cell(m[k]))
+		writeField(c.Stdout, "", k, m[k])
 	}
 	for i, k := range lists {
 		if len(keys) > 0 || i > 0 || len(lists) > 1 {
@@ -172,4 +172,23 @@ func objects(l []any) []map[string]any {
 		}
 	}
 	return out
+}
+
+// writeField prints "key: value"; an object becomes "key:" with its fields indented below
+// (two levels deep, then JSON), so headline numbers read as a list rather than a JSON blob.
+func writeField(w io.Writer, indent, k string, v any) {
+	name := strings.ReplaceAll(k, "_", " ")
+	if o, ok := v.(map[string]any); ok && len(o) > 0 && len(indent) < 4 {
+		fmt.Fprintf(w, "%s%s:\n", indent, name)
+		sub := make([]string, 0, len(o))
+		for sk := range o {
+			sub = append(sub, sk)
+		}
+		sort.Strings(sub)
+		for _, sk := range sub {
+			writeField(w, indent+"  ", sk, o[sk])
+		}
+		return
+	}
+	fmt.Fprintf(w, "%s%s: %s\n", indent, name, cell(v))
 }

@@ -468,3 +468,13 @@ func TestWhoamiAndHelp(t *testing.T) {
 		t.Errorf("signed out: %d %s", code, te.stderr)
 	}
 }
+
+func TestRenderNestedFields(t *testing.T) {
+	var out strings.Builder
+	c := &call{Env: &Env{Stdout: &out}}
+	c.renderResult("", map[string]any{"tool_calls": 90, "stats": map[string]any{"p95_ms": 401.98, "calls": 96}}, nil)
+	want := "stats:\n  calls: 96\n  p95 ms: 401.980\ntool calls: 90\n"
+	if out.String() != want {
+		t.Fatalf("got\n%s\nwant\n%s", out.String(), want)
+	}
+}
