@@ -50,3 +50,45 @@ variable "ssh_source_ranges" {
   type        = list(string)
   default     = ["35.235.240.0/20"]
 }
+
+# --- Alerts (alerts.tf, docs/monitoring.md) -------------------------------------------
+
+variable "enable_alerts" {
+  description = "Create the alert policies, uptime checks and notification channels in alerts.tf."
+  type        = bool
+  default     = false
+}
+
+variable "alert_email" {
+  description = "Email address that receives alerts. Empty = no email channel."
+  type        = string
+  default     = ""
+}
+
+variable "alert_push" {
+  description = "Also send alerts as a phone push through ntfy.sh (topic: output alert_push_topic)."
+  type        = bool
+  default     = true
+}
+
+variable "alert_slack_channel" {
+  description = "Display name of a Slack notification channel already created in the Cloud Console (it needs a Slack sign-in). Empty = no Slack."
+  type        = string
+  default     = ""
+}
+
+variable "uptime_checks" {
+  description = "Extra public addresses to check from three regions, by name: host, path, and text the body must contain (empty = any 2xx). The domain's /healthz is always checked."
+  type = map(object({
+    host  = string
+    path  = optional(string, "/")
+    match = optional(string, "")
+  }))
+  default = {}
+}
+
+variable "deploy_log_writers" {
+  description = "Members (for example a CI deployer service account) allowed to write the sancho-deploy log, whose ERROR entries raise the \"Deploy failed\" alert."
+  type        = list(string)
+  default     = []
+}

@@ -111,10 +111,12 @@ service), which is enough for Let's Encrypt. For a real name, create an A record
 | Roll back | `SKIP_BUILD=1 VERSION=<older version> deploy/gcp/deploy.sh` |
 | Apply a new domain or `.env` secret version without a new build | `SKIP_BUILD=1 VERSION=<current version> deploy/gcp/deploy.sh` |
 | Update the deployer agent itself | `terraform apply`, then `gcloud compute instances reset sancho --zone <zone>` (the startup script installs the agent) |
-| Deployer logs | `gcloud compute ssh sancho --zone <zone> --tunnel-through-iap -- journalctl -u sancho-deployer -n 100` |
+| Deployer logs | `gcloud compute ssh sancho --zone <zone> --tunnel-through-iap -- journalctl -t sancho-deployer -n 100` (it logs through systemd-cat, so `-u` misses lines) |
 | Container logs | `… -- sudo docker compose -p sancho logs --tail 100 collector` |
 | Status | `gcloud compute instances get-guest-attributes sancho --zone <zone> --query-path=sancho/status` |
 | Bigger VM / disk | change `machine_type` / `data_disk_size_gb`, `terraform apply` (VM restarts; disk grows online) |
+
+Alerts (email, phone push, Slack) and uptime checks: [monitoring.md](monitoring.md).
 
 Approximate cost at list prices: e2-standard-2 ≈ $50/month, 50 GB pd-balanced ≈ $5,
 static IP ≈ $3, snapshots and storage a few dollars; Cloud Build within the free tier for

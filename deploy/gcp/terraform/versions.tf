@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/google"
       version = "8.10.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "3.7.2"
+    }
   }
 
   # State lives in a GCS bucket created by deploy/gcp/bootstrap-project.sh:
