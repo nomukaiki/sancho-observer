@@ -38,11 +38,3 @@ extension point in `pkg/` instead (ADR 0005).
   formatted into SQL. Stats aliases are prefixed `s_` to avoid shadowing columns.
 - Dependencies: pin exact versions released at least two weeks earlier.
 - Contributions use DCO sign-off (`git commit -s`); see `CONTRIBUTING.md`.
-
-<!-- prova:rule -->
-## Proofs
-
-Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video). Use the prova skill.
-<!-- /prova:rule -->
-
-Prova app for this repository: "Sancho" (id 01a270b2-c063-73ab-b8a8-ac7aba68b4ee). Set app to "01a270b2-c063-73ab-b8a8-ac7aba68b4ee" on proofs.
