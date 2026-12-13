@@ -43,3 +43,9 @@ output "admin_token_command" {
   description = "Prints the admin token for signing in to the web UI."
   value       = "gcloud secrets versions access latest --secret=${google_secret_manager_secret.env.secret_id} --project=${var.project_id} | grep '^SANCHO_ADMIN_TOKEN=' | cut -d= -f2"
 }
+
+output "alert_push_topic" {
+  description = "ntfy.sh topic for the phone push: subscribe to it in the ntfy app. Keep it private."
+  value       = try("${var.name}-${lower(random_password.ntfy_topic[0].result)}", "")
+  sensitive   = true
+}

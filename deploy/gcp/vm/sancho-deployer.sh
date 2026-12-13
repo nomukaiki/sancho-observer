@@ -11,6 +11,16 @@
 #   4. reports the outcome in guest attribute sancho/status:
 #      "deployed <version> id=<deploy-id>" / "failed <version> id=<deploy-id>: ..."
 #
+# Every minute it also writes host health to Cloud Monitoring (custom.googleapis.com/sancho/vm/*,
+# alerted on by deploy/gcp/terraform/alerts.tf): disk and memory use, and check_ok{check=...},
+# 1 or 0 per container plus `healthz` (Caddy, its certificate and the monitor answer
+# https://<domain>/healthz on this host), `migrations` (the one-shot migrate jobs exited 0) and
+# `docker`. A service listed in $DATA_DIR/monitoring-skip (one name per line) was stopped on
+# purpose and reports no check.
+#
+# Container logs go to Cloud Logging (Docker's gcplogs driver, log "gcplogs-docker-driver"),
+# unless the instance metadata key sancho-cloud-logging is FALSE; `docker logs` keeps working.
+#
 # Uses only the metadata server and Google REST APIs (curl + python3); no gcloud needed.
 set -uo pipefail
 
@@ -88,6 +98,10 @@ deploy() {
   # Shell variables override values from --env-file during compose interpolation.
   export SANCHO_VERSION=$version SANCHO_IMAGE_PREFIX=$prefix SANCHO_DOMAIN=$domain SANCHO_DATA_DIR=$DATA_DIR
   local compose=(docker compose -p sancho --project-directory "$dir" -f "$dir/compose.yaml" -f "$dir/deploy/compose/compose.prod.yaml" --env-file "$env_file")
+  if [[ $(attr sancho-cloud-logging 2>/dev/null || true) != FALSE ]]; then
+    gcplogs_overlay "$dir" "${compose[@]}" || { echo "logging overlay failed"; return 1; }
+    compose+=(-f "$dir/compose.gcplogs.yaml")
+  fi
   "${compose[@]}" pull --quiet 2>&1 | tail -5 || { echo "image pull failed"; return 1; }
   "${compose[@]}" up -d --remove-orphans 2>&1 | tail -5 || { echo "compose up failed"; return 1; }
 
@@ -96,6 +110,102 @@ deploy() {
   echo "$deploy_id" > "$STATE_ID"
   # Keep the five most recent releases on disk.
   ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | xargs -r rm -rf
+}
+
+# Writes $1/compose.gcplogs.yaml: every service of the release logs to Cloud Logging. Docker
+# keeps a local copy, so `docker logs` still works; non-blocking, so a Cloud Logging outage never
+# stalls a container.
+gcplogs_overlay() {
+  local dir=$1 services s
+  shift
+  services=$("$@" config --services) || return 1
+  {
+    echo "services:"
+    for s in $services; do
+      printf '  %s:\n    logging:\n      driver: gcplogs\n      options: { mode: non-blocking, max-buffer-size: 4m }\n' "$s"
+    done
+  } > "$dir/compose.gcplogs.yaml"
+}
+
+# One sample of host health to Cloud Monitoring (see the header). Never fails the deployer.
+write_metrics() {
+  DATA_DIR=$DATA_DIR python3 - <<'PY'
+import json, os, subprocess, time, urllib.error, urllib.request
+MD = "http://metadata.google.internal/computeMetadata/v1/"
+def md(path):
+    req = urllib.request.Request(MD + path, headers={"Metadata-Flavor": "Google"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return r.read().decode()
+data_dir = os.environ["DATA_DIR"]
+project = md("project/project-id")
+resource = {"type": "gce_instance", "labels": {
+    "project_id": project, "instance_id": md("instance/id"), "zone": md("instance/zone").rsplit("/", 1)[-1]}}
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+series = []
+def point(name, value, labels=None):
+    series.append({"metric": {"type": "custom.googleapis.com/sancho/vm/" + name, "labels": labels or {}},
+                   "resource": resource, "points": [{"interval": {"endTime": now}, "value": value}]})
+for mount, path in (("root", "/"), ("data", data_dir)):
+    if os.path.ismount(path) or path == "/":
+        st = os.statvfs(path)
+        point("disk_used_percent", {"doubleValue": 100.0 * (1 - st.f_bavail / st.f_blocks)}, {"mount": mount})
+mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo")}
+point("memory_used_percent", {"doubleValue": 100.0 * (1 - mem["MemAvailable"] / mem["MemTotal"])})
+checks = {}
+try:
+    skip = {l.strip() for l in open(os.path.join(data_dir, "monitoring-skip")) if l.strip()}
+except OSError:
+    skip = set()
+try:
+    ids = subprocess.run(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=sancho"],
+                         capture_output=True, text=True, timeout=20, check=True).stdout.split()
+    info = json.loads(subprocess.run(["docker", "inspect", *ids], capture_output=True, text=True,
+                                     timeout=20, check=True).stdout) if ids else []
+    oneshot_ok = True
+    for c in info:
+        svc = c["Config"]["Labels"].get("com.docker.compose.service", c["Name"].lstrip("/"))
+        if svc in skip:
+            continue
+        if c["HostConfig"]["RestartPolicy"]["Name"] in ("", "no"):
+            oneshot_ok &= c["State"]["Running"] or c["State"]["ExitCode"] == 0
+        else:
+            checks[svc] = c["State"]["Running"] and not c["State"]["Restarting"]
+    checks["migrations"] = oneshot_ok
+except Exception:
+    checks["docker"] = False
+try:
+    domain = md("instance/attributes/sancho-domain")
+    r = subprocess.run(["curl", "-sS", "--max-time", "10", "--resolve", domain + ":443:127.0.0.1",
+                        "https://" + domain + "/healthz"], capture_output=True, text=True, timeout=15)
+    checks["healthz"] = r.returncode == 0 and '"status":"ok"' in r.stdout.replace(" ", "")
+except Exception:
+    checks["healthz"] = False
+for name, ok in checks.items():
+    point("check_ok", {"int64Value": "1" if ok else "0"}, {"check": name})
+token = json.loads(md("instance/service-accounts/default/token"))["access_token"]
+req = urllib.request.Request(
+    "https://monitoring.googleapis.com/v3/projects/%s/timeSeries" % project,
+    data=json.dumps({"timeSeries": series}).encode(), method="POST",
+    headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+try:
+    urllib.request.urlopen(req, timeout=20).read()
+except urllib.error.HTTPError as e:
+    raise SystemExit("timeSeries.create %d: %s" % (e.code, e.read()[:300]))
+PY
+}
+
+metrics_loop() {
+  local failing=""
+  while true; do
+    if err=$(write_metrics 2>&1); then
+      [[ -n $failing ]] && log "metrics: writing again"
+      failing=""
+    elif [[ -z $failing ]]; then
+      failing=1
+      log "metrics: $(echo "$err" | tail -1)"
+    fi
+    sleep 60
+  done
 }
 
 # Prints the version and deploy id (one per line) from an instance/attributes/?recursive=true
@@ -107,7 +217,13 @@ print(a.get("sancho-version",""))
 print(a.get("sancho-deploy-id",""))'
 }
 
-running() { docker compose -p sancho ps --status running -q 2>/dev/null | grep -q .; }
+# Not `... | grep -q .`: grep exits at the first line, compose can then die of SIGPIPE and, with
+# pipefail, a healthy stack looked stopped and was redeployed every few minutes.
+running() { [[ -n $(docker compose -p sancho ps --status running -q 2>/dev/null) ]]; }
+
+metrics_loop &
+metrics_pid=$!
+trap 'kill "$metrics_pid" 2>/dev/null' EXIT
 
 etag=0 last_status=""
 while true; do
