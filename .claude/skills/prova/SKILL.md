@@ -97,12 +97,12 @@ working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's Git
 
 If the `prova` tools are not loaded (for example a cloud session whose working directory
 is outside the repository), call the same server over HTTP. Each request stands alone: no
-`initialize`, no session. `PROVA_URL` is the deployment (`https://app.prova.observer` for
-Prova Cloud) and `PROVA_TOKEN` is the agent token, both from the environment.
+`initialize`, no session. `PROVA_URL` is the deployment (`https://nomukaiki.prova.observer` for
+this team) and `PROVA_TOKEN` is the agent token, both from the environment.
 
 ```sh
 prova_call() {  # prova_call TOOL 'JSON arguments'
-  curl -sS "${PROVA_URL:-https://app.prova.observer}/mcp" \
+  curl -sS "${PROVA_URL:-https://nomukaiki.prova.observer}/mcp" \
     -H "Authorization: Bearer $PROVA_TOKEN" \
     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
     -H 'MCP-Protocol-Version: 2025-11-25' \

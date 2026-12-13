@@ -2,7 +2,7 @@
   "mcpServers": {
     "prova": {
       "type": "http",
-      "url": "https://app.prova.observer/mcp",
+      "url": "https://nomukaiki.prova.observer/mcp",
       "headers": {
         "Authorization": "Bearer ${PROVA_TOKEN}"
       }
