@@ -39,6 +39,11 @@ output "build_service_account" {
   value = google_service_account.build.email
 }
 
+output "secrets_service_account" {
+  description = "Grant it roles/secretmanager.secretAccessor on secrets in other projects, then reference them in the .env as NAME=sm://projects/<number>/secrets/<id>/versions/latest."
+  value       = google_service_account.secrets.email
+}
+
 output "admin_token_command" {
   description = "Prints the admin token for signing in to the web UI."
   value       = "gcloud secrets versions access latest --secret=${google_secret_manager_secret.env.secret_id} --project=${var.project_id} | grep '^SANCHO_ADMIN_TOKEN=' | cut -d= -f2"

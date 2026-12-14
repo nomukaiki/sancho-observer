@@ -5,7 +5,8 @@
 # changes (deploy/gcp/deploy.sh sets both; a new deploy-id forces a rollout of the same
 # version, e.g. to apply a new domain or a new Secret Manager version of the .env):
 #   1. downloads the release bundle gs://<bucket>/releases/<version>/bundle.tgz
-#   2. loads the .env from Secret Manager, generating and storing it on first run
+#   2. loads the .env from Secret Manager, generating and storing it on first run, and resolves
+#      sm:// references to secrets in other projects (resolve_refs)
 #   3. re-reads the domain, logs Docker in to Artifact Registry and runs `compose up -d`,
 #      which recreates every container whose configuration changed
 #   4. reports the outcome in guest attribute sancho/status:
@@ -64,6 +65,48 @@ store_env() {
       "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$secret:addVersion" >/dev/null
 }
 
+# Resolves secret references in the .env on stdin and prints it. A line
+#   NAME=sm://projects/<project>/secrets/<secret>/versions/<version>
+# is replaced by NAME='<that version's value>', read as the service account in instance
+# metadata sancho-secrets-account (Terraform's "<name>-secrets"), which the VM impersonates.
+# That account has no roles in this project: other projects grant it access to their secrets,
+# so a secret can stay in the project that owns it. Other lines pass through unchanged.
+resolve_refs() {
+  local sa vm_token
+  sa=$(attr sancho-secrets-account 2>/dev/null || true)
+  vm_token=$(token) || return 1
+  SA=$sa VM_TOKEN=$vm_token python3 -c '
+import base64, json, os, re, sys, urllib.request
+REF = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=sm://(projects/[A-Za-z0-9-]+/secrets/[A-Za-z0-9_-]+/versions/[A-Za-z0-9]+)\s*$")
+def call(url, token, body=None):
+    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+token = None
+for line in sys.stdin.read().splitlines():
+    m = REF.match(line)
+    if not m:
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=sm://", line):
+            sys.exit(line.split("=", 1)[0] + ": malformed secret reference (sm://projects/P/secrets/S/versions/V)")
+        print(line)
+        continue
+    if not os.environ["SA"]:
+        sys.exit(m.group(1) + ": secret reference but no sancho-secrets-account metadata")
+    if token is None:
+        token = call("https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + os.environ["SA"] + ":generateAccessToken",
+                     os.environ["VM_TOKEN"], {"scope": ["https://www.googleapis.com/auth/cloud-platform"], "lifetime": "300s"})["accessToken"]
+    try:
+        value = base64.b64decode(call("https://secretmanager.googleapis.com/v1/" + m.group(2) + ":access", token)["payload"]["data"]).decode()
+    except Exception as e:
+        sys.exit(m.group(1) + ": cannot read " + m.group(2) + ": " + str(e))
+    value = value.rstrip("\r\n")
+    if "\n" in value or "\r" in value or "\x27" in value:
+        sys.exit(m.group(1) + ": secret value has a newline or a single quote")
+    print(m.group(1) + "=\x27" + value + "\x27")
+'
+}
+
 deploy() {
   local version=$1 deploy_id=$2 bucket secret domain prefix registry dir env_file content
   bucket=$(attr sancho-releases-bucket) && secret=$(attr sancho-env-secret) && domain=$(attr sancho-domain) &&
@@ -84,6 +127,8 @@ deploy() {
   content=$(fetch_env "$secret") || { echo "secret manager unavailable"; return 1; }
   umask 077
   if [[ -n $content ]]; then
+    # References to secrets in other projects are resolved here and never stored back.
+    content=$(printf '%s\n' "$content" | resolve_refs) || { echo "resolving secret references failed"; return 1; }
     printf '%s\n' "$content" > "$env_file"
   else
     rm -f "$env_file"

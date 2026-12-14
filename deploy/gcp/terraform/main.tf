@@ -14,6 +14,7 @@ locals {
     "cloudbuild.googleapis.com",
     "compute.googleapis.com",
     "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "secretmanager.googleapis.com",
@@ -41,6 +42,21 @@ resource "google_service_account" "build" {
   account_id   = "${var.name}-build"
   display_name = "Sancho Cloud Build"
   depends_on   = [google_project_service.enabled]
+}
+
+# Reads secrets that other projects keep (sm:// references in the .env, resolved by the
+# deployer). It has no roles here: grant it roles/secretmanager.secretAccessor on a secret in
+# the project that owns it. The VM impersonates it, so nothing else on the project can.
+resource "google_service_account" "secrets" {
+  account_id   = "${var.name}-secrets"
+  display_name = "Sancho secrets in other projects"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_service_account_iam_member" "vm_secrets" {
+  service_account_id = google_service_account.secrets.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = google_service_account.vm.member
 }
 
 resource "google_project_iam_member" "vm" {
@@ -281,6 +297,7 @@ resource "google_compute_instance" "sancho" {
     sancho-image-prefix     = local.image_prefix
     sancho-releases-bucket  = google_storage_bucket.releases.name
     sancho-env-secret       = google_secret_manager_secret.env.secret_id
+    sancho-secrets-account  = google_service_account.secrets.email
     sancho-registry-host    = "${var.region}-docker.pkg.dev"
     startup-script = templatefile("${path.module}/startup.sh.tftpl", {
       install_docker = file("${path.module}/../../vm/install-docker.sh")
@@ -298,5 +315,6 @@ resource "google_compute_instance" "sancho" {
     google_artifact_registry_repository_iam_member.vm_reader,
     google_storage_bucket_iam_member.vm_releases,
     google_secret_manager_secret_iam_member.vm_env,
+    google_service_account_iam_member.vm_secrets,
   ]
 }
