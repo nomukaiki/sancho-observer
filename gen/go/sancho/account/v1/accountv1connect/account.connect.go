@@ -91,7 +91,8 @@ type AccountServiceClient interface {
 	// Removes a member from the active organization. Owners only; the last owner stays.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// Invites an e-mail address to the active organization. Owners only. A pending
-	// invitation to the same address is replaced.
+	// invitation to the same address is replaced. Where the deployment sends e-mail, the link
+	// is e-mailed to the invitee (Invitation.email_time).
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	// Pending invitations of the active organization. Owners only.
 	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)
@@ -259,7 +260,8 @@ type AccountServiceHandler interface {
 	// Removes a member from the active organization. Owners only; the last owner stays.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// Invites an e-mail address to the active organization. Owners only. A pending
-	// invitation to the same address is replaced.
+	// invitation to the same address is replaced. Where the deployment sends e-mail, the link
+	// is e-mailed to the invitee (Invitation.email_time).
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	// Pending invitations of the active organization. Owners only.
 	ListInvitations(context.Context, *connect.Request[v1.ListInvitationsRequest]) (*connect.Response[v1.ListInvitationsResponse], error)

@@ -183,16 +183,20 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[account
 	return connect.NewResponse(&accountv1.RemoveMemberResponse{}), nil
 }
 
-const invitationColumns = `i.id, i.email, i.role, i.inviter, i.created_at, i.expires_at, o.id, o.name, o.created_at`
+const invitationColumns = `i.id, i.email, i.role, i.inviter, i.created_at, i.expires_at, i.emailed_at, o.id, o.name, o.created_at`
 
 func scanInvitation(row pgx.Row) (*accountv1.Invitation, error) {
 	inv := &accountv1.Invitation{}
 	var id uuid.UUID
 	var role string
 	var created, expires time.Time
+	var emailed *time.Time
 	var o Org
-	if err := row.Scan(&id, &inv.Email, &role, &inv.Inviter, &created, &expires, &o.ID, &o.Name, &o.Created); err != nil {
+	if err := row.Scan(&id, &inv.Email, &role, &inv.Inviter, &created, &expires, &emailed, &o.ID, &o.Name, &o.Created); err != nil {
 		return nil, err
+	}
+	if emailed != nil {
+		inv.EmailTime = timestamppb.New(*emailed)
 	}
 	inv.Id, inv.Role = id.String(), roleProto(Role(role))
 	inv.CreateTime, inv.ExpireTime = timestamppb.New(created), timestamppb.New(expires)
@@ -238,8 +242,12 @@ func (s *Service) invitationsFor(ctx context.Context, email string) ([]*accountv
 	if email == "" {
 		return nil, nil
 	}
-	return s.queryInvitations(ctx, `i.email = $1 AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+	invs, err := s.queryInvitations(ctx, `i.email = $1 AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
 		WHERE m.org_id = i.org_id AND lower(u.email) = i.email)`, email)
+	for _, inv := range invs {
+		inv.EmailTime = nil // for the inviting organization's owners only
+	}
+	return invs, err
 }
 
 func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[accountv1.CreateInvitationRequest]) (*connect.Response[accountv1.CreateInvitationResponse], error) {
@@ -293,6 +301,7 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[acc
 		return nil, err
 	}
 	s.withURL(inv)
+	s.emailInvitation(ctx, inv)
 	return connect.NewResponse(&accountv1.CreateInvitationResponse{Invitation: inv}), nil
 }
 

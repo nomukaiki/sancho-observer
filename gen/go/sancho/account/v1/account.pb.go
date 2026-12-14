@@ -1092,7 +1092,11 @@ type Invitation struct {
 	// inviter to share directly. Set only for owners of the inviting organization, and only
 	// where the deployment has such a page; empty otherwise (the invitee signs in on the web
 	// UI and finds the invitation there).
-	Url           string `protobuf:"bytes,8,opt,name=url,proto3" json:"url,omitempty"`
+	Url string `protobuf:"bytes,8,opt,name=url,proto3" json:"url,omitempty"`
+	// When Sancho e-mailed the link to the invitee. Unset: not e-mailed (the deployment has no
+	// e-mail sender, or sending failed), so the inviter shares the link. Set only for owners of
+	// the inviting organization.
+	EmailTime     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=email_time,json=emailTime,proto3" json:"email_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1181,6 +1185,13 @@ func (x *Invitation) GetUrl() string {
 		return x.Url
 	}
 	return ""
+}
+
+func (x *Invitation) GetEmailTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EmailTime
+	}
+	return nil
 }
 
 type CreateInvitationRequest struct {
@@ -1611,7 +1622,7 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"\forganization\x18\x01 \x01(\v2\x1f.sancho.account.v1.OrganizationR\forganization\".\n" +
 	"\x13RemoveMemberRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
-	"\x14RemoveMemberResponse\"\xca\x02\n" +
+	"\x14RemoveMemberResponse\"\x85\x03\n" +
 	"\n" +
 	"Invitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -1623,7 +1634,9 @@ const file_sancho_account_v1_account_proto_rawDesc = "" +
 	"createTime\x12;\n" +
 	"\vexpire_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"expireTime\x12\x10\n" +
-	"\x03url\x18\b \x01(\tR\x03url\"\\\n" +
+	"\x03url\x18\b \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"email_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\temailTime\"\\\n" +
 	"\x17CreateInvitationRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12+\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.sancho.account.v1.RoleR\x04role\"Y\n" +
@@ -1729,36 +1742,37 @@ var file_sancho_account_v1_account_proto_depIdxs = []int32{
 	2,  // 20: sancho.account.v1.Invitation.organization:type_name -> sancho.account.v1.Organization
 	29, // 21: sancho.account.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
 	29, // 22: sancho.account.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
-	0,  // 23: sancho.account.v1.CreateInvitationRequest.role:type_name -> sancho.account.v1.Role
-	19, // 24: sancho.account.v1.CreateInvitationResponse.invitation:type_name -> sancho.account.v1.Invitation
-	19, // 25: sancho.account.v1.ListInvitationsResponse.invitations:type_name -> sancho.account.v1.Invitation
-	2,  // 26: sancho.account.v1.AcceptInvitationResponse.organization:type_name -> sancho.account.v1.Organization
-	0,  // 27: sancho.account.v1.AcceptInvitationResponse.role:type_name -> sancho.account.v1.Role
-	5,  // 28: sancho.account.v1.AccountService.GetCurrentUser:input_type -> sancho.account.v1.GetCurrentUserRequest
-	7,  // 29: sancho.account.v1.AccountService.UpdateOrganization:input_type -> sancho.account.v1.UpdateOrganizationRequest
-	10, // 30: sancho.account.v1.AccountService.ListMembers:input_type -> sancho.account.v1.ListMembersRequest
-	13, // 31: sancho.account.v1.AccountService.ListAuditEvents:input_type -> sancho.account.v1.ListAuditEventsRequest
-	15, // 32: sancho.account.v1.AccountService.CreateOrganization:input_type -> sancho.account.v1.CreateOrganizationRequest
-	17, // 33: sancho.account.v1.AccountService.RemoveMember:input_type -> sancho.account.v1.RemoveMemberRequest
-	20, // 34: sancho.account.v1.AccountService.CreateInvitation:input_type -> sancho.account.v1.CreateInvitationRequest
-	22, // 35: sancho.account.v1.AccountService.ListInvitations:input_type -> sancho.account.v1.ListInvitationsRequest
-	24, // 36: sancho.account.v1.AccountService.RevokeInvitation:input_type -> sancho.account.v1.RevokeInvitationRequest
-	26, // 37: sancho.account.v1.AccountService.AcceptInvitation:input_type -> sancho.account.v1.AcceptInvitationRequest
-	6,  // 38: sancho.account.v1.AccountService.GetCurrentUser:output_type -> sancho.account.v1.GetCurrentUserResponse
-	8,  // 39: sancho.account.v1.AccountService.UpdateOrganization:output_type -> sancho.account.v1.UpdateOrganizationResponse
-	11, // 40: sancho.account.v1.AccountService.ListMembers:output_type -> sancho.account.v1.ListMembersResponse
-	14, // 41: sancho.account.v1.AccountService.ListAuditEvents:output_type -> sancho.account.v1.ListAuditEventsResponse
-	16, // 42: sancho.account.v1.AccountService.CreateOrganization:output_type -> sancho.account.v1.CreateOrganizationResponse
-	18, // 43: sancho.account.v1.AccountService.RemoveMember:output_type -> sancho.account.v1.RemoveMemberResponse
-	21, // 44: sancho.account.v1.AccountService.CreateInvitation:output_type -> sancho.account.v1.CreateInvitationResponse
-	23, // 45: sancho.account.v1.AccountService.ListInvitations:output_type -> sancho.account.v1.ListInvitationsResponse
-	25, // 46: sancho.account.v1.AccountService.RevokeInvitation:output_type -> sancho.account.v1.RevokeInvitationResponse
-	27, // 47: sancho.account.v1.AccountService.AcceptInvitation:output_type -> sancho.account.v1.AcceptInvitationResponse
-	38, // [38:48] is the sub-list for method output_type
-	28, // [28:38] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	29, // 23: sancho.account.v1.Invitation.email_time:type_name -> google.protobuf.Timestamp
+	0,  // 24: sancho.account.v1.CreateInvitationRequest.role:type_name -> sancho.account.v1.Role
+	19, // 25: sancho.account.v1.CreateInvitationResponse.invitation:type_name -> sancho.account.v1.Invitation
+	19, // 26: sancho.account.v1.ListInvitationsResponse.invitations:type_name -> sancho.account.v1.Invitation
+	2,  // 27: sancho.account.v1.AcceptInvitationResponse.organization:type_name -> sancho.account.v1.Organization
+	0,  // 28: sancho.account.v1.AcceptInvitationResponse.role:type_name -> sancho.account.v1.Role
+	5,  // 29: sancho.account.v1.AccountService.GetCurrentUser:input_type -> sancho.account.v1.GetCurrentUserRequest
+	7,  // 30: sancho.account.v1.AccountService.UpdateOrganization:input_type -> sancho.account.v1.UpdateOrganizationRequest
+	10, // 31: sancho.account.v1.AccountService.ListMembers:input_type -> sancho.account.v1.ListMembersRequest
+	13, // 32: sancho.account.v1.AccountService.ListAuditEvents:input_type -> sancho.account.v1.ListAuditEventsRequest
+	15, // 33: sancho.account.v1.AccountService.CreateOrganization:input_type -> sancho.account.v1.CreateOrganizationRequest
+	17, // 34: sancho.account.v1.AccountService.RemoveMember:input_type -> sancho.account.v1.RemoveMemberRequest
+	20, // 35: sancho.account.v1.AccountService.CreateInvitation:input_type -> sancho.account.v1.CreateInvitationRequest
+	22, // 36: sancho.account.v1.AccountService.ListInvitations:input_type -> sancho.account.v1.ListInvitationsRequest
+	24, // 37: sancho.account.v1.AccountService.RevokeInvitation:input_type -> sancho.account.v1.RevokeInvitationRequest
+	26, // 38: sancho.account.v1.AccountService.AcceptInvitation:input_type -> sancho.account.v1.AcceptInvitationRequest
+	6,  // 39: sancho.account.v1.AccountService.GetCurrentUser:output_type -> sancho.account.v1.GetCurrentUserResponse
+	8,  // 40: sancho.account.v1.AccountService.UpdateOrganization:output_type -> sancho.account.v1.UpdateOrganizationResponse
+	11, // 41: sancho.account.v1.AccountService.ListMembers:output_type -> sancho.account.v1.ListMembersResponse
+	14, // 42: sancho.account.v1.AccountService.ListAuditEvents:output_type -> sancho.account.v1.ListAuditEventsResponse
+	16, // 43: sancho.account.v1.AccountService.CreateOrganization:output_type -> sancho.account.v1.CreateOrganizationResponse
+	18, // 44: sancho.account.v1.AccountService.RemoveMember:output_type -> sancho.account.v1.RemoveMemberResponse
+	21, // 45: sancho.account.v1.AccountService.CreateInvitation:output_type -> sancho.account.v1.CreateInvitationResponse
+	23, // 46: sancho.account.v1.AccountService.ListInvitations:output_type -> sancho.account.v1.ListInvitationsResponse
+	25, // 47: sancho.account.v1.AccountService.RevokeInvitation:output_type -> sancho.account.v1.RevokeInvitationResponse
+	27, // 48: sancho.account.v1.AccountService.AcceptInvitation:output_type -> sancho.account.v1.AcceptInvitationResponse
+	39, // [39:49] is the sub-list for method output_type
+	29, // [29:39] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_sancho_account_v1_account_proto_init() }
