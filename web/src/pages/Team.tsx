@@ -18,6 +18,7 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
   const members = useAsync(() => accountApi.listMembers({}), []);
   const invitations = useAsync(() => (isOwner ? accountApi.listInvitations({}) : Promise.resolve(undefined)), [isOwner]);
   const [error, setError] = useState<unknown>();
+  const anyEmailed = invitations.data?.invitations.some((i) => i.emailTime) ?? false;
 
   const remove = async (id: string, email: string) => {
     if (!confirm(`Remove ${email} from this organization? They lose access right away.`)) return;
@@ -84,7 +85,11 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
           </div>
         </Card>
         {isOwner && (invitations.data?.invitations.length ?? 0) > 0 && (
-          <Card title="Pending invitations" hint="Sancho doesn't send e-mail: copy a link and send it yourself" flush>
+          <Card
+            title="Pending invitations"
+            hint={anyEmailed ? "Sancho e-mailed the link where it says so; you can also copy it" : "Copy a link and send it yourself"}
+            flush
+          >
             <div className="table-wrap">
               <table>
                 <thead>
@@ -92,6 +97,7 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
                     <th>E-mail</th>
                     <th>Invited by</th>
                     <th>Expires</th>
+                    {anyEmailed && <th>E-mailed</th>}
                     <th />
                   </tr>
                 </thead>
@@ -101,6 +107,7 @@ export function Team({ userId, isOwner }: { userId?: string; isOwner: boolean })
                       <td>{i.email}</td>
                       <td className="muted">{i.inviter}</td>
                       <td className="muted">{toDate(i.expireTime)?.toLocaleDateString()}</td>
+                      {anyEmailed && <td className="muted">{i.emailTime ? toDate(i.emailTime)?.toLocaleDateString() : "–"}</td>}
                       <td className="num">
                         <CopyButton text={invitationLink(i)} label="Copy link" className="small" />{" "}
                         <button className="small" onClick={() => revoke(i.id, i.email)}>
@@ -151,8 +158,17 @@ export function InviteForm({ onInvited, title = "Invite a teammate" }: { onInvit
         <ErrorNotice error={error} />
         {sent && (
           <div className="notice success">
-            Invited {sent.email}. Sancho doesn't send e-mail: send them this link yourself. They must sign in with{" "}
-            <strong>{sent.email}</strong>; the invitation is valid for 14 days.
+            {sent.emailTime ? (
+              <>
+                Invited {sent.email} and e-mailed them the link. They must sign in with <strong>{sent.email}</strong>; the
+                invitation is valid for 14 days. You can also send the link yourself:
+              </>
+            ) : (
+              <>
+                Invited {sent.email}. Send them this link yourself. They must sign in with <strong>{sent.email}</strong>; the
+                invitation is valid for 14 days.
+              </>
+            )}
             <div className="secret">
               <code>{invitationLink(sent)}</code>
               <CopyButton text={invitationLink(sent)} />

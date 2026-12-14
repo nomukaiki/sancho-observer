@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
 	"github.com/nomukaiki/sancho-observer/pkg/account"
+	"github.com/nomukaiki/sancho-observer/pkg/email"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 	"github.com/nomukaiki/sancho-observer/pkg/testdb"
 )
@@ -35,6 +37,32 @@ type env struct {
 	box   *secrets.Box
 	srv   *httptest.Server
 	store *account.Store
+	mail  *fakeMailer
+}
+
+// fakeMailer records the e-mail the engine sends; addresses at fail.example are refused.
+type fakeMailer struct {
+	mu   sync.Mutex
+	sent []email.Message
+}
+
+func (f *fakeMailer) Send(_ context.Context, m email.Message) error {
+	if strings.HasSuffix(m.To, "@fail.example") {
+		return errors.New("refused")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, m)
+	return nil
+}
+
+func (f *fakeMailer) last() (email.Message, int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sent) == 0 {
+		return email.Message{}, 0
+	}
+	return f.sent[len(f.sent)-1], len(f.sent)
 }
 
 const adminToken = "operator-secret"
@@ -130,6 +158,7 @@ func newEnv(t *testing.T) *env {
 	box, _ := secrets.New("test-key")
 	store := account.NewStore(pg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	admin := &account.AdminAuth{Token: adminToken, Store: store}
+	mail := &fakeMailer{}
 	srv := httptest.NewServer(NewHandler(Options{
 		Postgres: pg, ClickHouse: ch, Secrets: box, LivePoll: 100 * time.Millisecond,
 		Middleware:    func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
@@ -138,9 +167,10 @@ func newEnv(t *testing.T) *env {
 		// Like a hosted distribution; the stock monitor keeps a single organization.
 		AllowCreateOrganization: true,
 		InvitationURL:           func(id uuid.UUID) string { return "https://app.test/join/" + id.String() },
+		Email:                   mail,
 	}))
 	t.Cleanup(srv.Close)
-	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store}
+	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store, mail: mail}
 }
 
 // user is an authenticated user acting in one organization.
@@ -661,6 +691,15 @@ func TestOnboardingAndInvitations(t *testing.T) {
 	if got := list.Msg.GetInvitations()[0].GetUrl(); got != wantURL {
 		t.Fatalf("listed invitation url = %q, want %q", got, wantURL)
 	}
+	// The link was e-mailed to the invitee, with replies going to the inviter (ADR 0022).
+	sent, n := e.mail.last()
+	if n != 2 || sent.To != "bob@example.com" || sent.ReplyTo != "ann@example.com" || !strings.Contains(sent.Text, wantURL) ||
+		!strings.Contains(sent.HTML, wantURL) || !strings.Contains(sent.Subject, "Acme") {
+		t.Fatalf("invitation e-mail (%d sent): %+v", n, sent)
+	}
+	if inv.Msg.GetInvitation().GetEmailTime() == nil || list.Msg.GetInvitations()[0].GetEmailTime() == nil {
+		t.Fatalf("email_time not set: %v / %v", inv.Msg.GetInvitation(), list.Msg.GetInvitations()[0])
+	}
 	// Seats: 1 member + bob's invitation + carl's = 3; a fourth is refused.
 	carlInv, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "carl@example.com"}))
 	if err != nil {
@@ -670,6 +709,14 @@ func TestOnboardingAndInvitations(t *testing.T) {
 		t.Fatalf("seat limit: %v", err)
 	}
 	if _, err := ann.acct.RevokeInvitation(ctx, connect.NewRequest(&accountv1.RevokeInvitationRequest{Id: carlInv.Msg.GetInvitation().GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	// A refused e-mail still creates the invitation, without email_time: the owner shares the link.
+	failed, err := ann.acct.CreateInvitation(ctx, connect.NewRequest(&accountv1.CreateInvitationRequest{Email: "gus@fail.example"}))
+	if err != nil || failed.Msg.GetInvitation().GetEmailTime() != nil || failed.Msg.GetInvitation().GetUrl() == "" {
+		t.Fatalf("invitation with a failed e-mail: %v %v", failed, err)
+	}
+	if _, err := ann.acct.RevokeInvitation(ctx, connect.NewRequest(&accountv1.RevokeInvitationRequest{Id: failed.Msg.GetInvitation().GetId()})); err != nil {
 		t.Fatal(err)
 	}
 	// Another organization's owner cannot see or revoke it.
@@ -682,7 +729,7 @@ func TestOnboardingAndInvitations(t *testing.T) {
 	bob := e.signedIn("bob@example.com")
 	me, err = bob.acct.GetCurrentUser(ctx, connect.NewRequest(&accountv1.GetCurrentUserRequest{}))
 	if err != nil || len(me.Msg.GetInvitations()) != 1 || me.Msg.GetInvitations()[0].GetOrganization().GetName() != "Acme" ||
-		me.Msg.GetInvitations()[0].GetUrl() != "" {
+		me.Msg.GetInvitations()[0].GetUrl() != "" || me.Msg.GetInvitations()[0].GetEmailTime() != nil {
 		t.Fatalf("bob's invitations: %v %v", me, err)
 	}
 	accept := &accountv1.AcceptInvitationRequest{Id: inv.Msg.GetInvitation().GetId()}

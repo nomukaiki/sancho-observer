@@ -15,6 +15,7 @@ import (
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1/accountv1connect"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
 	"github.com/nomukaiki/sancho-observer/pkg/account"
+	"github.com/nomukaiki/sancho-observer/pkg/email"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
 
@@ -89,6 +90,11 @@ type Options struct {
 	// see it next to each pending invitation so they can share it themselves. Nil: no link;
 	// the invitee signs in on the web UI and finds the invitation there.
 	InvitationURL func(id uuid.UUID) string
+
+	// Email, if set, delivers the e-mail the engine writes: today the link of each new
+	// invitation to an organization, sent to the invitee (ADR 0022; needs InvitationURL).
+	// Nil: the engine sends no e-mail and owners share invitation links themselves.
+	Email email.Sender
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, LiveService,
@@ -117,7 +123,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).WithInvitationURL(o.InvitationURL), opts...))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).WithInvitationURL(o.InvitationURL).WithInvitationEmail(o.Email), opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)
 	}

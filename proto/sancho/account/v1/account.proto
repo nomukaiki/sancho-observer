@@ -32,7 +32,8 @@ service AccountService {
   // Removes a member from the active organization. Owners only; the last owner stays.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
   // Invites an e-mail address to the active organization. Owners only. A pending
-  // invitation to the same address is replaced.
+  // invitation to the same address is replaced. Where the deployment sends e-mail, the link
+  // is e-mailed to the invitee (Invitation.email_time).
   rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {}
   // Pending invitations of the active organization. Owners only.
   rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {}
@@ -177,6 +178,10 @@ message Invitation {
   // where the deployment has such a page; empty otherwise (the invitee signs in on the web
   // UI and finds the invitation there).
   string url = 8;
+  // When Sancho e-mailed the link to the invitee. Unset: not e-mailed (the deployment has no
+  // e-mail sender, or sending failed), so the inviter shares the link. Set only for owners of
+  // the inviting organization.
+  google.protobuf.Timestamp email_time = 9;
 }
 
 message CreateInvitationRequest {

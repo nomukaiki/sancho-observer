@@ -37,6 +37,7 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Quotas on servers, tokens and retention (plan limits), enforced inside the engine's transactions | `monitor.Options.Limits` | `pkg/monitor` |
 | Letting users create more organizations (off by default: one organization per deployment) | `monitor.Options.AllowCreateOrganization` | `pkg/monitor` |
 | Quotas on the organizations users create and on members (invitations) | `monitor.Options.AccountLimits` (`account.Limits`) | `pkg/monitor`, `pkg/account` |
+| Sending the e-mail the engine writes (invitation links to invitees) through your provider ([ADR 0022](adr/0022-invitation-emails.md)) | `monitor.Options.Email` (`email.Sender`; needs `InvitationURL`) | `pkg/monitor`, `pkg/email` |
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
 | The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |

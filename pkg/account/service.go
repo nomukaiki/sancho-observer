@@ -14,6 +14,7 @@ import (
 
 	accountv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/account/v1/accountv1connect"
+	"github.com/nomukaiki/sancho-observer/pkg/email"
 )
 
 // Service implements sancho.account.v1.AccountService.
@@ -24,7 +25,9 @@ type Service struct {
 	allowCreate bool
 	// invitationURL, if set, gives owners a link to share for each invitation.
 	invitationURL func(id uuid.UUID) string
-	now           func() time.Time
+	// mailer, if set, e-mails each new invitation's link (WithInvitationEmail).
+	mailer email.Sender
+	now    func() time.Time
 }
 
 var _ accountv1connect.AccountServiceHandler = (*Service)(nil)

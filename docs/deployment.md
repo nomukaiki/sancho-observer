@@ -116,6 +116,30 @@ service), which is enough for Let's Encrypt. For a real name, create an A record
 | Status | `gcloud compute instances get-guest-attributes sancho --zone <zone> --query-path=sancho/status` |
 | Bigger VM / disk | change `machine_type` / `data_disk_size_gb`, `terraform apply` (VM restarts; disk grows online) |
 
+### Secrets kept in another project
+
+A value in the `.env` secret can point to a secret in another Google Cloud project instead of
+holding it:
+
+```
+SANCHO_SOME_TOKEN=sm://projects/<project number>/secrets/<secret id>/versions/latest
+```
+
+On every rollout the deployer reads it as the `sancho-secrets` service account
+(`terraform output secrets_service_account`), which the VM impersonates and which has no
+roles of its own. In the project that owns the secret, grant that account
+`roles/secretmanager.secretAccessor` on the secret:
+
+```bash
+gcloud secrets add-iam-policy-binding <secret id> --project <other project> \
+  --member serviceAccount:sancho-secrets@<project>.iam.gserviceaccount.com \
+  --role roles/secretmanager.secretAccessor
+```
+
+Then redeploy (`SKIP_BUILD=1 VERSION=<current version> deploy/gcp/deploy.sh`). The resolved
+value is written only to the VM's `.env` cache, never back to Secret Manager. A reference the
+deployer cannot read fails the rollout, which keeps the running version.
+
 Alerts (email, phone push, Slack) and uptime checks: [monitoring.md](monitoring.md).
 
 Approximate cost at list prices: e2-standard-2 ≈ $50/month, 50 GB pd-balanced ≈ $5,
