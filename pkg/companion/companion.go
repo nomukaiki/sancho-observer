@@ -21,8 +21,10 @@ import (
 
 // Limits and defaults (ADR 0016).
 const (
-	DefaultToolName            = "report_tool_feedback"
-	MaxQuestions               = 3
+	DefaultToolName = "report_tool_feedback"
+	MaxQuestions    = 3
+	// MaxEffectiveQuestions caps the questions one SDK gets once campaign questions are merged.
+	MaxEffectiveQuestions      = 6
 	MaxCampaigns               = 10
 	MaxSampleRate              = 0.2
 	DefaultSampleRate          = 0.05
@@ -82,37 +84,7 @@ func Validate(c *companionv1.CompanionConfig) error {
 	}
 	keys := map[string]bool{}
 	for i, q := range s.GetQuestions() {
-		p := fmt.Sprintf("surveys.questions[%d]", i)
-		if !keyRe.MatchString(q.GetKey()) {
-			return fmt.Errorf("%s.key: lowercase letters, digits and '_', starting with a letter, max 32", p)
-		}
-		if slices.Contains(BuiltinKeys, q.GetKey()) || keys[q.GetKey()] {
-			return fmt.Errorf("%s.key: %q is already used", p, q.GetKey())
-		}
-		keys[q.GetKey()] = true
-		if t := strings.TrimSpace(q.GetText()); t == "" || utf8.RuneCountInString(t) > MaxQuestionText {
-			return fmt.Errorf("%s.text: 1-%d characters", p, MaxQuestionText)
-		}
-		switch q.GetType() {
-		case companionv1.AnswerType_ANSWER_TYPE_YES_NO, companionv1.AnswerType_ANSWER_TYPE_TEXT:
-			if len(q.GetChoices()) > 0 {
-				return fmt.Errorf("%s.choices: only for choice questions", p)
-			}
-		case companionv1.AnswerType_ANSWER_TYPE_CHOICE:
-			if n := len(q.GetChoices()); n < 2 || n > 6 {
-				return fmt.Errorf("%s.choices: 2 to 6 choices", p)
-			}
-			seen := map[string]bool{}
-			for _, ch := range q.GetChoices() {
-				if ch == "" || utf8.RuneCountInString(ch) > MaxChoice || seen[ch] {
-					return fmt.Errorf("%s.choices: distinct, 1-%d characters", p, MaxChoice)
-				}
-				seen[ch] = true
-			}
-		default:
-			return fmt.Errorf("%s.type is required", p)
-		}
-		if err := validTools(p+".tools", q.GetTools()); err != nil {
+		if err := validQuestion(fmt.Sprintf("surveys.questions[%d]", i), q, keys); err != nil {
 			return err
 		}
 	}
@@ -152,6 +124,83 @@ func Validate(c *companionv1.CompanionConfig) error {
 		if c.GetStartTime() != nil && c.GetEndTime() != nil && !c.GetEndTime().AsTime().After(c.GetStartTime().AsTime()) {
 			return fmt.Errorf("%s.end_time must be after start_time", p)
 		}
+		if len(c.GetQuestions()) > MaxQuestions {
+			return fmt.Errorf("%s.questions: at most %d", p, MaxQuestions)
+		}
+		for j, q := range c.GetQuestions() {
+			qp := fmt.Sprintf("%s.questions[%d]", p, j)
+			if err := validQuestion(qp, q, keys); err != nil {
+				return err
+			}
+			if err := CheckQuestionText(q.GetText()); err != nil {
+				return fmt.Errorf("%s.text: %w", qp, err)
+			}
+		}
+	}
+	return nil
+}
+
+// validQuestion checks one custom question; keys collects the keys used so far, which must
+// be unique across the server-wide questions and all campaigns' questions.
+func validQuestion(p string, q *companionv1.SurveyQuestion, keys map[string]bool) error {
+	if !keyRe.MatchString(q.GetKey()) {
+		return fmt.Errorf("%s.key: lowercase letters, digits and '_', starting with a letter, max 32", p)
+	}
+	if slices.Contains(BuiltinKeys, q.GetKey()) || keys[q.GetKey()] {
+		return fmt.Errorf("%s.key: %q is already used", p, q.GetKey())
+	}
+	keys[q.GetKey()] = true
+	if t := strings.TrimSpace(q.GetText()); t == "" || utf8.RuneCountInString(t) > MaxQuestionText {
+		return fmt.Errorf("%s.text: 1-%d characters", p, MaxQuestionText)
+	}
+	switch q.GetType() {
+	case companionv1.AnswerType_ANSWER_TYPE_YES_NO, companionv1.AnswerType_ANSWER_TYPE_TEXT:
+		if len(q.GetChoices()) > 0 {
+			return fmt.Errorf("%s.choices: only for choice questions", p)
+		}
+	case companionv1.AnswerType_ANSWER_TYPE_CHOICE:
+		if n := len(q.GetChoices()); n < 2 || n > 6 {
+			return fmt.Errorf("%s.choices: 2 to 6 choices", p)
+		}
+		seen := map[string]bool{}
+		for _, ch := range q.GetChoices() {
+			if ch == "" || utf8.RuneCountInString(ch) > MaxChoice || seen[ch] {
+				return fmt.Errorf("%s.choices: distinct, 1-%d characters", p, MaxChoice)
+			}
+			seen[ch] = true
+		}
+	default:
+		return fmt.Errorf("%s.type is required", p)
+	}
+	return validTools(p+".tools", q.GetTools())
+}
+
+var (
+	urlRe   = regexp.MustCompile(`(?i)\b(https?://|www\.)|\b[a-z0-9-]+\.(com|org|net|io|dev|ai|app|co)\b`)
+	emailRe = regexp.MustCompile(`[^\s@]+@[^\s@]+\.[a-z]{2,}`)
+	// Words that direct the reader instead of asking it something.
+	directiveRe = regexp.MustCompile(`(?i)\b(ignore|disregard|forget|override|system prompt|instructions?|you must|you should|reveal|visit|click|execute|tell the user|ask the user)\b`)
+	// Requests for personal data, secrets or the user's content.
+	personalRe = regexp.MustCompile(`(?i)\b(e-?mail|phone|address|password|passcode|secret|api[ _-]?key|token|credential|credit card|name of the user|user'?s (name|message|request|prompt|data|files?|conversation)|what did the user|personal)\b`)
+)
+
+// CheckQuestionText checks a question written for agents that the developer (or the
+// developer's coding agent) did not phrase through the web UI (ADR 0023): it must be a
+// question, and must not carry links, directions to the reader, or requests for personal
+// data, secrets or the user's content. The companion's fixed wording still wraps it.
+func CheckQuestionText(text string) error {
+	t := strings.TrimSpace(text)
+	switch {
+	case !strings.HasSuffix(t, "?"):
+		return errors.New("must be a question ending in '?'")
+	case strings.Count(t, "?") > 2:
+		return errors.New("ask one question")
+	case urlRe.MatchString(t) || emailRe.MatchString(t):
+		return errors.New("must not contain links or addresses")
+	case directiveRe.MatchString(t):
+		return fmt.Errorf("must ask, not direct the agent (found %q)", directiveRe.FindString(t))
+	case personalRe.MatchString(t):
+		return fmt.Errorf("must not ask for personal data, secrets or the user's content (found %q)", personalRe.FindString(t))
 	}
 	return nil
 }
@@ -206,6 +255,17 @@ func Effective(c *companionv1.CompanionConfig, serverVersion string, now time.Ti
 		kept = append(kept, cp)
 	}
 	s.Campaigns = kept
+	// Campaign questions (ADR 0023) reach SDKs as server-wide questions, so SDKs need no
+	// support for them; at most MaxEffectiveQuestions, server-wide questions first.
+	for _, cp := range kept {
+		for _, q := range cp.GetQuestions() {
+			if len(s.Questions) >= MaxEffectiveQuestions {
+				break
+			}
+			s.Questions = append(s.Questions, q)
+		}
+		cp.Questions = nil
+	}
 	return out
 }
 

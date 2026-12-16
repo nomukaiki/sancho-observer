@@ -113,7 +113,9 @@ re-stamps the organization's existing rows with background `ALTER TABLE … UPDA
 
 Postgres (control plane): `organizations`, `users`, `memberships`, `audit_log`,
 `mcp_servers` (with `org_id`),
-`ingest_tokens`, `org_bigquery_exports`, `companion_configs` (agent companion settings per server, ADR 0016). (`storage_settings` and `bigquery_export` are the
+`ingest_tokens`, `org_bigquery_exports`, `companion_configs` (agent companion settings per server, ADR 0016), `experiments`,
+`experiment_settings`, `org_research_settings` and `survey_library` (improvement experiments,
+research sharing and the survey library, ADR 0023). (`storage_settings` and `bigquery_export` are the
 pre-tenancy tables, kept unused so the previous release can still start after a rollback.)
 
 Duplicates from SDK retries are collapsed in `events` during merges, but the rollup counts

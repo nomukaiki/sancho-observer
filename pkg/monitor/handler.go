@@ -16,6 +16,7 @@ import (
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
 	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/email"
+	"github.com/nomukaiki/sancho-observer/pkg/research"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 )
 
@@ -73,8 +74,15 @@ type Options struct {
 	Limits Limits
 
 	// CompanionPolicy checks agent companion configurations before they are saved, for
-	// example to limit survey campaigns by plan (ADR 0016). Nil: only the engine's validation.
+	// example to limit survey campaigns by plan (ADR 0016), including the campaigns that
+	// improvement experiments add when they start (ADR 0023). Nil: only the engine's validation.
 	CompanionPolicy CompanionPolicy
+
+	// ResearchSharingDefault is whether organizations that have not chosen share their
+	// improvement experiments, anonymized, for the operator's research and offer improving
+	// questions to the survey library (ADR 0023). Owners can always opt out or in. The stock
+	// engine keeps it off.
+	ResearchSharingDefault bool
 
 	// AccountLimits enforces quotas on the organizations users create and on invitations
 	// (members). Nil: no quotas.
@@ -97,7 +105,7 @@ type Options struct {
 	Email email.Sender
 }
 
-// NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, LiveService,
+// NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, ExperimentService, LiveService,
 // SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
@@ -118,8 +126,11 @@ func NewHandler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(monitorv1connect.NewServerServiceHandler(NewServerService(o.Postgres, o.ClickHouse, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewAnalyticsServiceHandler(NewAnalyticsService(o.ClickHouse), opts...))
-	mux.Handle(monitorv1connect.NewSignalsServiceHandler(NewSignalsService(o.ClickHouse), opts...))
+	mux.Handle(monitorv1connect.NewSignalsServiceHandler(NewSignalsService(o.ClickHouse).WithExperiments(o.Postgres), opts...))
 	mux.Handle(monitorv1connect.NewCompanionServiceHandler(NewCompanionService(o.Postgres, o.ClickHouse, o.CompanionPolicy), opts...))
+	rs := research.NewStore(o.Postgres, o.ResearchSharingDefault)
+	mux.Handle(monitorv1connect.NewExperimentServiceHandler(NewExperimentService(o.Postgres, o.ClickHouse, o.CompanionPolicy, rs, o.Logger), opts...))
+	mux.Handle(monitorv1connect.NewResearchServiceHandler(NewResearchService(o.Postgres, rs), opts...))
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))

@@ -581,6 +581,7 @@ func (t *tools) getHealthReport(ctx context.Context, args json.RawMessage) (any,
 	// analysis reads raw events.
 	t.addSessionFindings(ctx, rep, p.cur)
 	t.addAgentFeedbackFindings(ctx, rep, p.cur)
+	t.addExperimentFindings(ctx, rep)
 	if a.ServerID == "" {
 		rep.OtherServer = others
 	}
@@ -632,6 +633,45 @@ func (t *tools) addAgentFeedbackFindings(ctx context.Context, rep *healthReport,
 	}
 	if n > 0 && len(rep.NextSteps) < 4 {
 		rep.NextSteps = append(rep.NextSteps, fmt.Sprintf(`get_improvement_brief {"server_id": %q}`, rep.Server.ID))
+	}
+}
+
+// addExperimentFindings reports running improvement experiments (ADR 0023) whose result is
+// ready, or whose guardrails got worse, so the agent that runs them knows to look.
+func (t *tools) addExperimentFindings(ctx context.Context, rep *healthReport) {
+	if t.experiments == nil {
+		return
+	}
+	list, err := t.experiments.ListExperiments(ctx, connect.NewRequest(&monitorv1.ListExperimentsRequest{ServerId: rep.Server.ID,
+		Statuses: []monitorv1.ExperimentStatus{monitorv1.ExperimentStatus_EXPERIMENT_STATUS_RUNNING}}))
+	if err != nil {
+		return // best effort
+	}
+	for _, e := range list.Msg.GetExperiments() {
+		res, err := t.experiments.GetExperiment(ctx, connect.NewRequest(&monitorv1.GetExperimentRequest{ServerId: rep.Server.ID, ExperimentId: e.GetId()}))
+		if err != nil {
+			continue
+		}
+		r := res.Msg.GetResult()
+		var worse []string
+		for _, m := range r.GetMetrics() {
+			if m.GetRole() == "guardrail" && m.GetCall() == monitorv1.MetricCall_METRIC_CALL_WORSE {
+				worse = append(worse, metricString(m.GetMetric()))
+			}
+		}
+		switch {
+		case len(worse) > 0:
+			rep.Findings = append(rep.Findings, finding{Severity: "warning", Kind: "experiment_guardrail",
+				Message: fmt.Sprintf("Experiment %q: %s got worse on version %s.", e.GetSpec().GetTitle(), strings.Join(worse, ", "), r.GetCandidateVersion())})
+		case r.GetReady():
+			rep.Findings = append(rep.Findings, finding{Severity: "info", Kind: "experiment_ready",
+				Message: fmt.Sprintf("Experiment %q is ready: %s.", e.GetSpec().GetTitle(), lowerEnum(r.GetVerdict(), "EXPERIMENT_OUTCOME_"))})
+		default:
+			continue
+		}
+		if len(rep.NextSteps) < 4 {
+			rep.NextSteps = append(rep.NextSteps, fmt.Sprintf(`get_experiment_result {"server_id": %q, "experiment_id": %q}`, rep.Server.ID, e.GetId()))
+		}
 	}
 }
 

@@ -61,17 +61,20 @@ Start with list_servers to get server ids, or get_health_report (it picks the mo
 To show analytics to the person, call show_live_dashboard or show_tool_details: hosts with MCP Apps render a small live view in the chat, so answer in a sentence or two instead of repeating it. Times are UTC. Ranges are given as "last" (for example "1h", "24h", "7d") or as RFC 3339 start/end.
 get_client_capabilities shows which optional features (elicitation, sampling, MCP Apps UI, ...) clients support; get_feedback shows how the server's users rated results.
 The Sancho agent companion (the SDK inside an MCP server) can ask agents whether tools helped: get_agent_feedback shows their answers per tool and server version, get_improvement_brief (or the improve_mcp_server prompt) turns them into a brief for the coding agent that builds the server, and get_companion_config / update_companion_config control what the SDK collects and which surveys run.
+To improve a server one tested change at a time (or the run_improvement_loop prompt): plan_experiment states a hypothesis, the metric that should move and up to three of your own questions for agents; start_experiment runs its survey; get_experiment_result compares the versions before and after the change with intervals and guardrails; conclude_experiment records what was learned (Sancho asks whether you met your objective) and list_experiments shows earlier attempts; get_survey_library suggests questions that worked elsewhere.
 Dimensions: tool (tool, prompt or resource name), method, status, client, client_version, protocol_version, transport, server_version, user, account (pseudonymous ids the server author sets, usually hashed; filters and splits by them cover raw-event retention only).
 Dashboards are what people see in the Sancho web app: use the dashboard tools to build or change them and share the returned url.
 To connect an MCP server to Sancho, check list_servers, then call register_server (or create_ingest_token for a server already registered) and put the returned env variables in the MCP server's environment.`
 
 type tools struct {
-	servers    monitorv1connect.ServerServiceClient
-	analytics  monitorv1connect.AnalyticsServiceClient
-	signals    monitorv1connect.SignalsServiceClient
-	dashboards monitorv1connect.DashboardServiceClient
-	companion  monitorv1connect.CompanionServiceClient
-	publicURL  string
+	servers     monitorv1connect.ServerServiceClient
+	analytics   monitorv1connect.AnalyticsServiceClient
+	signals     monitorv1connect.SignalsServiceClient
+	dashboards  monitorv1connect.DashboardServiceClient
+	companion   monitorv1connect.CompanionServiceClient
+	experiments monitorv1connect.ExperimentServiceClient
+	research    monitorv1connect.ResearchServiceClient
+	publicURL   string
 	// collectorURL is SANCHO_ENDPOINT for new tokens.
 	collectorURL string
 }
@@ -82,12 +85,14 @@ func newTools(o Options) *tools {
 		hc, base = &http.Client{Transport: handlerTransport{o.API}}, "http://monitor.internal"
 	}
 	return &tools{
-		servers:    monitorv1connect.NewServerServiceClient(hc, base),
-		analytics:  monitorv1connect.NewAnalyticsServiceClient(hc, base),
-		signals:    monitorv1connect.NewSignalsServiceClient(hc, base),
-		dashboards: monitorv1connect.NewDashboardServiceClient(hc, base),
-		companion:  monitorv1connect.NewCompanionServiceClient(hc, base),
-		publicURL:  strings.TrimSuffix(o.PublicURL, "/"),
+		servers:     monitorv1connect.NewServerServiceClient(hc, base),
+		analytics:   monitorv1connect.NewAnalyticsServiceClient(hc, base),
+		signals:     monitorv1connect.NewSignalsServiceClient(hc, base),
+		dashboards:  monitorv1connect.NewDashboardServiceClient(hc, base),
+		companion:   monitorv1connect.NewCompanionServiceClient(hc, base),
+		experiments: monitorv1connect.NewExperimentServiceClient(hc, base),
+		research:    monitorv1connect.NewResearchServiceClient(hc, base),
+		publicURL:   strings.TrimSuffix(o.PublicURL, "/"),
 
 		collectorURL: strings.TrimSuffix(o.CollectorURL, "/"),
 	}
@@ -97,7 +102,7 @@ func newTools(o Options) *tools {
 func Tools(o Options) []mcp.Tool {
 	t := newTools(o)
 	var out []mcp.Tool
-	for _, ts := range [][]mcp.Tool{t.analyticsTools(), t.signalTools(), t.companionTools(), t.insightTools(), t.usabilityTools(), t.sessionTools(), t.appTools(), t.dashboardTools(), t.serverTools()} {
+	for _, ts := range [][]mcp.Tool{t.analyticsTools(), t.signalTools(), t.companionTools(), t.experimentTools(), t.insightTools(), t.usabilityTools(), t.sessionTools(), t.appTools(), t.dashboardTools(), t.serverTools()} {
 		out = append(out, ts...)
 	}
 	return out

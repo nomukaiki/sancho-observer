@@ -68,6 +68,7 @@ Each profile is one account on one Sancho. `--profile <name>` or `SANCHO_PROFILE
 | `sancho agent-feedback` | `get_agent_feedback` |
 | `sancho brief` | `get_improvement_brief` |
 | `sancho companion get` / `companion set` | `get_companion_config` / `update_companion_config` |
+| `sancho experiments list|plan|start|result|conclude|library` | `list_experiments`, `plan_experiment`, `start_experiment`, `get_experiment_result`, `conclude_experiment`, `get_survey_library` |
 | `sancho dashboards list|get|create|delete` | `list_dashboards`, `get_dashboard`, `create_dashboard`, `delete_dashboard` |
 | `sancho capabilities` | `get_client_capabilities` |
 | `sancho events` | `list_events` |

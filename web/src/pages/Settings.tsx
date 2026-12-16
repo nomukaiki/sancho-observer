@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { accountApi, settingsApi, toDate } from "../api";
+import { accountApi, researchApi, settingsApi, toDate } from "../api";
 import { Role } from "../gen/sancho/account/v1/account_pb";
 import { useAsync } from "../useAsync";
 import { Card, ErrorNotice } from "../components/ui";
@@ -15,6 +15,7 @@ export function Settings() {
         <OrganizationName />
         <Storage />
         <BigQuery />
+        <Research />
       </div>
     </main>
   );
@@ -248,6 +249,46 @@ function BigQuery() {
           </div>
         )}
       </form>
+    </Card>
+  );
+}
+
+/** Research sharing of improvement experiments (ADR 0023): owners opt in or out. */
+function Research() {
+  const st = useAsync(() => researchApi.getResearchSettings({}), []);
+  const me = useAsync(() => accountApi.getCurrentUser({}), []);
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  if (!st.data && !st.error) return null;
+  const canEdit = !!me.data && (me.data.operator || me.data.role === Role.OWNER);
+  const set = async (sharing: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await researchApi.updateResearchSettings({ sharing });
+      st.reload();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const on = st.data?.sharing ?? false;
+  return (
+    <Card title="Research and survey library" hint={st.data?.isDefault ? "default for this deployment" : st.data?.updatedBy ? `set by ${st.data.updatedBy}` : undefined}>
+      <div className="stack" style={{ gap: 10 }}>
+        <p className="muted" style={{ margin: 0 }}>
+          Share your improvement experiments, anonymized, with this deployment's operator: what was tested, how the metrics moved and what the
+          agent said when it concluded. No server or tool names, versions, hypotheses or agent answers are shared. Questions from experiments that
+          measurably improved a server are offered to the survey library that other agents can start from, after the operator reviews them.
+        </p>
+        <label className="check">
+          <input type="checkbox" checked={on} disabled={!canEdit || busy || !st.data} onChange={(e) => set(e.target.checked)} />
+          Share experiments for research and offer improving questions to the survey library
+        </label>
+        {!canEdit && me.data && <span className="small muted">Only organization owners can change this.</span>}
+        <ErrorNotice error={error ?? st.error} />
+      </div>
     </Card>
   );
 }
