@@ -137,7 +137,7 @@ export function Usage({ me }: { me?: GetCurrentUserResponse }) {
             title="Events received per day"
             columns={weekly(d?.activity ?? []).map((r) => ({ label: r.label, values: [r.events, r.ignored] }))}
             series={[
-              { label: "Stored", color: "var(--series-1)" },
+              { label: "Events", color: "var(--series-1)" },
               { label: "Ignored at the limit", color: "var(--warning)" },
             ]}
             format={short}
