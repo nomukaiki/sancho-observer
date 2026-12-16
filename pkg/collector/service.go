@@ -90,7 +90,11 @@ func (s *Service) Export(ctx context.Context, req *connect.Request[collectorv1.E
 	s.hints.resolve(sid, rows)
 
 	insertCtx := asyncInsert(ctx)
-	if len(rows) > 0 {
+	if len(rows) > 0 && ident.Discard {
+		if err := s.countIgnored(insertCtx, sid, ident, rows); err != nil {
+			s.log.Warn("count ignored events", "err", err, "server_id", serverID)
+		}
+	} else if len(rows) > 0 {
 		if err := s.writeEvents(insertCtx, sid, ident, msg.GetResource(), rows); err != nil {
 			s.log.Error("insert events failed", "err", err, "server_id", serverID, "rows", len(rows))
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("storage unavailable, retry later"))
@@ -148,6 +152,26 @@ func (s *Service) writeEvents(ctx context.Context, serverID uuid.UUID, ident Ide
 			r.UserID, r.AccountID, r.Traits,
 			r.ClientCapabilities, r.ClientCapabilitiesKnown,
 		); err != nil {
+			_ = batch.Abort()
+			return err
+		}
+	}
+	return batch.Send()
+}
+
+// countIgnored records events accepted but not stored (Identity.Discard), per day.
+func (s *Service) countIgnored(ctx context.Context, serverID uuid.UUID, ident Identity, rows []Row) error {
+	perDay := map[time.Time]uint64{}
+	for _, r := range rows {
+		d := r.Timestamp.UTC().Truncate(24 * time.Hour)
+		perDay[d]++
+	}
+	batch, err := s.ch.PrepareBatch(ctx, `INSERT INTO usage_daily (server_id, day, kind, client_name, events, bytes, payload_bytes, ignored_events, retention_days)`)
+	if err != nil {
+		return err
+	}
+	for d, n := range perDay {
+		if err := batch.Append(serverID, d, "other", "", uint64(0), uint64(0), uint64(0), n, ident.EventRetentionDays); err != nil {
 			_ = batch.Abort()
 			return err
 		}

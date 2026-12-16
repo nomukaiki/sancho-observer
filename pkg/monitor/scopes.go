@@ -62,6 +62,8 @@ var procedureScopes = map[string]string{
 	"/sancho.monitor.v1.DashboardService/UpdateDashboard": account.ScopeDashboardsWrite,
 	"/sancho.monitor.v1.DashboardService/DeleteDashboard": account.ScopeDashboardsWrite,
 
+	"/sancho.monitor.v1.UsageService/GetUsage": account.ScopeAnalyticsRead,
+
 	"/sancho.account.v1.AccountService/GetCurrentUser": "",
 }
 

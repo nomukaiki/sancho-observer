@@ -254,6 +254,15 @@ func (s *Service) teamFields(ctx context.Context, p *Principal, res *accountv1.G
 		res.TeamInvitations = true
 		_, res.JoinLinks = h.Invitations.(JoinLinks)
 	}
+	if h.StorageQuota != nil {
+		q, err := h.StorageQuota(ctx, p.OrgID)
+		if err != nil {
+			s.store.log.Warn("storage quota", "err", err, "org_id", p.OrgID)
+		} else if q != nil {
+			res.StorageQuota = &accountv1.StorageQuota{LimitBytes: q.LimitBytes, UsedBytes: q.UsedBytes, Label: q.Label, Detail: q.Detail,
+				Url: q.URL, UrlLabel: q.URLLabel, Notice: q.Notice}
+		}
+	}
 }
 
 func menuProto(m *Menu) *accountv1.AccountMenu {

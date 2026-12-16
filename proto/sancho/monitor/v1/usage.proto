@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+// Storage and activity of the caller's organization (ADR 0026).
+package sancho.monitor.v1;
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+service UsageService {
+  // How much the organization stores (the logical size of its raw events, which retention
+  // ages out), how it grew, and what it is made of; and its activity over a period.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse) {}
+}
+
+message GetUsageRequest {
+  // Activity period in days, default 30, at most 365.
+  uint32 days = 1;
+}
+
+// One day (UTC) or, past 90 days of history, one week starting on that day.
+message UsagePoint {
+  // YYYY-MM-DD.
+  string day = 1;
+  // Storage: bytes kept at the end of the day. Activity: unused.
+  uint64 stored_bytes = 2;
+  // Events that arrived for the day (activity) or are kept (storage).
+  uint64 events = 3;
+  // Events accepted but not stored, for example at a storage limit.
+  uint64 ignored_events = 4;
+}
+
+message UsageSlice {
+  // Server id, method kind ("tools", "resources", "prompts", "other") or client name.
+  string key = 1;
+  string label = 2;
+  uint64 bytes = 3;
+  uint64 events = 4;
+}
+
+// What is older than a number of days: what a retention of that many days would remove.
+message UsageAge {
+  uint32 older_than_days = 1;
+  uint64 bytes = 2;
+  uint64 events = 3;
+}
+
+message GetUsageResponse {
+  // The organization's storage now: logical size of the raw events kept.
+  uint64 stored_bytes = 1;
+  uint64 stored_events = 2;
+  // Of stored_bytes, captured arguments and results; the rest is metadata.
+  uint64 payload_bytes = 3;
+  // Storage over time; weekly (each point a week) when the history is longer than 90 days.
+  repeated UsagePoint growth = 4;
+  bool growth_weekly = 5;
+  repeated UsageSlice by_server = 6;
+  // By MCP method: tools, resources, prompts, other.
+  repeated UsageSlice by_kind = 7;
+  repeated UsageAge by_age = 8;
+  // Activity in the requested period: events per day (with ignored ones), per server and per
+  // client, from the per-minute rollups.
+  repeated UsagePoint activity = 9;
+  repeated UsageSlice activity_by_server = 10;
+  repeated UsageSlice activity_by_client = 11;
+  uint64 ignored_events = 12;
+  // The organization's raw event retention in days.
+  uint32 event_retention_days = 13;
+  uint32 days = 14;
+}
