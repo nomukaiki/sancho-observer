@@ -89,6 +89,10 @@ message Campaign {
   // Optional window.
   google.protobuf.Timestamp start_time = 11;
   google.protobuf.Timestamp end_time = 12;
+  // Questions asked only while this campaign applies (improvement experiments, ADR 0023).
+  // Max 3; keys must not repeat the server-wide questions' or other campaigns' keys. The
+  // collector merges them into `Surveys.questions` for SDKs, so SDKs need no support for it.
+  repeated SurveyQuestion questions = 13;
 }
 
 message Surveys {

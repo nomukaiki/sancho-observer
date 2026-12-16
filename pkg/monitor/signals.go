@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
@@ -20,12 +21,20 @@ import (
 type SignalsService struct {
 	ch  driver.Conn
 	now func() time.Time
+	// pg, if set, lets the improvement brief list the server's experiments (ADR 0023).
+	pg *pgxpool.Pool
 }
 
 var _ monitorv1connect.SignalsServiceHandler = (*SignalsService)(nil)
 
 func NewSignalsService(ch driver.Conn) *SignalsService {
 	return &SignalsService{ch: ch, now: time.Now}
+}
+
+// WithExperiments lets the improvement brief list the server's improvement experiments.
+func (s *SignalsService) WithExperiments(pg *pgxpool.Pool) *SignalsService {
+	s.pg = pg
+	return s
 }
 
 const (

@@ -149,12 +149,11 @@ func (s *CompanionService) UpdateCompanionConfig(ctx context.Context, req *conne
 	}
 	var rev int64
 	err = pgx.BeginFunc(ctx, s.pg, func(tx pgx.Tx) error {
-		var cur int64
-		err := tx.QueryRow(ctx, `SELECT revision FROM companion_configs WHERE server_id = $1 FOR UPDATE`, sid).Scan(&cur)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		cur, _, err := lockCompanionConfig(ctx, tx, sid)
+		if err != nil {
 			return err
 		}
-		if uint64(cur) != req.Msg.GetRevision() {
+		if cur != req.Msg.GetRevision() {
 			return connect.NewError(connect.CodeAborted, errors.New("the configuration was changed by someone else; reload and try again"))
 		}
 		if s.policy != nil {
@@ -162,14 +161,38 @@ func (s *CompanionService) UpdateCompanionConfig(ctx context.Context, req *conne
 				return err
 			}
 		}
-		return tx.QueryRow(ctx, `INSERT INTO companion_configs (server_id, revision, config, updated_by, updated_at)
-			VALUES ($1, 1, $2, $3, now())
-			ON CONFLICT (server_id) DO UPDATE SET revision = companion_configs.revision + 1, config = EXCLUDED.config,
-				updated_by = EXCLUDED.updated_by, updated_at = now()
-			RETURNING revision`, sid, raw, by).Scan(&rev)
+		rev, err = saveCompanionConfig(ctx, tx, sid, raw, by)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&monitorv1.UpdateCompanionConfigResponse{Config: cfg, Revision: uint64(rev)}), nil
+}
+
+// lockCompanionConfig reads a server's stored configuration for update (revision 0 and an
+// empty configuration when none is stored).
+func lockCompanionConfig(ctx context.Context, tx pgx.Tx, sid uuid.UUID) (uint64, *companionv1.CompanionConfig, error) {
+	var cur int64
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT revision, config FROM companion_configs WHERE server_id = $1 FOR UPDATE`, sid).Scan(&cur, &raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, &companionv1.CompanionConfig{}, nil
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	cfg, err := companion.Unmarshal(raw)
+	return uint64(cur), cfg, err
+}
+
+// saveCompanionConfig stores a configuration (already validated) as the next revision.
+func saveCompanionConfig(ctx context.Context, tx pgx.Tx, sid uuid.UUID, raw []byte, by string) (int64, error) {
+	var rev int64
+	err := tx.QueryRow(ctx, `INSERT INTO companion_configs (server_id, revision, config, updated_by, updated_at)
+		VALUES ($1, 1, $2, $3, now())
+		ON CONFLICT (server_id) DO UPDATE SET revision = companion_configs.revision + 1, config = EXCLUDED.config,
+			updated_by = EXCLUDED.updated_by, updated_at = now()
+		RETURNING revision`, sid, raw, by).Scan(&rev)
+	return rev, err
 }

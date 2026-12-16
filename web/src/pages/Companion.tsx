@@ -119,7 +119,10 @@ export function Companion({ serverId }: { serverId: string }) {
   const toolName = sv.toolName || DEFAULT_TOOL_NAME;
   const rr = sv.resultRating ?? create(ResultRatingSchema);
   const rateName = rr.toolName || DEFAULT_RATE_TOOL_NAME;
-  const questions: QuestionLike[] = sv.questions.map((q) => ({ key: q.key || "key", text: q.text, type: typeName[q.type], choices: q.choices }));
+  // Server-wide questions plus those of running experiments' campaigns (ADR 0023), as SDKs get them.
+  const questions: QuestionLike[] = [...sv.questions, ...sv.campaigns.filter((c) => c.enabled).flatMap((c) => c.questions)].map((q) => ({
+    key: q.key || "key", text: q.text, type: typeName[q.type], choices: q.choices,
+  }));
   const anyCampaign = sv.campaigns.some((c) => c.enabled);
 
   return (
@@ -291,9 +294,23 @@ export function Companion({ serverId }: { serverId: string }) {
             A campaign adds a short ask to a sample of tool results ("follow-up") or asks about the whole task after a finishing tool or many calls
             ("debrief"). Limit it to server versions to compare a new release with the previous one.
           </p>
-          {sv.campaigns.map((cp, i) => (
-            <CampaignEditor key={i} cp={cp} onChange={(f) => update((c) => f(c.surveys!.campaigns[i]))} onRemove={() => update((c) => c.surveys!.campaigns.splice(i, 1))} />
-          ))}
+          {sv.campaigns.map((cp, i) =>
+            isExperimentCampaign(cp) ? (
+              <div key={i} className="card" style={{ padding: 12 }}>
+                <div className="row">
+                  <span className="badge warning">experiment</span>
+                  <strong>{cp.name || cp.id}</strong>
+                  <span className="small muted">
+                    {cp.questions.length} question{cp.questions.length === 1 ? "" : "s"} · {cp.tools.join(", ")}
+                  </span>
+                  <div style={{ flex: 1 }} />
+                  <a href={`#/servers/${serverId}/experiments`} className="small">Manage in Experiments</a>
+                </div>
+              </div>
+            ) : (
+              <CampaignEditor key={i} cp={cp} onChange={(f) => update((c) => f(c.surveys!.campaigns[i]))} onRemove={() => update((c) => c.surveys!.campaigns.splice(i, 1))} />
+            ),
+          )}
           {sv.campaigns.length < 10 && (
             <div>
               <button type="button" onClick={() => update((c) => c.surveys!.campaigns.push(create(CampaignSchema, { id: `campaign-${c.surveys!.campaigns.length + 1}`, enabled: true, followUp: true, sampleRate: 0.05 })))}>
@@ -376,6 +393,11 @@ function QuestionEditor({ q, onChange, onRemove }: { q: SurveyQuestion; onChange
       <button type="button" className="link small" onClick={onRemove}>Remove question</button>
     </div>
   );
+}
+
+/** Campaigns that improvement experiments add (ADR 0023) are managed in the Experiments tab. */
+function isExperimentCampaign(cp: Campaign): boolean {
+  return cp.id.startsWith("exp-") && cp.name.startsWith("Experiment: ");
 }
 
 function CampaignEditor({ cp, onChange, onRemove }: { cp: Campaign; onChange: (f: (c: Campaign) => void) => void; onRemove: () => void }) {

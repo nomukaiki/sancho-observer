@@ -10,6 +10,7 @@ import { Sessions } from "./Sessions";
 import { Signals } from "./Signals";
 import { AgentFeedback } from "./AgentFeedback";
 import { Companion } from "./Companion";
+import { Experiments } from "./Experiments";
 import { Setup } from "./Setup";
 import { Usability } from "./Usability";
 
@@ -20,6 +21,7 @@ const TABS = [
   ["usability", "Usability"],
   ["sessions", "Sessions"],
   ["feedback", "Agent feedback"],
+  ["experiments", "Experiments"],
   ["signals", "Clients & ratings"],
   ["companion", "Agent companion"],
   ["setup", "Setup & tokens"],
@@ -72,6 +74,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: string }) {
       {tab === "usability" && <Usability serverId={id} />}
       {tab === "sessions" && <Sessions serverId={id} />}
       {tab === "feedback" && <AgentFeedback serverId={id} />}
+      {tab === "experiments" && <Experiments serverId={id} />}
       {tab === "signals" && <Signals serverId={id} />}
       {tab === "companion" && <Companion serverId={id} />}
       {tab === "setup" && s && <Setup server={s} onChanged={srv.reload} />}

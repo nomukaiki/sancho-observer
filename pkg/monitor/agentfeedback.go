@@ -37,6 +37,7 @@ type agentAnswer struct {
 	version  string
 	campaign string
 	toolHash string
+	client   string
 }
 
 func (a agentAnswer) answer(key string) (choice, text string, ok bool) {
@@ -72,7 +73,7 @@ func readAgentAnswers(ctx context.Context, s *SignalsService, f answerFilter) ([
 		q.add("has(?, target)", f.tools)
 	}
 	rows, err := s.ch.Query(ctx, fmt.Sprintf(`SELECT toString(feedback_id) AS s_id, timestamp, target, outcome, answer_keys, answer_choices,
-			answer_texts, used_instead, server_version, campaign_id, tool_hash
+			answer_texts, used_instead, server_version, campaign_id, tool_hash, client_name
 		FROM feedback WHERE %s
 		ORDER BY timestamp DESC, s_id LIMIT 1 BY s_id LIMIT %d`, q, maxAgentAnswersRead), q.args...)
 	if err != nil {
@@ -82,7 +83,7 @@ func readAgentAnswers(ctx context.Context, s *SignalsService, f answerFilter) ([
 	var out []agentAnswer
 	for rows.Next() {
 		var a agentAnswer
-		if err := rows.Scan(&a.id, &a.ts, &a.tool, &a.outcome, &a.keys, &a.choices, &a.texts, &a.used, &a.version, &a.campaign, &a.toolHash); err != nil {
+		if err := rows.Scan(&a.id, &a.ts, &a.tool, &a.outcome, &a.keys, &a.choices, &a.texts, &a.used, &a.version, &a.campaign, &a.toolHash, &a.client); err != nil {
 			return nil, err
 		}
 		if len(a.choices) != len(a.keys) || len(a.texts) != len(a.keys) {

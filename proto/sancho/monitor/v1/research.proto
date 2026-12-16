@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+// Research sharing and the survey library (ADR 0023 section 9). Organizations share their
+// improvement experiments, anonymized, with the deployment's operator for research on how
+// agents improve MCP servers, and offer the questions of experiments that improved to a
+// library other agents can start from. Owners can opt out.
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/companion/v1/companion.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+service ResearchService {
+  // Whether the caller's organization shares its experiments for research.
+  rpc GetResearchSettings(GetResearchSettingsRequest) returns (GetResearchSettingsResponse) {}
+  // Changes it (organization owners, web app only).
+  rpc UpdateResearchSettings(UpdateResearchSettingsRequest) returns (UpdateResearchSettingsResponse) {}
+  // Questions to start from: built-in starters and approved questions of experiments that
+  // improved MCP servers.
+  rpc ListSurveyLibrary(ListSurveyLibraryRequest) returns (ListSurveyLibraryResponse) {}
+}
+
+message GetResearchSettingsRequest {}
+
+message GetResearchSettingsResponse {
+  bool sharing = 1;
+  // True while the organization has not chosen (the deployment's default applies).
+  bool is_default = 2;
+  string updated_by = 3;
+  google.protobuf.Timestamp updated_time = 4;
+}
+
+message UpdateResearchSettingsRequest {
+  bool sharing = 1;
+}
+
+message UpdateResearchSettingsResponse {
+  bool sharing = 1;
+}
+
+message ListSurveyLibraryRequest {
+  // Matches question text and category (case-insensitive); empty = all.
+  string query = 1;
+  // Default 50, max 200.
+  uint32 limit = 2;
+}
+
+message LibraryQuestion {
+  string id = 1;
+  // A survey question, ready for plan_experiment (tools empty).
+  sancho.companion.v1.SurveyQuestion question = 2;
+  // e.g. "results", "errors", "tool choice", "task".
+  string category = 3;
+  // "starter" (built in) or "experiment" (from an experiment that improved a server).
+  string source = 4;
+  // Why to use it: when it helps, or how its experiment moved its metric.
+  string rationale = 5;
+  // Experiments with this question whose measured verdict was "improved".
+  uint32 improved_experiments = 6;
+  // The largest improvement of the primary metric among them (share points, 0..1).
+  double best_difference = 7;
+}
+
+message ListSurveyLibraryResponse {
+  repeated LibraryQuestion questions = 1;
+}
