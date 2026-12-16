@@ -466,9 +466,6 @@ func renderExperiments(list []*monitorv1.Experiment, tool string) string {
 		if e.GetConclusionNote() != "" {
 			fmt.Fprintf(&b, "  learned: %s\n", quote(e.GetConclusionNote()))
 		}
-		if e.GetClaimMismatch() {
-			b.WriteString("  note: the conclusion disagrees with the measured verdict\n")
-		}
 	}
 	b.WriteString("```\n")
 	return b.String()

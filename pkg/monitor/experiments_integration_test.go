@@ -183,7 +183,7 @@ func TestImprovementExperiment(t *testing.T) {
 	}
 	d := done.Msg.GetExperiment()
 	if d.GetStatus() != monitorv1.ExperimentStatus_EXPERIMENT_STATUS_CONCLUDED || d.GetMeasuredVerdict() != monitorv1.ExperimentOutcome_EXPERIMENT_OUTCOME_IMPROVED ||
-		!d.GetClaimMismatch() || d.GetSelfAssessment().GetSanchoHelped() != monitorv1.Agreement_AGREEMENT_YES {
+		d.GetClaimMismatch() || d.GetSelfAssessment().GetSanchoHelped() != monitorv1.Agreement_AGREEMENT_YES {
 		t.Fatalf("concluded: %v", d)
 	}
 	// The improving experiment's question waits for the operator in the survey library.

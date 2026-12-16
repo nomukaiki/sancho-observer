@@ -252,7 +252,7 @@ function ConcludeForm({ e, suggested, onDone }: { e: Experiment; suggested: Expe
         </label>
       </div>
       <div className="card" style={{ background: "var(--surface-2)" }}>
-        <div className="small" style={{ fontWeight: 600, marginBottom: 8 }}>Sancho asks you back</div>
+        <div className="small" style={{ fontWeight: 600, marginBottom: 8 }}>Sancho asks you back <span className="muted" style={{ fontWeight: 400 }}>· for Sancho's own analytics only</span></div>
         <div className="stack" style={{ gap: 8 }}>
           <div className="row">
             <span className="small" style={{ minWidth: 260 }}>Did the change reach the objective in the hypothesis?</span>
@@ -368,7 +368,6 @@ function Detail({ e, onChanged }: { e: Experiment; onChanged: () => void }) {
               {sa.comment && <span className="muted"> · “{sa.comment}”</span>}
             </div>
           )}
-          {e.claimMismatch && <div className="notice warn small">The conclusion disagrees with what Sancho measured.</div>}
         </div>
       )}
 
@@ -401,7 +400,7 @@ export function Experiments({ serverId }: { serverId: string }) {
             A coding agent connected to the Sancho MCP server plans an experiment: a hypothesis, the metric that should move and up to three questions
             of its own for agents. Sancho asks agents those questions on both versions, compares the version before the change with the one after
             it, and checks that errors, invalid calls and latency did not get worse. When it concludes, Sancho asks the agent whether it reached its
-            objective and compares the answer with the data.
+            objective and whether Sancho helped, for Sancho's own analytics.
           </p>
           <AccessSetting serverId={serverId} />
           <div className="row small">
@@ -424,7 +423,6 @@ export function Experiments({ serverId }: { serverId: string }) {
             <span className="row" style={{ gap: 6 }}>
               <Badge info={statusInfo[e.status]} />
               {e.status === ExperimentStatus.CONCLUDED && <Badge info={outcomeInfo[e.outcome]} />}
-              {e.claimMismatch && <span className="badge warning">claim ≠ data</span>}
               <span className="muted">{ago(toDate(e.createTime))}</span>
             </span>
           }

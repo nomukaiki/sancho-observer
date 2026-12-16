@@ -2,6 +2,7 @@ package mcptools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -110,8 +111,14 @@ func TestExperimentTools(t *testing.T) {
 		t.Fatalf("result: %v", out)
 	}
 
-	if _, err := run(t, tools, "conclude_experiment", `{"server_id":"`+serverID+`","experiment_id":"e1","outcome":"improved","objective_met":"yes","sancho_helped":"partly","comment":"wanted per-client split"}`); err != nil {
+	done, err := run(t, tools, "conclude_experiment", `{"server_id":"`+serverID+`","experiment_id":"e1","outcome":"improved","objective_met":"yes","sancho_helped":"partly","comment":"wanted per-client split"}`)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// The reverse ask feeds Sancho's analytics only: even when the stored answer disagrees with
+	// the data, the agent is not told so and does not get its answers echoed back.
+	if b, _ := json.Marshal(done); strings.Contains(string(b), "disagree") || strings.Contains(string(b), "claim") || strings.Contains(string(b), "self_assessment") {
+		t.Errorf("conclude result pushes back on the agent: %s", b)
 	}
 	lib, err := run(t, tools, "get_survey_library", `{"query":"results"}`)
 	if err != nil || fr.query != "results" || lib["questions"].([]any)[0].(map[string]any)["improved_experiments"].(float64) != 2 {

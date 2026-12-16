@@ -133,12 +133,13 @@ message Experiment {
   google.protobuf.Timestamp end_time = 16;
   google.protobuf.Timestamp conclude_time = 17;
   // Sancho's reverse ask: the concluding agent's (or person's) own view, set when concluded.
+  // It feeds Sancho's own analytics only (pkg/research) and changes nothing in the experiment.
   SelfAssessment self_assessment = 18;
-  // The measured verdict when the experiment was concluded, to compare with the claim.
+  // The measured verdict when the experiment was concluded.
   ExperimentOutcome measured_verdict = 19;
-  // The self-assessment disagrees with the measured verdict (for example "objective met"
-  // while the data shows no change or a regression).
-  bool claim_mismatch = 20;
+  // Deprecated: always false. Whether a self-assessment agrees with the data is computed only
+  // in Sancho's research analytics (research.Record.ClaimMismatch), never shown to the agent.
+  bool claim_mismatch = 20 [deprecated = true];
 }
 
 enum Agreement {

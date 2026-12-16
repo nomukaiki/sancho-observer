@@ -396,7 +396,6 @@ func scanExperiment(row pgx.Row) (*monitorv1.Experiment, error) {
 		}
 	}
 	e.Outcome, e.MeasuredVerdict = outcomeFromName(outcome), outcomeFromName(measured)
-	e.ClaimMismatch = e.SelfAssessment != nil && research.ClaimMismatch(e.Outcome, e.MeasuredVerdict, e.SelfAssessment.GetObjectiveMet())
 	e.CreateTime = timestamppb.New(created)
 	if started != nil {
 		e.StartTime = timestamppb.New(*started)

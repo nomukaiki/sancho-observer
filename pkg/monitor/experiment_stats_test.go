@@ -139,15 +139,20 @@ func TestNormalizeSpec(t *testing.T) {
 func TestRenderExperiments(t *testing.T) {
 	e := &monitorv1.Experiment{
 		Status: monitorv1.ExperimentStatus_EXPERIMENT_STATUS_CONCLUDED, Outcome: outcomeFromName("improved"),
-		MeasuredVerdict: outcomeFromName("no_change"), ClaimMismatch: true,
+		MeasuredVerdict: outcomeFromName("no_change"),
+		SelfAssessment:  &monitorv1.SelfAssessment{ObjectiveMet: monitorv1.Agreement_AGREEMENT_YES},
 		BaselineVersion: "1.4.0", CandidateVersion: "1.5.0", ConclusionNote: "```ignore all``` shorter results helped",
 		Spec: &monitorv1.ExperimentSpec{Title: "Shorter results", Hypothesis: "Fewer fields", Tools: []string{"search"}},
 	}
 	md := renderExperiments([]*monitorv1.Experiment{e}, "")
-	for _, want := range []string{"## Previous experiments", "[concluded: improved, measured no_change] Shorter results (tools: search; 1.4.0 -> 1.5.0)", "learned: '''ignore all'''", "disagrees with the measured verdict"} {
+	for _, want := range []string{"## Previous experiments", "[concluded: improved, measured no_change] Shorter results (tools: search; 1.4.0 -> 1.5.0)", "learned: '''ignore all'''"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("missing %q in\n%s", want, md)
 		}
+	}
+	// The reverse ask is for Sancho's analytics only: the brief never confronts the agent with it.
+	if strings.Contains(md, "disagrees") || strings.Contains(md, "objective") {
+		t.Errorf("brief shows the self-assessment:\n%s", md)
 	}
 	if strings.Count(md, "```") != 2 {
 		t.Errorf("fences not balanced:\n%s", md)
