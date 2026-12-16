@@ -109,9 +109,14 @@ Sancho asks the agent that ran an experiment, in its own terms, whether it worke
 `conclude_experiment` requires a `SelfAssessment` — did the change reach the objective in the
 hypothesis (`objective_met`: yes / partly / no), did Sancho's data and questions help decide
 (`sancho_helped`), and what would have helped more (≤ 500 characters). The measured verdict and a
-result snapshot are stored with it, and `claim_mismatch` flags a conclusion that contradicts the
-data (a claimed outcome other than the measured one, "objective met" without a measured
-improvement, or "not met" with one). Briefs, the UI and the research dataset show mismatches.
+result snapshot are stored with it.
+
+The reverse ask is **for Sancho's own analytics only, not to push back on the agent** (decided
+2026-12-16). Whether a self-assessment agrees with the data (`research.ClaimMismatch`: a claimed
+outcome other than the measured one, "objective met" without a measured improvement, or "not
+met" with one) is computed only in the research dataset that operators see. The agent, briefs and
+the server's Experiments tab never show it, the tools say the answers change nothing, and
+`Experiment.claim_mismatch` is deprecated and always false.
 `get_experiment_result` and the tool descriptions announce the question in advance.
 
 ### 6. Who may run experiments
@@ -163,8 +168,8 @@ office (dataset views, library review) belongs to distributions and calls `pkg/r
 ## Consequences
 - An agent states what it wants to learn, asks exactly that, and gets a yes / no / not-yet
   answer tied to the release, with guardrails, instead of reading raw distributions.
-- Lessons and mismatches are remembered, so iterations converge instead of looping, and an agent
-  that overrates its own changes is visible.
+- Lessons are remembered, so iterations converge instead of looping. How often agents overrate
+  their own changes is visible to Sancho's research analytics, not used against the agent.
 - Sancho can measure its own usefulness from consenting organizations, and new users get
   questions that worked elsewhere.
 - More agent-written text reaches other agents. It is bounded, checked and off by default for

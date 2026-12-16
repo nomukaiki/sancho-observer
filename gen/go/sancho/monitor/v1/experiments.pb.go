@@ -634,11 +634,14 @@ type Experiment struct {
 	EndTime      *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	ConcludeTime *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=conclude_time,json=concludeTime,proto3" json:"conclude_time,omitempty"`
 	// Sancho's reverse ask: the concluding agent's (or person's) own view, set when concluded.
+	// It feeds Sancho's own analytics only (pkg/research) and changes nothing in the experiment.
 	SelfAssessment *SelfAssessment `protobuf:"bytes,18,opt,name=self_assessment,json=selfAssessment,proto3" json:"self_assessment,omitempty"`
-	// The measured verdict when the experiment was concluded, to compare with the claim.
+	// The measured verdict when the experiment was concluded.
 	MeasuredVerdict ExperimentOutcome `protobuf:"varint,19,opt,name=measured_verdict,json=measuredVerdict,proto3,enum=sancho.monitor.v1.ExperimentOutcome" json:"measured_verdict,omitempty"`
-	// The self-assessment disagrees with the measured verdict (for example "objective met"
-	// while the data shows no change or a regression).
+	// Deprecated: always false. Whether a self-assessment agrees with the data is computed only
+	// in Sancho's research analytics (research.Record.ClaimMismatch), never shown to the agent.
+	//
+	// Deprecated: Marked as deprecated in sancho/monitor/v1/experiments.proto.
 	ClaimMismatch bool `protobuf:"varint,20,opt,name=claim_mismatch,json=claimMismatch,proto3" json:"claim_mismatch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -807,6 +810,7 @@ func (x *Experiment) GetMeasuredVerdict() ExperimentOutcome {
 	return ExperimentOutcome_EXPERIMENT_OUTCOME_UNSPECIFIED
 }
 
+// Deprecated: Marked as deprecated in sancho/monitor/v1/experiments.proto.
 func (x *Experiment) GetClaimMismatch() bool {
 	if x != nil {
 		return x.ClaimMismatch
@@ -2007,7 +2011,7 @@ const file_sancho_monitor_v1_experiments_proto_rawDesc = "" +
 	"\tmin_calls\x18\r \x01(\rR\bminCalls\x12\x19\n" +
 	"\bmax_days\x18\x0e \x01(\rR\amaxDaysB\f\n" +
 	"\n" +
-	"_follow_up\"\xd2\a\n" +
+	"_follow_up\"\xd6\a\n" +
 	"\n" +
 	"Experiment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -2034,8 +2038,8 @@ const file_sancho_monitor_v1_experiments_proto_rawDesc = "" +
 	"\bend_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12?\n" +
 	"\rconclude_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\fconcludeTime\x12J\n" +
 	"\x0fself_assessment\x18\x12 \x01(\v2!.sancho.monitor.v1.SelfAssessmentR\x0eselfAssessment\x12O\n" +
-	"\x10measured_verdict\x18\x13 \x01(\x0e2$.sancho.monitor.v1.ExperimentOutcomeR\x0fmeasuredVerdict\x12%\n" +
-	"\x0eclaim_mismatch\x18\x14 \x01(\bR\rclaimMismatch\"\xb0\x01\n" +
+	"\x10measured_verdict\x18\x13 \x01(\x0e2$.sancho.monitor.v1.ExperimentOutcomeR\x0fmeasuredVerdict\x12)\n" +
+	"\x0eclaim_mismatch\x18\x14 \x01(\bB\x02\x18\x01R\rclaimMismatch\"\xb0\x01\n" +
 	"\x0eSelfAssessment\x12A\n" +
 	"\robjective_met\x18\x01 \x01(\x0e2\x1c.sancho.monitor.v1.AgreementR\fobjectiveMet\x12A\n" +
 	"\rsancho_helped\x18\x02 \x01(\x0e2\x1c.sancho.monitor.v1.AgreementR\fsanchoHelped\x12\x18\n" +

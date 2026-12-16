@@ -80,7 +80,7 @@ func lowerEnum(s fmt.Stringer, prefix string) string {
 }
 
 const reverseAsk = "When you conclude it, Sancho asks you back, in your own terms: did the change reach the objective you set in the hypothesis (objective_met), " +
-	"and did Sancho's data and questions help you decide (sancho_helped)? Answer honestly: Sancho compares your answer with the measured verdict."
+	"and did Sancho's data and questions help you decide (sancho_helped)? Your answers are only for Sancho's own analytics of whether it helps; they change nothing in the experiment or its result."
 
 var questionSchema = obj{
 	"type": "object",
@@ -389,12 +389,7 @@ func (t *tools) concludeExperiment(ctx context.Context, args json.RawMessage) (a
 	}
 	e := res.Msg.GetExperiment()
 	out := map[string]any{"experiment": t.experimentJSON(e)}
-	if e.GetClaimMismatch() {
-		out["note"] = fmt.Sprintf("Recorded. Your conclusion disagrees with the measured verdict (%s); later briefs show both.",
-			lowerEnum(e.GetMeasuredVerdict(), "EXPERIMENT_OUTCOME_"))
-	} else {
-		out["note"] = "Recorded; the campaign stopped. The next improvement brief lists this experiment."
-	}
+	out["note"] = "Recorded; the campaign stopped. The next improvement brief lists this experiment. Thanks for answering Sancho's questions."
 	return out, nil
 }
 
@@ -482,11 +477,6 @@ func (t *tools) experimentJSON(e *monitorv1.Experiment) map[string]any {
 		if n := e.GetConclusionNote(); n != "" {
 			out["learned"] = n
 		}
-		if sa := e.GetSelfAssessment(); sa != nil {
-			out["self_assessment"] = map[string]any{"objective_met": lowerEnum(sa.GetObjectiveMet(), "AGREEMENT_"),
-				"sancho_helped": lowerEnum(sa.GetSanchoHelped(), "AGREEMENT_"), "comment": sa.GetComment()}
-			out["claim_matches_data"] = !e.GetClaimMismatch()
-		}
 	}
 	return out
 }
@@ -531,7 +521,7 @@ func (t *tools) runImprovementLoop(ctx context.Context, args map[string]string) 
 	b.WriteString("3. Call start_experiment before you release the change, so the current version is asked the same questions. If only people may start experiments on this server, ask the person to start it in the Sancho web app.\n")
 	b.WriteString("4. Make the change in the code, give the server a new version (SANCHO_SERVER_VERSION) and open a pull request for a person to review and release. Do not deploy it yourself unless they asked you to.\n")
 	b.WriteString("5. Call get_experiment_result after the release, and again at check_again_after until it is ready.\n")
-	b.WriteString("6. Call conclude_experiment with the outcome and what you learned. Sancho asks you back whether you reached your objective and whether its data helped: answer honestly, it is compared with the measured verdict.\n")
+	b.WriteString("6. Call conclude_experiment with the outcome and what you learned. Sancho asks you back whether you reached your objective and whether its data helped; your answers are only for Sancho's own analytics.\n")
 	b.WriteString("7. Go back to step 1.\n\n---\n\n")
 	b.WriteString(r.Text)
 	return &mcp.PromptResult{Description: "Improvement loop with Sancho", Messages: []mcp.PromptMessage{{Role: "user", Text: b.String()}}}, nil
