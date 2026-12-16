@@ -132,19 +132,31 @@ export function EnvFields({ token }: { token: string }) {
 
 function SdkStep({ server }: { server: { id: string; name: string } }) {
   const [sdk, choose] = useSdkLanguage();
+  const [mode, setMode] = useState<"agent" | "manual">("agent");
   const prompt = sdkInstallPrompt(server);
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 12 }}>
-        <CopyButton className="primary" label="Copy prompt for your coding agent" text={prompt} />
-        <span className="muted small">
-          Paste it into Claude Code, Cursor or any coding agent. It finds your server's language (TypeScript, Python, Go,
-          Rust or .NET) and adds the SDK. The token stays with you.
-        </span>
+      <div className="segmented" role="tablist" aria-label="How to add the SDK" style={{ alignSelf: "flex-start" }}>
+        <button type="button" role="tab" aria-selected={mode === "agent"} className={mode === "agent" ? "on" : ""} onClick={() => setMode("agent")}>
+          With your coding agent
+        </button>
+        <button type="button" role="tab" aria-selected={mode === "manual"} className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>
+          By hand
+        </button>
       </div>
-      <details>
-        <summary className="muted small">Do it by hand</summary>
-        <div className="stack" style={{ gap: 10, marginTop: 10 }}>
+      {mode === "agent" ? (
+        <>
+          <div className="row" style={{ gap: 12, justifyContent: "space-between", flexWrap: "nowrap", alignItems: "flex-start" }}>
+            <span className="muted small">
+              Paste this prompt into Claude Code, Cursor or any coding agent. It finds your server's language (TypeScript,
+              Python, Go, Rust or .NET) and adds the SDK. The token stays with you.
+            </span>
+            <CopyButton className="primary" label="Copy prompt" text={prompt} />
+          </div>
+          <pre className="block prompt-preview">{prompt}</pre>
+        </>
+      ) : (
+        <>
           <SdkTabs sdk={sdk} onChoose={choose} />
           <div className="secret">
             <code>{sdk.install}</code>
@@ -159,14 +171,8 @@ function SdkStep({ server }: { server: { id: string; name: string } }) {
               SDK docs
             </a>
           </p>
-        </div>
-      </details>
-      <details>
-        <summary className="muted small">Show the prompt</summary>
-        <pre className="block" style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>
-          {prompt}
-        </pre>
-      </details>
+        </>
+      )}
     </div>
   );
 }
