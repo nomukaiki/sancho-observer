@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	monitorv1 "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1"
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
@@ -47,6 +49,15 @@ func TestNewHandlerExtensionPoints(t *testing.T) {
 				_, _ = w.Write([]byte("extra"))
 			})
 		},
+		// Team hooks for distributions that host many teams (ADR 0025); exercised in
+		// TestPinOrganization and the account integration tests.
+		TeamAddress:     func(context.Context, uuid.UUID) string { return "" },
+		TeamSettingsURL: func(context.Context, uuid.UUID) string { return "" },
+		TeamIconURL:     func(context.Context, uuid.UUID) string { return "" },
+		AccountMenu:     func(context.Context, *account.Principal) (*account.Menu, error) { return nil, nil },
+		Invitations:     nil,
+		MemberRemoved:   func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) error { return nil },
+		PinOrganization: func(*http.Request) (uuid.UUID, bool) { return uuid.Nil, false },
 	})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
@@ -83,5 +94,53 @@ func TestNewHandlerExtensionPoints(t *testing.T) {
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK || res.Header.Get("X-Wrapped") != "1" {
 		t.Fatalf("/extra: status %d, X-Wrapped %q", res.StatusCode, res.Header.Get("X-Wrapped"))
+	}
+}
+
+// TestPinOrganization: with PinOrganization, X-Sancho-Org never reaches the distribution's
+// middleware and a Principal in another organization is refused.
+func TestPinOrganization(t *testing.T) {
+	team := uuid.New()
+	var sawHeader string
+	h := NewHandler(Options{
+		Middleware: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sawHeader = r.Header.Get(account.OrgHeader)
+				org := team
+				if r.Header.Get("X-Other") != "" {
+					org = uuid.New()
+				}
+				p := &account.Principal{OrgID: org, Operator: true}
+				next.ServeHTTP(w, r.WithContext(account.WithPrincipal(r.Context(), p)))
+			})
+		},
+		Register: func(mux *http.ServeMux, _ ...connect.HandlerOption) {
+			mux.HandleFunc("GET /pinned", func(w http.ResponseWriter, r *http.Request) {
+				if account.OrgPinned(r.Context()) {
+					_, _ = w.Write([]byte("pinned"))
+				}
+			})
+		},
+		PinOrganization: func(r *http.Request) (uuid.UUID, bool) { return team, r.Host != "self.example" },
+	})
+	get := func(host string, other bool) (int, string) {
+		r := httptest.NewRequest(http.MethodGet, "/pinned", nil)
+		r.Host = host
+		r.Header.Set(account.OrgHeader, uuid.NewString())
+		if other {
+			r.Header.Set("X-Other", "1")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	if code, body := get("team.example", false); code != http.StatusOK || body != "pinned" || sawHeader != "" {
+		t.Fatalf("pinned host: %d %q, middleware saw X-Sancho-Org %q", code, body, sawHeader)
+	}
+	if code, _ := get("team.example", true); code != http.StatusNotFound {
+		t.Fatalf("principal of another organization on a pinned host: %d, want 404", code)
+	}
+	if code, body := get("self.example", true); code != http.StatusOK || body != "" || sawHeader == "" {
+		t.Fatalf("unpinned host: %d %q, X-Sancho-Org %q", code, body, sawHeader)
 	}
 }

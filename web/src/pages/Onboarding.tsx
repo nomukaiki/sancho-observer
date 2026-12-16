@@ -3,7 +3,7 @@ import { accountApi, setActiveOrg } from "../api";
 import { Card, ErrorNotice } from "../components/ui";
 import type { GetCurrentUserResponse, Invitation } from "../gen/sancho/account/v1/account_pb";
 import { AddServer } from "./Servers";
-import { InviteForm } from "./Team";
+import { InviteForm } from "./People";
 
 type Step = "organization" | "server" | "team";
 
@@ -46,7 +46,7 @@ export function Onboarding({ me, onDone }: { me: GetCurrentUserResponse; onDone:
           <p className="muted" style={{ marginBottom: 0 }}>
             {step === "organization" && "Set up your organization. Your MCP servers, dashboards and teammates live in it."}
             {step === "server" && `${orgName} is ready. Register an MCP server to get its ingest token.`}
-            {step === "team" && "Invite the people you work with. You can do this later from the Team page."}
+            {step === "team" && "Invite the people you work with. You can do this later in Settings > People."}
           </p>
         </div>
         <Steps step={step} />

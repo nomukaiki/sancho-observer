@@ -30,7 +30,15 @@ service AccountService {
   // change: clients pick it with the X-Sancho-Org header.
   rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {}
   // Removes a member from the active organization. Owners only; the last owner stays.
+  // Immediate: in the same transaction the member's OAuth grants (MCP clients, the CLI) for
+  // the organization are revoked, the invitations they sent are withdrawn, and the
+  // deployment ends their sessions in it (monitor.Options.MemberRemoved).
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
+  // Changes a member's role. Owners only; the last owner cannot be demoted.
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse) {}
+  // The caller leaves the active organization, with the same effects as RemoveMember. The
+  // last owner cannot leave.
+  rpc LeaveOrganization(LeaveOrganizationRequest) returns (LeaveOrganizationResponse) {}
   // Invites an e-mail address to the active organization. Owners only. A pending
   // invitation to the same address is replaced. Where the deployment sends e-mail, the link
   // is e-mailed to the invitee (Invitation.email_time).
@@ -42,6 +50,13 @@ service AccountService {
   // Joins the organization of a pending invitation addressed to the caller's e-mail
   // address. Callers without any organization yet may call it.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {}
+
+  // The organization's join link, where the deployment offers one
+  // (GetCurrentUserResponse.join_links): anyone who signs in through it with a verified
+  // address at one of its domains joins as a member. Owners only.
+  rpc GetJoinLink(GetJoinLinkRequest) returns (GetJoinLinkResponse) {}
+  // Creates, changes or turns off the join link. Owners only.
+  rpc SetJoinLink(SetJoinLinkRequest) returns (SetJoinLinkResponse) {}
 }
 
 enum Role {
@@ -77,6 +92,36 @@ message Membership {
 message Usage {
   uint32 servers = 1;
   uint32 active_tokens = 2;
+  // People in the organization.
+  uint32 members = 3;
+}
+
+// A link in the person's menu.
+message MenuLink {
+  string label = 1;
+  // Absolute URL or same-origin path.
+  string url = 2;
+}
+
+// Another organization (team) the person belongs to, in the person's menu.
+message MenuTeam {
+  string name = 1;
+  // Where the team is opened, for example its own address.
+  string url = 2;
+  Role role = 3;
+  // The team this page belongs to.
+  bool current = 4;
+  string icon_url = 5;
+}
+
+// What a deployment adds to the menu under the person's name (monitor.Options.AccountMenu).
+message AccountMenu {
+  // The person's teams; the menu lists them under "Switch team" when there are several.
+  repeated MenuTeam teams = 1;
+  // Ordered links, for example "Create a team" and "Your profile".
+  repeated MenuLink links = 2;
+  // Optional link also shown in the top bar.
+  MenuLink top_link = 3;
 }
 
 message GetCurrentUserRequest {}
@@ -103,6 +148,26 @@ message GetCurrentUserResponse {
   // How the caller signed in, for example "google" or "github", when the deployment's
   // sign-in reports it (account.Principal.Provider); "admin_token" for the operator.
   string sign_in_provider = 10;
+  // The organization's own web address, where the deployment gives each one an address
+  // (monitor.Options.TeamAddress). Empty otherwise.
+  string team_address = 11;
+  // Where the organization's name, address and logo are managed, outside this web app
+  // (monitor.Options.TeamSettingsURL). When set, Settings > Team is read-only and
+  // UpdateOrganization fails with FAILED_PRECONDITION.
+  string team_settings_url = 12;
+  // The organization's square logo (monitor.Options.TeamIconURL). Empty: none.
+  string team_icon_url = 13;
+  // The deployment's additions to the person's menu (monitor.Options.AccountMenu). Signed-in
+  // people only.
+  AccountMenu account_menu = 14;
+  // True when the deployment handles the organization's invitations
+  // (monitor.Options.Invitations): CreateInvitation returns a link the deployment made.
+  bool team_invitations = 15;
+  // True when GetJoinLink and SetJoinLink are available.
+  bool join_links = 16;
+  // True when the organization is fixed by the address the app is served from: X-Sancho-Org
+  // is ignored and the client offers no organization switcher.
+  bool organization_pinned = 17;
 }
 
 message UpdateOrganizationRequest {
@@ -162,6 +227,56 @@ message RemoveMemberRequest {
 }
 
 message RemoveMemberResponse {}
+
+message SetMemberRoleRequest {
+  string user_id = 1;
+  // ROLE_OWNER or ROLE_MEMBER.
+  Role role = 2;
+}
+
+message SetMemberRoleResponse {
+  Member member = 1;
+}
+
+message LeaveOrganizationRequest {}
+
+message LeaveOrganizationResponse {}
+
+message JoinLink {
+  // Anyone who signs in through it joins as a member.
+  string url = 1;
+  // Lower-cased e-mail domains whose verified addresses may join.
+  repeated string domains = 2;
+  // E-mail of the admin who made it. The link works only while they are an admin.
+  string creator = 3;
+  google.protobuf.Timestamp create_time = 4;
+}
+
+message GetJoinLinkRequest {}
+
+message GetJoinLinkResponse {
+  // Unset: the organization has no join link.
+  JoinLink join_link = 1;
+  // The domain a new link starts with (usually the caller's own).
+  string domain = 2;
+  // Why a join link cannot be made, for example when the caller's address is at a public
+  // mail provider. Empty when one can.
+  string unavailable_reason = 3;
+}
+
+message SetJoinLinkRequest {
+  // False turns the link off.
+  bool enabled = 1;
+  // Domains for the link; empty keeps the current ones (or the default for a new link).
+  repeated string domains = 2;
+  // Keep the current address and change only the domains. False makes a new address, so
+  // the old link stops working.
+  bool keep_address = 3;
+}
+
+message SetJoinLinkResponse {
+  JoinLink join_link = 1;
+}
 
 message Invitation {
   string id = 1;

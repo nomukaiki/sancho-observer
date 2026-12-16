@@ -38,6 +38,8 @@ type env struct {
 	srv   *httptest.Server
 	store *account.Store
 	mail  *fakeMailer
+	// removed records Options.MemberRemoved calls as "org/user".
+	removed []string
 }
 
 // fakeMailer records the e-mail the engine sends; addresses at fail.example are refused.
@@ -151,7 +153,10 @@ func (testLimits) CheckInvite(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) e
 	return nil
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
+
+// newEnvWith is newEnv with changes to the handler's Options (for example a distribution's hooks).
+func newEnvWith(t *testing.T, change func(*Options)) *env {
 	t.Helper()
 	pg := testdb.Postgres(t)
 	ch := testdb.ClickHouse(t)
@@ -159,7 +164,8 @@ func newEnv(t *testing.T) *env {
 	store := account.NewStore(pg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	admin := &account.AdminAuth{Token: adminToken, Store: store}
 	mail := &fakeMailer{}
-	srv := httptest.NewServer(NewHandler(Options{
+	e := &env{t: t, pg: pg, ch: ch, box: box, store: store, mail: mail}
+	o := Options{
 		Postgres: pg, ClickHouse: ch, Secrets: box, LivePoll: 100 * time.Millisecond,
 		Middleware:    func(h http.Handler) http.Handler { return testAuth(store, admin.Middleware(h)) },
 		Limits:        testLimits{},
@@ -168,9 +174,17 @@ func newEnv(t *testing.T) *env {
 		AllowCreateOrganization: true,
 		InvitationURL:           func(id uuid.UUID) string { return "https://app.test/join/" + id.String() },
 		Email:                   mail,
-	}))
-	t.Cleanup(srv.Close)
-	return &env{t: t, pg: pg, ch: ch, box: box, srv: srv, store: store, mail: mail}
+		MemberRemoved: func(_ context.Context, _ pgx.Tx, org, user uuid.UUID) error {
+			e.removed = append(e.removed, org.String()+"/"+user.String())
+			return nil
+		},
+	}
+	if change != nil {
+		change(&o)
+	}
+	e.srv = httptest.NewServer(NewHandler(o))
+	t.Cleanup(e.srv.Close)
+	return e
 }
 
 // user is an authenticated user acting in one organization.

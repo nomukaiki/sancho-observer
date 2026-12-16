@@ -1,6 +1,6 @@
 # ADR 0009 — Users create organizations and invite members
 
-- Status: **Proposed**
+- Status: **Proposed**; roles and leaving amended by [ADR 0024](0024-admins-and-members.md)
 - Date: 2026-11-30
 
 ## Context

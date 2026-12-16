@@ -42,6 +42,10 @@ var orgScopedInHandler = map[string]bool{
 	"sancho.account.v1.AccountService.ListInvitations":        true,
 	"sancho.account.v1.AccountService.RevokeInvitation":       true,
 	"sancho.account.v1.AccountService.AcceptInvitation":       true,
+	"sancho.account.v1.AccountService.SetMemberRole":          true,
+	"sancho.account.v1.AccountService.LeaveOrganization":      true,
+	"sancho.account.v1.AccountService.GetJoinLink":            true,
+	"sancho.account.v1.AccountService.SetJoinLink":            true,
 }
 
 // TestEveryRPCIsTenantScoped fails when an RPC is added to the monitor API that neither

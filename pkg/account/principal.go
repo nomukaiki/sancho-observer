@@ -64,6 +64,20 @@ func (p *Principal) Actor() string {
 
 type principalKey struct{}
 
+type pinnedKey struct{}
+
+// WithOrgPinned marks a request whose organization is fixed by the address it was sent to
+// (monitor.Options.PinOrganization): the client offers no organization switcher.
+func WithOrgPinned(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pinnedKey{}, true)
+}
+
+// OrgPinned reports whether WithOrgPinned marked ctx.
+func OrgPinned(ctx context.Context) bool {
+	v, _ := ctx.Value(pinnedKey{}).(bool)
+	return v
+}
+
 // WithPrincipal returns a context carrying p. Authentication middleware calls it.
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, principalKey{}, p)
