@@ -307,3 +307,18 @@ func TestAdminTokenSignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestIssuerUnderLocalhost(t *testing.T) {
+	for issuer, ok := range map[string]bool{
+		"http://acme.localhost:8082": true,
+		"http://localhost:8082":      true,
+		"http://acme.example.com":    false,
+		"http://localhost.evil.com":  false,
+	} {
+		_, err := NewServer(Options{Issuer: issuer, ResourcePath: "/mcp", Store: NewStore(nil), SignIn: nil})
+		// SignIn is nil, so a valid issuer fails on the next check instead.
+		if got := err == nil || !strings.Contains(err.Error(), "Issuer"); got != ok {
+			t.Errorf("%s: err = %v", issuer, err)
+		}
+	}
+}

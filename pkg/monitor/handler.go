@@ -103,10 +103,43 @@ type Options struct {
 	// invitation to an organization, sent to the invitee (ADR 0022; needs InvitationURL).
 	// Nil: the engine sends no e-mail and owners share invitation links themselves.
 	Email email.Sender
+
+	// Hooks for a distribution that hosts many teams, each with its own address (ADR 0025).
+	// All optional; nil keeps the self-hosted behaviour.
+
+	// TeamAddress returns the organization's own web address (shown in Settings > Team).
+	TeamAddress func(ctx context.Context, orgID uuid.UUID) string
+	// TeamSettingsURL returns where the organization is renamed, moved and deleted. When it
+	// returns a URL, Settings > Team is read-only with a "Manage team" link for admins and
+	// UpdateOrganization is refused.
+	TeamSettingsURL func(ctx context.Context, orgID uuid.UUID) string
+	// TeamIconURL returns the URL of the organization's square logo ("" for none), shown in
+	// the top bar and Settings > Team.
+	TeamIconURL func(ctx context.Context, orgID uuid.UUID) string
+	// AccountMenu adds the person's other teams and the distribution's links (Create a team,
+	// profile, ...) to the menu under their name. Runs on every page load.
+	AccountMenu func(ctx context.Context, p *account.Principal) (*account.Menu, error)
+	// Invitations takes over the organization's invitations in Settings > People; when it
+	// also implements account.JoinLinks, admins get a join link.
+	Invitations account.Invitations
+	// MemberRemoved runs in the transaction that removes a member (or lets one leave), so the
+	// distribution can end their sessions in the organization at once.
+	MemberRemoved func(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) error
+	// PinOrganization fixes the organization of a request by its address (for example the
+	// team of the host name). When it returns true, X-Sancho-Org is removed before Middleware
+	// runs, a caller whose Principal is in another organization is refused (NOT_FOUND for
+	// RPCs), and GetCurrentUser reports organization_pinned so the web UI hides its switcher.
+	// The distribution's Middleware must still put the caller in that organization.
+	PinOrganization func(r *http.Request) (uuid.UUID, bool)
+	// StorageQuota returns the organization's storage limit, shown on the Usage page with a
+	// meter (and its Notice as a banner on every page). The engine enforces nothing: a
+	// distribution discards events at ingest with collector.Identity.Discard. Nil: no limit
+	// and no meter (ADR 0026).
+	StorageQuota func(ctx context.Context, orgID uuid.UUID) (*account.StorageQuota, error)
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, ExperimentService, LiveService,
-// SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
+// SettingsService, DashboardService, UsageService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
 // Tenant isolation is not optional: TenantInterceptor always runs first, then
@@ -134,12 +167,55 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).WithInvitationURL(o.InvitationURL).WithInvitationEmail(o.Email), opts...))
+	mux.Handle(monitorv1connect.NewUsageServiceHandler(NewUsageService(o.Postgres, o.ClickHouse), opts...))
+	accounts := account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).
+		WithInvitationURL(o.InvitationURL).WithInvitationEmail(o.Email).
+		WithHooks(account.Hooks{TeamAddress: o.TeamAddress, TeamSettingsURL: o.TeamSettingsURL, TeamIconURL: o.TeamIconURL,
+			AccountMenu: o.AccountMenu, Invitations: o.Invitations, MemberRemoved: o.MemberRemoved, StorageQuota: o.StorageQuota})
+	mux.Handle(accountv1connect.NewAccountServiceHandler(accounts, opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)
 	}
-	if o.Middleware != nil {
-		return o.Middleware(mux)
+	var h http.Handler = mux
+	if o.PinOrganization != nil {
+		h = pinCheck(o.PinOrganization, h)
 	}
-	return mux
+	if o.Middleware != nil {
+		h = o.Middleware(h)
+	}
+	if o.PinOrganization != nil {
+		h = pinStrip(o.PinOrganization, h)
+	}
+	return h
+}
+
+// pinStrip removes X-Sancho-Org from requests whose organization is fixed by their address,
+// before any authentication middleware can honour it.
+func pinStrip(pin func(*http.Request) (uuid.UUID, bool), next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := pin(r); ok {
+			r.Header.Del(account.OrgHeader)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// pinCheck refuses callers whose Principal is not in the organization fixed by the request's
+// address, and marks the context so GetCurrentUser reports it.
+func pinCheck(pin func(*http.Request) (uuid.UUID, bool), next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		org, ok := pin(r)
+		if !ok {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx := r.Context()
+		if p, has := account.PrincipalFrom(ctx); has && p.OrgID != org {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"not_found","message":"not found"}`))
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(account.WithOrgPinned(ctx)))
+	})
 }

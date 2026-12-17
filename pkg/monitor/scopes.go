@@ -73,13 +73,13 @@ var procedureScopes = map[string]string{
 	"/sancho.monitor.v1.DashboardService/UpdateDashboard": account.ScopeDashboardsWrite,
 	"/sancho.monitor.v1.DashboardService/DeleteDashboard": account.ScopeDashboardsWrite,
 
+	"/sancho.monitor.v1.UsageService/GetUsage": account.ScopeAnalyticsRead,
+
 	"/sancho.account.v1.AccountService/GetCurrentUser": "",
 }
 
 // webOnly lists the RPCs deliberately unavailable to OAuth grants (checked by tests).
 var webOnly = map[string]bool{
-	"/sancho.monitor.v1.ExperimentService/UpdateExperimentSettings": true,
-	"/sancho.monitor.v1.ResearchService/UpdateResearchSettings":     true,
 	"/sancho.monitor.v1.SettingsService/GetStorageSettings":         true,
 	"/sancho.monitor.v1.SettingsService/UpdateStorageSettings":      true,
 	"/sancho.monitor.v1.SettingsService/GetBigQueryExport":          true,
@@ -93,6 +93,12 @@ var webOnly = map[string]bool{
 	"/sancho.account.v1.AccountService/ListInvitations":             true,
 	"/sancho.account.v1.AccountService/RevokeInvitation":            true,
 	"/sancho.account.v1.AccountService/AcceptInvitation":            true,
+	"/sancho.account.v1.AccountService/SetMemberRole":               true,
+	"/sancho.account.v1.AccountService/LeaveOrganization":           true,
+	"/sancho.account.v1.AccountService/GetJoinLink":                 true,
+	"/sancho.account.v1.AccountService/SetJoinLink":                 true,
+	"/sancho.monitor.v1.ExperimentService/UpdateExperimentSettings": true,
+	"/sancho.monitor.v1.ResearchService/UpdateResearchSettings":     true,
 }
 
 // ScopeInterceptor limits callers with an OAuth grant to the RPCs and scopes in

@@ -39,6 +39,12 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Quotas on the organizations users create and on members (invitations) | `monitor.Options.AccountLimits` (`account.Limits`) | `pkg/monitor`, `pkg/account` |
 | Sending the e-mail the engine writes (invitation links to invitees) through your provider ([ADR 0022](adr/0022-invitation-emails.md)) | `monitor.Options.Email` (`email.Sender`; needs `InvitationURL`) | `pkg/monitor`, `pkg/email` |
 | Organizations, users, memberships, audit entries | `account.Store` | `pkg/account` |
+| A team's own address, its logo, and where it is managed (Settings > Team read-only with Manage team) ([ADR 0025](adr/0025-distributions-that-host-many-teams.md)) | `monitor.Options.TeamAddress`, `TeamIconURL`, `TeamSettingsURL` | `pkg/monitor` |
+| The person's other teams and the distribution's links in the menu under their name | `monitor.Options.AccountMenu` (`account.Menu`) | `pkg/monitor`, `pkg/account` |
+| The team's invitations and a join link by e-mail domain, in Settings > People | `monitor.Options.Invitations` (`account.Invitations`, optionally `account.JoinLinks`) | `pkg/monitor`, `pkg/account` |
+| Ending a removed member's sessions in the same transaction ([ADR 0024](adr/0024-admins-and-members.md)) | `monitor.Options.MemberRemoved` | `pkg/monitor` |
+| The organization fixed by the request's address (no switcher, `X-Sancho-Org` ignored) | `monitor.Options.PinOrganization` | `pkg/monitor` |
+| Deleting a team: what it holds and one transaction for the engine's tables | `account.Store.Contents`, `account.Store.DeleteOrganization` | `pkg/account` |
 | Extra RPC services or HTTP routes on the monitor (accounts, billing) | `monitor.Options.Register` | `pkg/monitor` |
 | The app's sign-in for MCP clients (OAuth consent); principal of MCP requests | `oauth.SignIn` (returns an `account.Principal`) + `mcpserver.Options.Context` | `pkg/oauth`, `pkg/mcpserver` |
 | Command-line access to the monitor API (the `sancho` CLI): OAuth tokens for the `/api` resource become the request's Principal | `apiauth.Middleware` in front of your session middleware, with `oauth.Options.Resources: apiauth.Resource()` and `oauth.Options.NativeClients: apiauth.CLIClient` | `pkg/apiauth`, `pkg/oauth` |
@@ -46,6 +52,9 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Which sign-in provider the user picked (`provider=google|github` from `sancho login --provider`), and which one they used | `oauth.ProviderHint(r)` in `SignIn.StartSignIn`; set `account.Principal.Provider` (shown by `whoami`) | `pkg/oauth`, `pkg/account` |
 | Usage of the Sancho MCP server itself (e.g. reported to a Sancho collector with the Go SDK's `Client.Record`) | `mcpserver.Options.Observer` (`mcp.Observer`) | `pkg/mcpserver`, `pkg/mcp` |
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
+| Accepting events without storing them, e.g. at a storage limit (counted as ignored per day) ([ADR 0026](adr/0026-storage-usage.md)) | set `collector.Identity.Discard` in your `Verifier` | `pkg/collector` |
+| A storage limit shown on the Usage page and as a banner; the team's stored bytes for checking it | `monitor.Options.StorageQuota` (`account.StorageQuota`), `monitor.StoredBytes` | `pkg/monitor`, `pkg/account` |
+| Removing a deleted team's events from ClickHouse | `retention.Purge` | `pkg/retention` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |
 | The version and commit `/healthz` and the web UI report | `-ldflags "-X …/pkg/buildinfo.Version=… -X …/pkg/buildinfo.Commit=…"` | `pkg/buildinfo` |
@@ -63,7 +72,8 @@ follows these conventions ([ADR 0009](adr/0009-organizations-and-invitations.md)
 - Add `X-Sancho-Sign-Out: /your/sign-out` to authenticated responses; the UI's "Sign out"
   sends `POST` there with the CSRF header.
 - Honour `X-Sancho-Org` (the organization the user picked) when the user is a member of it,
-  and fall back to your default organization otherwise.
+  and fall back to your default organization otherwise. A distribution that gives every
+  organization its own address sets `monitor.Options.PinOrganization` instead.
 - A user who belongs to no organization yet gets a Principal with `OrgID == uuid.Nil`; the UI
   then shows onboarding (create an organization or accept an invitation). `Principal.Email`
   must be verified: invitations addressed to it can be accepted.

@@ -58,6 +58,12 @@ const (
 	// AccountServiceRemoveMemberProcedure is the fully-qualified name of the AccountService's
 	// RemoveMember RPC.
 	AccountServiceRemoveMemberProcedure = "/sancho.account.v1.AccountService/RemoveMember"
+	// AccountServiceSetMemberRoleProcedure is the fully-qualified name of the AccountService's
+	// SetMemberRole RPC.
+	AccountServiceSetMemberRoleProcedure = "/sancho.account.v1.AccountService/SetMemberRole"
+	// AccountServiceLeaveOrganizationProcedure is the fully-qualified name of the AccountService's
+	// LeaveOrganization RPC.
+	AccountServiceLeaveOrganizationProcedure = "/sancho.account.v1.AccountService/LeaveOrganization"
 	// AccountServiceCreateInvitationProcedure is the fully-qualified name of the AccountService's
 	// CreateInvitation RPC.
 	AccountServiceCreateInvitationProcedure = "/sancho.account.v1.AccountService/CreateInvitation"
@@ -70,6 +76,12 @@ const (
 	// AccountServiceAcceptInvitationProcedure is the fully-qualified name of the AccountService's
 	// AcceptInvitation RPC.
 	AccountServiceAcceptInvitationProcedure = "/sancho.account.v1.AccountService/AcceptInvitation"
+	// AccountServiceGetJoinLinkProcedure is the fully-qualified name of the AccountService's
+	// GetJoinLink RPC.
+	AccountServiceGetJoinLinkProcedure = "/sancho.account.v1.AccountService/GetJoinLink"
+	// AccountServiceSetJoinLinkProcedure is the fully-qualified name of the AccountService's
+	// SetJoinLink RPC.
+	AccountServiceSetJoinLinkProcedure = "/sancho.account.v1.AccountService/SetJoinLink"
 )
 
 // AccountServiceClient is a client for the sancho.account.v1.AccountService service.
@@ -89,7 +101,15 @@ type AccountServiceClient interface {
 	// change: clients pick it with the X-Sancho-Org header.
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	// Removes a member from the active organization. Owners only; the last owner stays.
+	// Immediate: in the same transaction the member's OAuth grants (MCP clients, the CLI) for
+	// the organization are revoked, the invitations they sent are withdrawn, and the
+	// deployment ends their sessions in it (monitor.Options.MemberRemoved).
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Changes a member's role. Owners only; the last owner cannot be demoted.
+	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
+	// The caller leaves the active organization, with the same effects as RemoveMember. The
+	// last owner cannot leave.
+	LeaveOrganization(context.Context, *connect.Request[v1.LeaveOrganizationRequest]) (*connect.Response[v1.LeaveOrganizationResponse], error)
 	// Invites an e-mail address to the active organization. Owners only. A pending
 	// invitation to the same address is replaced. Where the deployment sends e-mail, the link
 	// is e-mailed to the invitee (Invitation.email_time).
@@ -101,6 +121,12 @@ type AccountServiceClient interface {
 	// Joins the organization of a pending invitation addressed to the caller's e-mail
 	// address. Callers without any organization yet may call it.
 	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
+	// The organization's join link, where the deployment offers one
+	// (GetCurrentUserResponse.join_links): anyone who signs in through it with a verified
+	// address at one of its domains joins as a member. Owners only.
+	GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error)
+	// Creates, changes or turns off the join link. Owners only.
+	SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error)
 }
 
 // NewAccountServiceClient constructs a client for the sancho.account.v1.AccountService service. By
@@ -150,6 +176,18 @@ func NewAccountServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(accountServiceMethods.ByName("RemoveMember")),
 			connect.WithClientOptions(opts...),
 		),
+		setMemberRole: connect.NewClient[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse](
+			httpClient,
+			baseURL+AccountServiceSetMemberRoleProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("SetMemberRole")),
+			connect.WithClientOptions(opts...),
+		),
+		leaveOrganization: connect.NewClient[v1.LeaveOrganizationRequest, v1.LeaveOrganizationResponse](
+			httpClient,
+			baseURL+AccountServiceLeaveOrganizationProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("LeaveOrganization")),
+			connect.WithClientOptions(opts...),
+		),
 		createInvitation: connect.NewClient[v1.CreateInvitationRequest, v1.CreateInvitationResponse](
 			httpClient,
 			baseURL+AccountServiceCreateInvitationProcedure,
@@ -174,6 +212,18 @@ func NewAccountServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(accountServiceMethods.ByName("AcceptInvitation")),
 			connect.WithClientOptions(opts...),
 		),
+		getJoinLink: connect.NewClient[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse](
+			httpClient,
+			baseURL+AccountServiceGetJoinLinkProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("GetJoinLink")),
+			connect.WithClientOptions(opts...),
+		),
+		setJoinLink: connect.NewClient[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse](
+			httpClient,
+			baseURL+AccountServiceSetJoinLinkProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("SetJoinLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -185,10 +235,14 @@ type accountServiceClient struct {
 	listAuditEvents    *connect.Client[v1.ListAuditEventsRequest, v1.ListAuditEventsResponse]
 	createOrganization *connect.Client[v1.CreateOrganizationRequest, v1.CreateOrganizationResponse]
 	removeMember       *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	setMemberRole      *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	leaveOrganization  *connect.Client[v1.LeaveOrganizationRequest, v1.LeaveOrganizationResponse]
 	createInvitation   *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
 	listInvitations    *connect.Client[v1.ListInvitationsRequest, v1.ListInvitationsResponse]
 	revokeInvitation   *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
 	acceptInvitation   *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
+	getJoinLink        *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
+	setJoinLink        *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
 }
 
 // GetCurrentUser calls sancho.account.v1.AccountService.GetCurrentUser.
@@ -221,6 +275,16 @@ func (c *accountServiceClient) RemoveMember(ctx context.Context, req *connect.Re
 	return c.removeMember.CallUnary(ctx, req)
 }
 
+// SetMemberRole calls sancho.account.v1.AccountService.SetMemberRole.
+func (c *accountServiceClient) SetMemberRole(ctx context.Context, req *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error) {
+	return c.setMemberRole.CallUnary(ctx, req)
+}
+
+// LeaveOrganization calls sancho.account.v1.AccountService.LeaveOrganization.
+func (c *accountServiceClient) LeaveOrganization(ctx context.Context, req *connect.Request[v1.LeaveOrganizationRequest]) (*connect.Response[v1.LeaveOrganizationResponse], error) {
+	return c.leaveOrganization.CallUnary(ctx, req)
+}
+
 // CreateInvitation calls sancho.account.v1.AccountService.CreateInvitation.
 func (c *accountServiceClient) CreateInvitation(ctx context.Context, req *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
 	return c.createInvitation.CallUnary(ctx, req)
@@ -241,6 +305,16 @@ func (c *accountServiceClient) AcceptInvitation(ctx context.Context, req *connec
 	return c.acceptInvitation.CallUnary(ctx, req)
 }
 
+// GetJoinLink calls sancho.account.v1.AccountService.GetJoinLink.
+func (c *accountServiceClient) GetJoinLink(ctx context.Context, req *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {
+	return c.getJoinLink.CallUnary(ctx, req)
+}
+
+// SetJoinLink calls sancho.account.v1.AccountService.SetJoinLink.
+func (c *accountServiceClient) SetJoinLink(ctx context.Context, req *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error) {
+	return c.setJoinLink.CallUnary(ctx, req)
+}
+
 // AccountServiceHandler is an implementation of the sancho.account.v1.AccountService service.
 type AccountServiceHandler interface {
 	// The caller, the active organization, their role and usage.
@@ -258,7 +332,15 @@ type AccountServiceHandler interface {
 	// change: clients pick it with the X-Sancho-Org header.
 	CreateOrganization(context.Context, *connect.Request[v1.CreateOrganizationRequest]) (*connect.Response[v1.CreateOrganizationResponse], error)
 	// Removes a member from the active organization. Owners only; the last owner stays.
+	// Immediate: in the same transaction the member's OAuth grants (MCP clients, the CLI) for
+	// the organization are revoked, the invitations they sent are withdrawn, and the
+	// deployment ends their sessions in it (monitor.Options.MemberRemoved).
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Changes a member's role. Owners only; the last owner cannot be demoted.
+	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
+	// The caller leaves the active organization, with the same effects as RemoveMember. The
+	// last owner cannot leave.
+	LeaveOrganization(context.Context, *connect.Request[v1.LeaveOrganizationRequest]) (*connect.Response[v1.LeaveOrganizationResponse], error)
 	// Invites an e-mail address to the active organization. Owners only. A pending
 	// invitation to the same address is replaced. Where the deployment sends e-mail, the link
 	// is e-mailed to the invitee (Invitation.email_time).
@@ -270,6 +352,12 @@ type AccountServiceHandler interface {
 	// Joins the organization of a pending invitation addressed to the caller's e-mail
 	// address. Callers without any organization yet may call it.
 	AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error)
+	// The organization's join link, where the deployment offers one
+	// (GetCurrentUserResponse.join_links): anyone who signs in through it with a verified
+	// address at one of its domains joins as a member. Owners only.
+	GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error)
+	// Creates, changes or turns off the join link. Owners only.
+	SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error)
 }
 
 // NewAccountServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -315,6 +403,18 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 		connect.WithSchema(accountServiceMethods.ByName("RemoveMember")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accountServiceSetMemberRoleHandler := connect.NewUnaryHandler(
+		AccountServiceSetMemberRoleProcedure,
+		svc.SetMemberRole,
+		connect.WithSchema(accountServiceMethods.ByName("SetMemberRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceLeaveOrganizationHandler := connect.NewUnaryHandler(
+		AccountServiceLeaveOrganizationProcedure,
+		svc.LeaveOrganization,
+		connect.WithSchema(accountServiceMethods.ByName("LeaveOrganization")),
+		connect.WithHandlerOptions(opts...),
+	)
 	accountServiceCreateInvitationHandler := connect.NewUnaryHandler(
 		AccountServiceCreateInvitationProcedure,
 		svc.CreateInvitation,
@@ -339,6 +439,18 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 		connect.WithSchema(accountServiceMethods.ByName("AcceptInvitation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accountServiceGetJoinLinkHandler := connect.NewUnaryHandler(
+		AccountServiceGetJoinLinkProcedure,
+		svc.GetJoinLink,
+		connect.WithSchema(accountServiceMethods.ByName("GetJoinLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accountServiceSetJoinLinkHandler := connect.NewUnaryHandler(
+		AccountServiceSetJoinLinkProcedure,
+		svc.SetJoinLink,
+		connect.WithSchema(accountServiceMethods.ByName("SetJoinLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/sancho.account.v1.AccountService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccountServiceGetCurrentUserProcedure:
@@ -353,6 +465,10 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 			accountServiceCreateOrganizationHandler.ServeHTTP(w, r)
 		case AccountServiceRemoveMemberProcedure:
 			accountServiceRemoveMemberHandler.ServeHTTP(w, r)
+		case AccountServiceSetMemberRoleProcedure:
+			accountServiceSetMemberRoleHandler.ServeHTTP(w, r)
+		case AccountServiceLeaveOrganizationProcedure:
+			accountServiceLeaveOrganizationHandler.ServeHTTP(w, r)
 		case AccountServiceCreateInvitationProcedure:
 			accountServiceCreateInvitationHandler.ServeHTTP(w, r)
 		case AccountServiceListInvitationsProcedure:
@@ -361,6 +477,10 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 			accountServiceRevokeInvitationHandler.ServeHTTP(w, r)
 		case AccountServiceAcceptInvitationProcedure:
 			accountServiceAcceptInvitationHandler.ServeHTTP(w, r)
+		case AccountServiceGetJoinLinkProcedure:
+			accountServiceGetJoinLinkHandler.ServeHTTP(w, r)
+		case AccountServiceSetJoinLinkProcedure:
+			accountServiceSetJoinLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -394,6 +514,14 @@ func (UnimplementedAccountServiceHandler) RemoveMember(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.RemoveMember is not implemented"))
 }
 
+func (UnimplementedAccountServiceHandler) SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.SetMemberRole is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) LeaveOrganization(context.Context, *connect.Request[v1.LeaveOrganizationRequest]) (*connect.Response[v1.LeaveOrganizationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.LeaveOrganization is not implemented"))
+}
+
 func (UnimplementedAccountServiceHandler) CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.CreateInvitation is not implemented"))
 }
@@ -408,4 +536,12 @@ func (UnimplementedAccountServiceHandler) RevokeInvitation(context.Context, *con
 
 func (UnimplementedAccountServiceHandler) AcceptInvitation(context.Context, *connect.Request[v1.AcceptInvitationRequest]) (*connect.Response[v1.AcceptInvitationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.AcceptInvitation is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.GetJoinLink is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sancho.account.v1.AccountService.SetJoinLink is not implemented"))
 }
