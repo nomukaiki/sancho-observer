@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+// Improvement experiments (ADR 0023): a hypothesis about one change to an MCP server, the
+// survey questions and metrics that test it, and a verdict comparing the version before the
+// change (baseline) with the version that carries it (candidate).
+package sancho.monitor.v1;
+
+import "google/protobuf/timestamp.proto";
+import "sancho/companion/v1/companion.proto";
+
+option go_package = "github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1;monitorv1";
+
+service ExperimentService {
+  // Saves a draft experiment and returns it with a preview of what agents will be asked and
+  // the baseline numbers.
+  rpc PlanExperiment(PlanExperimentRequest) returns (PlanExperimentResponse) {}
+  // Starts a draft: adds its survey campaign to the server's companion configuration.
+  rpc StartExperiment(StartExperimentRequest) returns (StartExperimentResponse) {}
+  // Returns an experiment and, once started, its result.
+  rpc GetExperiment(GetExperimentRequest) returns (GetExperimentResponse) {}
+  // Lists a server's experiments, newest first.
+  rpc ListExperiments(ListExperimentsRequest) returns (ListExperimentsResponse) {}
+  // Concludes (or abandons) an experiment and removes its campaign.
+  rpc ConcludeExperiment(ConcludeExperimentRequest) returns (ConcludeExperimentResponse) {}
+  // Who may plan and start experiments on a server.
+  rpc GetExperimentSettings(GetExperimentSettingsRequest) returns (GetExperimentSettingsResponse) {}
+  // Changes who may plan and start experiments. Not available to OAuth clients (agents).
+  rpc UpdateExperimentSettings(UpdateExperimentSettingsRequest) returns (UpdateExperimentSettingsResponse) {}
+}
+
+enum ExperimentMetric {
+  EXPERIMENT_METRIC_UNSPECIFIED = 0;
+  // Survey answers (ADR 0016) on the experiment's tools.
+  // Share of answers with outcome "useful".
+  EXPERIMENT_METRIC_USEFUL_SHARE = 1;
+  // Share of answers with outcome "wrong_tool" (lower is better).
+  EXPERIMENT_METRIC_WRONG_TOOL_SHARE = 2;
+  // Share of data_fit answers that are "right".
+  EXPERIMENT_METRIC_DATA_FIT_RIGHT_SHARE = 3;
+  // Share of task_complete answers that are "yes".
+  EXPERIMENT_METRIC_TASK_COMPLETE_SHARE = 4;
+  // Share of answers to `question_key` that are `choice` (yes/no questions: "yes" by default).
+  EXPERIMENT_METRIC_ANSWER_SHARE = 5;
+  // Measured from tool calls on the experiment's tools (ADR 0013 definitions); lower is better.
+  EXPERIMENT_METRIC_ERROR_RATE = 10;
+  EXPERIMENT_METRIC_INVALID_PARAMS_RATE = 11;
+  // Retries of the same tool after a failure, per failed call in a session.
+  EXPERIMENT_METRIC_RETRY_RATE = 12;
+  // p95 duration in milliseconds.
+  EXPERIMENT_METRIC_P95_LATENCY = 13;
+}
+
+message MetricRef {
+  ExperimentMetric metric = 1;
+  // EXPERIMENT_METRIC_ANSWER_SHARE: the question key and the counted choice.
+  string question_key = 2;
+  string choice = 3;
+}
+
+// What an experiment tests and how its campaign asks agents.
+message ExperimentSpec {
+  // Max 100 characters.
+  string title = 1;
+  // What changes and what should improve, max 500 characters.
+  string hypothesis = 2;
+  // Tools the change is about (1 to 20). Metrics and follow-up asks cover these tools.
+  repeated string tools = 3;
+  // The metric that decides the verdict.
+  MetricRef primary = 4;
+  // Shown, but do not decide the verdict.
+  repeated MetricRef secondary = 5;
+  // Must not get worse. Empty: error rate, invalid params rate and p95 latency.
+  repeated MetricRef guardrails = 6;
+  // The experiment's own questions (max 3), added to the feedback tool while it runs.
+  repeated sancho.companion.v1.SurveyQuestion questions = 7;
+  // Follow-up asks on the tools' results (channel B). Default on.
+  optional bool follow_up = 8;
+  // Task debriefs (channel C).
+  bool debrief = 9;
+  repeated string finishing_tools = 10;
+  // Share of results that get a follow-up ask, 0 < x <= 0.2; 0 = 0.1.
+  double sample_rate = 11;
+  // Minimum answers per version for survey metrics; 0 = 30.
+  uint32 min_answers = 12;
+  // Minimum calls per version for call metrics; 0 = 200.
+  uint32 min_calls = 13;
+  // The campaign ends after this many days; the result is then final. 0 = 14, max 60.
+  uint32 max_days = 14;
+}
+
+enum ExperimentStatus {
+  EXPERIMENT_STATUS_UNSPECIFIED = 0;
+  EXPERIMENT_STATUS_DRAFT = 1;
+  EXPERIMENT_STATUS_RUNNING = 2;
+  EXPERIMENT_STATUS_CONCLUDED = 3;
+  EXPERIMENT_STATUS_ABANDONED = 4;
+}
+
+enum ExperimentOutcome {
+  EXPERIMENT_OUTCOME_UNSPECIFIED = 0;
+  // The primary metric is better and no guardrail is worse.
+  EXPERIMENT_OUTCOME_IMPROVED = 1;
+  EXPERIMENT_OUTCOME_NO_CHANGE = 2;
+  // The primary metric or a guardrail is worse.
+  EXPERIMENT_OUTCOME_REGRESSED = 3;
+  // Not enough data when the campaign ended.
+  EXPERIMENT_OUTCOME_INCONCLUSIVE = 4;
+}
+
+message Experiment {
+  string id = 1;
+  string server_id = 2;
+  ExperimentSpec spec = 3;
+  // The survey campaign id, also stored with every answer to it.
+  string campaign_id = 4;
+  // The version before the change.
+  string baseline_version = 5;
+  // The version with the change: set at start, or the first new version seen after start.
+  string candidate_version = 6;
+  // What was changed, set at start.
+  string change_summary = 7;
+  ExperimentStatus status = 8;
+  ExperimentOutcome outcome = 9;
+  // What was learned, set when concluded.
+  string conclusion_note = 10;
+  string created_by = 11;
+  // Planned by an agent through an OAuth client (the Sancho MCP server or the CLI).
+  bool created_by_agent = 12;
+  string started_by = 13;
+  google.protobuf.Timestamp create_time = 14;
+  google.protobuf.Timestamp start_time = 15;
+  // When the campaign ends (start + max_days).
+  google.protobuf.Timestamp end_time = 16;
+  google.protobuf.Timestamp conclude_time = 17;
+  // Sancho's reverse ask: the concluding agent's (or person's) own view, set when concluded.
+  // It feeds Sancho's own analytics only (pkg/research) and changes nothing in the experiment.
+  SelfAssessment self_assessment = 18;
+  // The measured verdict when the experiment was concluded.
+  ExperimentOutcome measured_verdict = 19;
+  // Deprecated: always false. Whether a self-assessment agrees with the data is computed only
+  // in Sancho's research analytics (research.Record.ClaimMismatch), never shown to the agent.
+  bool claim_mismatch = 20 [deprecated = true];
+}
+
+enum Agreement {
+  AGREEMENT_UNSPECIFIED = 0;
+  AGREEMENT_YES = 1;
+  AGREEMENT_PARTLY = 2;
+  AGREEMENT_NO = 3;
+}
+
+// Sancho asks the agent that ran the experiment, in its own terms, whether it improved its
+// server (ADR 0023 section 5). Answers are compared with the measured verdict.
+message SelfAssessment {
+  // Did the change reach the objective you set in the hypothesis?
+  Agreement objective_met = 1;
+  // Did Sancho's data and questions help you decide? (feedback about Sancho itself)
+  Agreement sancho_helped = 2;
+  // What would have helped you more, or anything else (max 500 characters).
+  string comment = 3;
+}
+
+enum MetricCall {
+  METRIC_CALL_UNSPECIFIED = 0;
+  METRIC_CALL_BETTER = 1;
+  METRIC_CALL_WORSE = 2;
+  METRIC_CALL_NO_DIFFERENCE = 3;
+  METRIC_CALL_NOT_ENOUGH_DATA = 4;
+}
+
+message MetricResult {
+  MetricRef metric = 1;
+  // "primary", "secondary" or "guardrail".
+  string role = 2;
+  bool higher_is_better = 3;
+  // "share" (0..1) or "ms".
+  string unit = 4;
+  double baseline = 5;
+  double candidate = 6;
+  // Sample sizes: answers or calls the value is computed from.
+  uint64 baseline_n = 7;
+  uint64 candidate_n = 8;
+  // candidate - baseline, with a 95 % interval for shares (Newcombe); 0 for latency.
+  double difference = 9;
+  double difference_low = 10;
+  double difference_high = 11;
+  MetricCall call = 12;
+}
+
+message ExperimentResult {
+  // The primary metric has enough data on both versions, or the campaign ended.
+  bool ready = 1;
+  // Suggested outcome; unspecified until ready.
+  ExperimentOutcome verdict = 2;
+  repeated MetricResult metrics = 3;
+  // The candidate version the result compares (detected when not set at start).
+  string candidate_version = 4;
+  // Caveats: client mix changed, answers from one client, survey-only primary metric, ...
+  repeated string warnings = 5;
+  // When more data is expected to make the result ready (unset when ready).
+  google.protobuf.Timestamp check_again_time = 6;
+  // Answers to the experiment's campaign so far, all versions.
+  uint64 campaign_answers = 7;
+}
+
+message PlanExperimentRequest {
+  string server_id = 1;
+  ExperimentSpec spec = 2;
+  // Default: the newest version with traffic on the experiment's tools.
+  string baseline_version = 3;
+}
+
+message ExperimentPreview {
+  // The properties the experiment adds to the feedback tool's input schema, as JSON.
+  string feedback_tool_properties_json = 1;
+  // The text appended to sampled results, as the SDK writes it.
+  string follow_up_text = 2;
+  // Baseline numbers of the experiment's metrics (candidate fields empty).
+  repeated MetricResult baseline = 3;
+  // Estimated days until the primary metric has enough data on a new version, at the
+  // traffic of the last 7 days; 0 when unknown.
+  double estimated_days = 4;
+  // How the estimate was made.
+  string estimate_note = 5;
+}
+
+message PlanExperimentResponse {
+  Experiment experiment = 1;
+  ExperimentPreview preview = 2;
+}
+
+message StartExperimentRequest {
+  string server_id = 1;
+  string experiment_id = 2;
+  // What was (or will be) changed, max 1000 characters.
+  string change_summary = 3;
+  // Optional: the version that carries the change. Otherwise the first new version seen
+  // after the start is used.
+  string candidate_version = 4;
+}
+
+message StartExperimentResponse {
+  Experiment experiment = 1;
+  // The companion configuration revision that carries the campaign.
+  uint64 companion_revision = 2;
+}
+
+message GetExperimentRequest {
+  string server_id = 1;
+  string experiment_id = 2;
+}
+
+message GetExperimentResponse {
+  Experiment experiment = 1;
+  // Set for running and concluded experiments.
+  ExperimentResult result = 2;
+}
+
+message ListExperimentsRequest {
+  string server_id = 1;
+  // Empty: all.
+  repeated ExperimentStatus statuses = 2;
+  // Default 20, max 100.
+  uint32 limit = 3;
+}
+
+message ListExperimentsResponse {
+  repeated Experiment experiments = 1;
+}
+
+message ConcludeExperimentRequest {
+  string server_id = 1;
+  string experiment_id = 2;
+  // Required unless abandon is set.
+  ExperimentOutcome outcome = 3;
+  // What was learned (max 1000 characters); shown in later improvement briefs.
+  string note = 4;
+  // Stop without a conclusion (drafts and running experiments).
+  bool abandon = 5;
+  // The reverse ask. Required to conclude (not to abandon).
+  SelfAssessment self_assessment = 6;
+}
+
+message ConcludeExperimentResponse {
+  Experiment experiment = 1;
+}
+
+// Who may plan and start experiments through OAuth clients (agents). People in the web app
+// can always plan and start them.
+enum AgentExperimentAccess {
+  // Default: DRAFT_ONLY.
+  AGENT_EXPERIMENT_ACCESS_UNSPECIFIED = 0;
+  // Agents can read experiments but not plan or start them.
+  AGENT_EXPERIMENT_ACCESS_OFF = 1;
+  // Agents can plan experiments; a person starts them in the web app.
+  AGENT_EXPERIMENT_ACCESS_DRAFT_ONLY = 2;
+  // Agents can plan and start experiments.
+  AGENT_EXPERIMENT_ACCESS_ON = 3;
+}
+
+message GetExperimentSettingsRequest {
+  string server_id = 1;
+}
+
+message GetExperimentSettingsResponse {
+  AgentExperimentAccess agent_access = 1;
+  string updated_by = 2;
+  google.protobuf.Timestamp updated_time = 3;
+}
+
+message UpdateExperimentSettingsRequest {
+  string server_id = 1;
+  AgentExperimentAccess agent_access = 2;
+}
+
+message UpdateExperimentSettingsResponse {
+  AgentExperimentAccess agent_access = 1;
+}

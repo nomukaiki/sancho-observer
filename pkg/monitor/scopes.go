@@ -54,6 +54,17 @@ var procedureScopes = map[string]string{
 	"/sancho.monitor.v1.CompanionService/GetCompanionConfig":    account.ScopeAnalyticsRead,
 	"/sancho.monitor.v1.CompanionService/UpdateCompanionConfig": account.ScopeServersWrite,
 
+	// Agents plan, start and conclude experiments within the server's agent access setting
+	// (ADR 0023), which only people change (UpdateExperimentSettings is web-only).
+	"/sancho.monitor.v1.ExperimentService/PlanExperiment":        account.ScopeServersWrite,
+	"/sancho.monitor.v1.ExperimentService/StartExperiment":       account.ScopeServersWrite,
+	"/sancho.monitor.v1.ExperimentService/GetExperiment":         account.ScopeAnalyticsRead,
+	"/sancho.monitor.v1.ExperimentService/ListExperiments":       account.ScopeAnalyticsRead,
+	"/sancho.monitor.v1.ExperimentService/ConcludeExperiment":    account.ScopeServersWrite,
+	"/sancho.monitor.v1.ExperimentService/GetExperimentSettings": account.ScopeAnalyticsRead,
+	"/sancho.monitor.v1.ResearchService/GetResearchSettings":     account.ScopeAnalyticsRead,
+	"/sancho.monitor.v1.ResearchService/ListSurveyLibrary":       account.ScopeAnalyticsRead,
+
 	"/sancho.monitor.v1.LiveService/StreamEvents": account.ScopeAnalyticsRead,
 
 	"/sancho.monitor.v1.DashboardService/ListDashboards":  account.ScopeAnalyticsRead,
@@ -69,23 +80,25 @@ var procedureScopes = map[string]string{
 
 // webOnly lists the RPCs deliberately unavailable to OAuth grants (checked by tests).
 var webOnly = map[string]bool{
-	"/sancho.monitor.v1.SettingsService/GetStorageSettings":    true,
-	"/sancho.monitor.v1.SettingsService/UpdateStorageSettings": true,
-	"/sancho.monitor.v1.SettingsService/GetBigQueryExport":     true,
-	"/sancho.monitor.v1.SettingsService/UpdateBigQueryExport":  true,
-	"/sancho.account.v1.AccountService/UpdateOrganization":     true,
-	"/sancho.account.v1.AccountService/ListMembers":            true,
-	"/sancho.account.v1.AccountService/ListAuditEvents":        true,
-	"/sancho.account.v1.AccountService/CreateOrganization":     true,
-	"/sancho.account.v1.AccountService/RemoveMember":           true,
-	"/sancho.account.v1.AccountService/CreateInvitation":       true,
-	"/sancho.account.v1.AccountService/ListInvitations":        true,
-	"/sancho.account.v1.AccountService/RevokeInvitation":       true,
-	"/sancho.account.v1.AccountService/AcceptInvitation":       true,
-	"/sancho.account.v1.AccountService/SetMemberRole":          true,
-	"/sancho.account.v1.AccountService/LeaveOrganization":      true,
-	"/sancho.account.v1.AccountService/GetJoinLink":            true,
-	"/sancho.account.v1.AccountService/SetJoinLink":            true,
+	"/sancho.monitor.v1.SettingsService/GetStorageSettings":         true,
+	"/sancho.monitor.v1.SettingsService/UpdateStorageSettings":      true,
+	"/sancho.monitor.v1.SettingsService/GetBigQueryExport":          true,
+	"/sancho.monitor.v1.SettingsService/UpdateBigQueryExport":       true,
+	"/sancho.account.v1.AccountService/UpdateOrganization":          true,
+	"/sancho.account.v1.AccountService/ListMembers":                 true,
+	"/sancho.account.v1.AccountService/ListAuditEvents":             true,
+	"/sancho.account.v1.AccountService/CreateOrganization":          true,
+	"/sancho.account.v1.AccountService/RemoveMember":                true,
+	"/sancho.account.v1.AccountService/CreateInvitation":            true,
+	"/sancho.account.v1.AccountService/ListInvitations":             true,
+	"/sancho.account.v1.AccountService/RevokeInvitation":            true,
+	"/sancho.account.v1.AccountService/AcceptInvitation":            true,
+	"/sancho.account.v1.AccountService/SetMemberRole":               true,
+	"/sancho.account.v1.AccountService/LeaveOrganization":           true,
+	"/sancho.account.v1.AccountService/GetJoinLink":                 true,
+	"/sancho.account.v1.AccountService/SetJoinLink":                 true,
+	"/sancho.monitor.v1.ExperimentService/UpdateExperimentSettings": true,
+	"/sancho.monitor.v1.ResearchService/UpdateResearchSettings":     true,
 }
 
 // ScopeInterceptor limits callers with an OAuth grant to the RPCs and scopes in

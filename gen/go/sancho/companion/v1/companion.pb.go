@@ -476,8 +476,12 @@ type Campaign struct {
 	// Server versions (exact, or a prefix ending in '*'); empty = all versions.
 	ServerVersions []string `protobuf:"bytes,10,rep,name=server_versions,json=serverVersions,proto3" json:"server_versions,omitempty"`
 	// Optional window.
-	StartTime     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime   *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Questions asked only while this campaign applies (improvement experiments, ADR 0023).
+	// Max 3; keys must not repeat the server-wide questions' or other campaigns' keys. The
+	// collector merges them into `Surveys.questions` for SDKs, so SDKs need no support for it.
+	Questions     []*SurveyQuestion `protobuf:"bytes,13,rep,name=questions,proto3" json:"questions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -592,6 +596,13 @@ func (x *Campaign) GetStartTime() *timestamppb.Timestamp {
 func (x *Campaign) GetEndTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EndTime
+	}
+	return nil
+}
+
+func (x *Campaign) GetQuestions() []*SurveyQuestion {
+	if x != nil {
+		return x.Questions
 	}
 	return nil
 }
@@ -794,7 +805,7 @@ const file_sancho_companion_v1_companion_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x123\n" +
 	"\x04type\x18\x03 \x01(\x0e2\x1f.sancho.companion.v1.AnswerTypeR\x04type\x12\x18\n" +
 	"\achoices\x18\x04 \x03(\tR\achoices\x12\x14\n" +
-	"\x05tools\x18\x05 \x03(\tR\x05tools\"\xaa\x03\n" +
+	"\x05tools\x18\x05 \x03(\tR\x05tools\"\xed\x03\n" +
 	"\bCampaign\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -810,7 +821,8 @@ const file_sancho_companion_v1_companion_proto_rawDesc = "" +
 	" \x03(\tR\x0eserverVersions\x129\n" +
 	"\n" +
 	"start_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xf9\x02\n" +
+	"\bend_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12A\n" +
+	"\tquestions\x18\r \x03(\v2#.sancho.companion.v1.SurveyQuestionR\tquestions\"\xf9\x02\n" +
 	"\aSurveys\x12#\n" +
 	"\rfeedback_tool\x18\x01 \x01(\bR\ffeedbackTool\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12A\n" +
@@ -882,15 +894,16 @@ var file_sancho_companion_v1_companion_proto_depIdxs = []int32{
 	2,  // 4: sancho.companion.v1.SurveyQuestion.type:type_name -> sancho.companion.v1.AnswerType
 	10, // 5: sancho.companion.v1.Campaign.start_time:type_name -> google.protobuf.Timestamp
 	10, // 6: sancho.companion.v1.Campaign.end_time:type_name -> google.protobuf.Timestamp
-	6,  // 7: sancho.companion.v1.Surveys.questions:type_name -> sancho.companion.v1.SurveyQuestion
-	7,  // 8: sancho.companion.v1.Surveys.campaigns:type_name -> sancho.companion.v1.Campaign
-	9,  // 9: sancho.companion.v1.Surveys.result_rating:type_name -> sancho.companion.v1.ResultRating
-	3,  // 10: sancho.companion.v1.ResultRating.mode:type_name -> sancho.companion.v1.RatingMode
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	6,  // 7: sancho.companion.v1.Campaign.questions:type_name -> sancho.companion.v1.SurveyQuestion
+	6,  // 8: sancho.companion.v1.Surveys.questions:type_name -> sancho.companion.v1.SurveyQuestion
+	7,  // 9: sancho.companion.v1.Surveys.campaigns:type_name -> sancho.companion.v1.Campaign
+	9,  // 10: sancho.companion.v1.Surveys.result_rating:type_name -> sancho.companion.v1.ResultRating
+	3,  // 11: sancho.companion.v1.ResultRating.mode:type_name -> sancho.companion.v1.RatingMode
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_sancho_companion_v1_companion_proto_init() }

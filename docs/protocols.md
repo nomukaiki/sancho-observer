@@ -111,7 +111,10 @@ Feedback tool input schema (`required: ["tool"]`; `outcome` is also required unl
 `not_useful`, `wrong_tool`), `goal` (≤ 200), `used_instead` (array of tool names, ≤ 10),
 `data_fit` (`right`, `too_much`, `too_little`, `wrong_shape`), `missing` (≤ 280),
 `error_actionable` (`yes`, `no`), `task_complete` (`yes`, `partly`, `no`), `comment` (≤ 500),
-plus up to 3 custom questions (`yes`/`no`, a choice, or text ≤ 280). Invalid answers get an
+plus up to 3 custom questions (`yes`/`no`, a choice, or text ≤ 280), and the questions of
+campaigns that apply to the SDK's version (improvement experiments, ADR 0023: the collector
+merges `campaigns[].questions` into `surveys.questions`, at most 6 in total, so SDKs see
+ordinary questions). Invalid answers get an
 `isError` result that says what to fix. The collector redacts e-mail addresses, prefixed
 secrets and long tokens in free-text answers before storing them.
 

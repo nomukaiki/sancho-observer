@@ -41,6 +41,12 @@ Any client that implements MCP authorization discovers everything from the URL.
 | `get_improvement_brief` | `analytics:read` | A Markdown brief for the agent that maintains the server: ranked problems, agents' words, the current definitions and what to deliver |
 | `get_companion_config` | `analytics:read` | The server's agent companion settings and the SDK instances applying them |
 | `update_companion_config` | `servers:write` | Change what the SDK collects and the agent surveys (feedback tool, campaigns, questions, result rating) |
+| `plan_experiment` | `servers:write` | Plan an improvement experiment: hypothesis, tools, the metric that should move, guardrails and up to three of the agent's own survey questions; returns what agents will see, baseline numbers and an estimate (ADR 0023) |
+| `start_experiment` | `servers:write` | Start a draft: its survey campaign joins the companion settings (refused unless the server lets agents start experiments) |
+| `get_experiment_result` | `analytics:read` | Baseline vs candidate version per metric with 95 % intervals, guardrails, a verdict when ready and when to check again |
+| `list_experiments` | `analytics:read` | A server's experiments with outcomes, lessons and whether the conclusion matched the data |
+| `conclude_experiment` | `servers:write` | End an experiment with an outcome, a lesson and Sancho's reverse ask (did it meet your objective, did Sancho help) |
+| `get_survey_library` | `analytics:read` | Starter questions and reviewed questions from experiments that improved servers |
 | `list_events` | `analytics:read` | Raw requests, newest first (never arguments/results) |
 | `get_health_report` | `analytics:read` | For agents: status, headline numbers vs the previous period, ranked findings, next calls |
 | `compare_periods` | `analytics:read` | For agents: per-tool (or any dimension) before/after with flags; judges a release |
@@ -74,6 +80,10 @@ optional `metric`, `dimension`, `filters`, `limit`, `width` (1–12 grid columns
 `improve_mcp_server` (arguments `server_id`, optional `server_version`, `tool`, `last`) returns
 the improvement brief as a user message, so a person can start the work from their client's
 prompt menu. The web app's *Agent feedback* tab has the same brief behind a copy button.
+
+`run_improvement_loop` (argument `server_id`) returns the steps of the improvement loop (brief,
+plan, start before release, release with a new version, measure, conclude) followed by the
+brief, for a coding agent that should improve the server one tested change at a time (ADR 0023).
 
 ## Tools written for agents
 

@@ -26,6 +26,7 @@ import (
 	"github.com/nomukaiki/sancho-observer/gen/go/sancho/monitor/v1/monitorv1connect"
 	"github.com/nomukaiki/sancho-observer/pkg/account"
 	"github.com/nomukaiki/sancho-observer/pkg/email"
+	"github.com/nomukaiki/sancho-observer/pkg/oauth"
 	"github.com/nomukaiki/sancho-observer/pkg/secrets"
 	"github.com/nomukaiki/sancho-observer/pkg/testdb"
 )
@@ -96,7 +97,12 @@ func testAuth(store *account.Store, next http.Handler) http.Handler {
 			return
 		}
 		p := &account.Principal{UserID: uid, Email: r.Header.Get("X-Test-Email"), OrgID: org, Role: role}
-		next.ServeHTTP(w, r.WithContext(account.WithPrincipal(r.Context(), p)))
+		ctx := account.WithPrincipal(r.Context(), p)
+		// An OAuth client (the Sancho MCP server or the CLI) acting for the user.
+		if scopes := r.Header.Get("X-Test-Grant"); scopes != "" {
+			ctx = oauth.WithGrant(ctx, &oauth.Grant{ClientID: "test-agent", Scopes: strings.Fields(scopes)})
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -189,18 +195,20 @@ func newEnvWith(t *testing.T, change func(*Options)) *env {
 
 // user is an authenticated user acting in one organization.
 type user struct {
-	email   string
-	userID  uuid.UUID
-	orgID   uuid.UUID
-	servers monitorv1connect.ServerServiceClient
-	stats   monitorv1connect.AnalyticsServiceClient
-	signals monitorv1connect.SignalsServiceClient
-	live    monitorv1connect.LiveServiceClient
-	sets    monitorv1connect.SettingsServiceClient
-	acct    accountv1connect.AccountServiceClient
-	dash    monitorv1connect.DashboardServiceClient
-	comp    monitorv1connect.CompanionServiceClient
-	usage   monitorv1connect.UsageServiceClient
+	email    string
+	userID   uuid.UUID
+	orgID    uuid.UUID
+	servers  monitorv1connect.ServerServiceClient
+	stats    monitorv1connect.AnalyticsServiceClient
+	signals  monitorv1connect.SignalsServiceClient
+	live     monitorv1connect.LiveServiceClient
+	sets     monitorv1connect.SettingsServiceClient
+	acct     accountv1connect.AccountServiceClient
+	dash     monitorv1connect.DashboardServiceClient
+	comp     monitorv1connect.CompanionServiceClient
+	usage    monitorv1connect.UsageServiceClient
+	exp      monitorv1connect.ExperimentServiceClient
+	research monitorv1connect.ResearchServiceClient
 }
 
 func headerInterceptor(set func(http.Header)) connect.Interceptor {
@@ -238,6 +246,8 @@ func (e *env) clients(u *user, set func(http.Header)) {
 	u.dash = monitorv1connect.NewDashboardServiceClient(c, e.srv.URL, opt)
 	u.comp = monitorv1connect.NewCompanionServiceClient(c, e.srv.URL, opt)
 	u.usage = monitorv1connect.NewUsageServiceClient(c, e.srv.URL, opt)
+	u.exp = monitorv1connect.NewExperimentServiceClient(c, e.srv.URL, opt)
+	u.research = monitorv1connect.NewResearchServiceClient(c, e.srv.URL, opt)
 }
 
 // newUser creates a user who owns a new organization.

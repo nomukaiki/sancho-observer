@@ -313,5 +313,15 @@ func Prompts(o Options) []mcp.Prompt {
 			}
 			return &mcp.PromptResult{Description: "Improvement brief from Sancho", Messages: []mcp.PromptMessage{{Role: "user", Text: r.Text}}}, nil
 		},
+	}, {
+		Name:  "run_improvement_loop",
+		Title: "Improve an MCP server with tested changes",
+		Description: "Steps for a coding agent to improve an MCP server one tested change at a time with Sancho's improvement experiments " +
+			"(plan, start, release, measure, conclude), followed by the current improvement brief.",
+		Arguments: []mcp.PromptArgument{
+			{Name: "server_id", Description: "MCP server id (UUID); default: the server that sent data most recently."},
+		},
+		Scope:   ScopeAnalyticsRead,
+		Handler: t.runImprovementLoop,
 	}}
 }

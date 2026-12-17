@@ -98,7 +98,7 @@ func TestCompanionTools(t *testing.T) {
 	}
 
 	prompts := Prompts(Options{API: mux})
-	if len(prompts) != 1 || prompts[0].Name != "improve_mcp_server" {
+	if len(prompts) != 2 || prompts[0].Name != "improve_mcp_server" || prompts[1].Name != "run_improvement_loop" {
 		t.Fatalf("prompts: %v", prompts)
 	}
 	pr, err := prompts[0].Handler(context.Background(), map[string]string{"server_version": "2.0.0", "last": "7d"})

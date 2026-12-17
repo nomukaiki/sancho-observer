@@ -20,7 +20,7 @@ func TestEveryRPCHasAScope(t *testing.T) {
 		monitorv1.File_sancho_monitor_v1_servers_proto, monitorv1.File_sancho_monitor_v1_analytics_proto,
 		monitorv1.File_sancho_monitor_v1_live_proto, monitorv1.File_sancho_monitor_v1_settings_proto,
 		monitorv1.File_sancho_monitor_v1_dashboards_proto, monitorv1.File_sancho_monitor_v1_signals_proto,
-		monitorv1.File_sancho_monitor_v1_companion_proto, monitorv1.File_sancho_monitor_v1_usage_proto,
+		monitorv1.File_sancho_monitor_v1_companion_proto, monitorv1.File_sancho_monitor_v1_usage_proto, monitorv1.File_sancho_monitor_v1_experiments_proto, monitorv1.File_sancho_monitor_v1_research_proto,
 		accountv1.File_sancho_account_v1_account_proto,
 	}
 	seen := map[string]bool{}
