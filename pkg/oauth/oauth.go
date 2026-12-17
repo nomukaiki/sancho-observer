@@ -199,7 +199,9 @@ func NewServer(o Options) (*Server, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return nil, errors.New("oauth: Issuer must be an origin such as https://app.example.com")
 	}
-	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) && !strings.HasSuffix(u.Hostname(), ".localhost") {
+		// Names under .localhost resolve to the loopback address (RFC 6761), so a
+		// distribution that gives each team its own host name can be run locally.
 		return nil, errors.New("oauth: Issuer must use https (http is allowed for localhost only)")
 	}
 	u.Path = ""

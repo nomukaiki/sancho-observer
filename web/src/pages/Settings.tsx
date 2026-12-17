@@ -1,21 +1,60 @@
 import { useEffect, useState } from "react";
 import { accountApi, researchApi, settingsApi, toDate } from "../api";
-import { Role } from "../gen/sancho/account/v1/account_pb";
+import { Role, type GetCurrentUserResponse } from "../gen/sancho/account/v1/account_pb";
 import { useAsync } from "../useAsync";
 import { Card, ErrorNotice } from "../components/ui";
 import { ago, dateTime } from "../format";
+import { People } from "./People";
 
-export function Settings() {
+const sections = [
+  { key: "team", label: "Team" },
+  { key: "people", label: "People" },
+  { key: "retention", label: "Retention" },
+  { key: "bigquery", label: "BigQuery export" },
+  { key: "research", label: "Research" },
+] as const;
+
+/** Settings, one section at a time picked in a menu on the left (#/settings/<section>). */
+export function Settings({
+  me,
+  section,
+  onChanged,
+  onLeft,
+}: {
+  me?: GetCurrentUserResponse;
+  section?: string;
+  onChanged: () => void;
+  onLeft: () => void;
+}) {
+  const current = sections.find((s) => s.key === section)?.key ?? "team";
+  const isUser = !!me?.user && !me.operator;
+  const visible = sections.filter((s) => s.key !== "people" || isUser);
   return (
     <main>
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <div className="stack">
-        <OrganizationName />
-        <Storage />
-        <BigQuery />
-        <Research />
+      <div className="side-layout">
+        <nav className="side-nav" aria-label="Settings">
+          {visible.map((s) => (
+            <a key={s.key} href={`#/settings/${s.key}`} className={current === s.key ? "on" : undefined} aria-current={current === s.key ? "page" : undefined}>
+              {s.label}
+            </a>
+          ))}
+        </nav>
+        <div className="stack side-main">
+          {current === "people" && isUser ? (
+            <People me={me!} onLeft={onLeft} />
+          ) : current === "retention" ? (
+            <Storage canEdit={!me || me.operator || me.role === Role.OWNER} />
+          ) : current === "bigquery" ? (
+            <BigQuery canEdit={!me || me.operator || me.role === Role.OWNER} />
+          ) : current === "research" ? (
+            <Research />
+          ) : (
+            <TeamSection me={me} onChanged={onChanged} />
+          )}
+        </div>
       </div>
     </main>
   );
@@ -24,8 +63,57 @@ export function Settings() {
 /** Fired on window when the active organization changes; the app shell reloads the caller. */
 export const ORG_CHANGED = "sancho:organization-changed";
 
+export const roleName = (r?: Role) => (r === Role.OWNER ? "Admin" : r === Role.MEMBER ? "Member" : "–");
+
+/**
+ * The team's name (and, where the deployment gives teams their own address, the address and
+ * logo). Where the team is managed elsewhere (team_settings_url) it is read-only, with
+ * "Manage team" for admins; otherwise admins rename it here.
+ */
+function TeamSection({ me, onChanged }: { me?: GetCurrentUserResponse; onChanged: () => void }) {
+  const org = me?.organization;
+  if (!org) return <OrganizationName onChanged={onChanged} />;
+  const isAdmin = me!.operator || me!.role === Role.OWNER;
+  if (!me!.teamSettingsUrl) return <OrganizationName onChanged={onChanged} />;
+  return (
+    <Card title="Team">
+      <dl className="facts">
+        <dt>Name</dt>
+        <dd className="team-name">
+          {me!.teamIconUrl && <img className="team-logo big" src={me!.teamIconUrl} alt="" width={40} height={40} />}
+          <strong>{org.name}</strong>
+        </dd>
+        {me!.teamAddress && (
+          <>
+            <dt>Address</dt>
+            <dd>
+              <a href={me!.teamAddress}>{me!.teamAddress}</a>
+            </dd>
+          </>
+        )}
+        {!me!.operator && (
+          <>
+            <dt>Your role</dt>
+            <dd>{roleName(me!.role)}</dd>
+          </>
+        )}
+      </dl>
+      {isAdmin ? (
+        <div className="row" style={{ marginTop: 16 }}>
+          <a className="btn primary" href={me!.teamSettingsUrl}>
+            Manage team
+          </a>
+          <span className="muted small">Rename the team, change its logo or address, or delete it.</span>
+        </div>
+      ) : (
+        <p className="muted small" style={{ marginBottom: 0 }}>Admins rename, move or delete the team.</p>
+      )}
+    </Card>
+  );
+}
+
 /** Renames the active organization (owners and the operator). */
-function OrganizationName() {
+function OrganizationName({ onChanged }: { onChanged: () => void }) {
   const me = useAsync(() => accountApi.getCurrentUser({}), []);
   const [name, setName] = useState("");
   const [error, setError] = useState<unknown>();
@@ -49,7 +137,7 @@ function OrganizationName() {
       await accountApi.updateOrganization({ name });
       setSaved(true);
       me.reload();
-      window.dispatchEvent(new Event(ORG_CHANGED)); // the top bar shows the name too
+      onChanged(); // the top bar shows the name too
     } catch (err) {
       setError(err);
     } finally {
@@ -58,15 +146,15 @@ function OrganizationName() {
   };
 
   return (
-    <Card title="Organization">
+    <Card title="Team">
       <form className="form" onSubmit={save}>
         <label className="field">
           Name
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} disabled={!canEdit} />
         </label>
-        {!canEdit && <p className="muted small" style={{ margin: 0 }}>Only admins can rename the organization.</p>}
+        {!canEdit && <p className="muted small" style={{ margin: 0 }}>Only admins can rename the team.</p>}
         <ErrorNotice error={error} />
-        {saved && <div className="notice success">Organization renamed</div>}
+        {saved && <div className="notice success">Team renamed</div>}
         {canEdit && (
           <div>
             <button className="primary" disabled={busy || !name.trim() || name.trim() === org.name}>
@@ -79,7 +167,7 @@ function OrganizationName() {
   );
 }
 
-function Storage() {
+function Storage({ canEdit }: { canEdit: boolean }) {
   const st = useAsync(() => settingsApi.getStorageSettings({}), []);
   const [events, setEvents] = useState(30);
   const [rollups, setRollups] = useState(400);
@@ -129,17 +217,21 @@ function Storage() {
         </div>
         <ErrorNotice error={error || st.error} />
         {saved && <div className="notice success">Retention updated</div>}
-        <div>
-          <button className="primary" disabled={busy}>
-            {busy ? "Applying…" : "Save retention"}
-          </button>
-        </div>
+        {canEdit ? (
+          <div>
+            <button className="primary" disabled={busy}>
+              {busy ? "Applying…" : "Save retention"}
+            </button>
+          </div>
+        ) : (
+          <p className="muted small" style={{ margin: 0 }}>Only admins can change retention.</p>
+        )}
       </form>
     </Card>
   );
 }
 
-function BigQuery() {
+function BigQuery({ canEdit }: { canEdit: boolean }) {
   const bq = useAsync(() => settingsApi.getBigQueryExport({}), []);
   const cur = bq.data?.export;
   const [enabled, setEnabled] = useState(false);
@@ -237,9 +329,13 @@ function BigQuery() {
         </div>
         <ErrorNotice error={error || bq.error} />
         {saved && <div className="notice success">Export settings saved</div>}
-        <div>
-          <button className="primary">Save export settings</button>
-        </div>
+        {canEdit ? (
+          <div>
+            <button className="primary">Save export settings</button>
+          </div>
+        ) : (
+          <p className="muted small" style={{ margin: 0 }}>Only admins can change the export.</p>
+        )}
         {cur && (cur.lastExportTime || cur.lastError) && (
           <div className="stack" style={{ gap: 6 }}>
             <h3>Status</h3>

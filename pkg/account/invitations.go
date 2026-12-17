@@ -150,37 +150,159 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[account
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_id must be a UUID"))
 	}
-	var email string
-	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, p.OrgID); err != nil {
-			return err
-		}
-		var role string
-		err := tx.QueryRow(ctx, `SELECT m.role, u.email FROM memberships m JOIN users u ON u.id = m.user_id
-			WHERE m.org_id = $1 AND m.user_id = $2`, p.OrgID, userID).Scan(&role, &email)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return connect.NewError(connect.CodeNotFound, errors.New("member not found"))
-		}
-		if err != nil {
-			return err
-		}
-		if role == string(RoleOwner) {
-			var owners int
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM memberships WHERE org_id = $1 AND role = 'owner'`, p.OrgID).Scan(&owners); err != nil {
-				return err
-			}
-			if owners <= 1 {
-				return connect.NewError(connect.CodeFailedPrecondition, errors.New("an organization needs at least one owner"))
-			}
-		}
-		_, err = tx.Exec(ctx, `DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`, p.OrgID, userID)
-		return err
-	})
+	email, err := s.removeMember(ctx, p.OrgID, userID)
 	if err != nil {
 		return nil, err
 	}
 	s.store.Record(ctx, "member.remove", "user", userID.String(), map[string]string{"email": email})
 	return connect.NewResponse(&accountv1.RemoveMemberResponse{}), nil
+}
+
+func (s *Service) LeaveOrganization(ctx context.Context, _ *connect.Request[accountv1.LeaveOrganizationRequest]) (*connect.Response[accountv1.LeaveOrganizationResponse], error) {
+	p, err := Require(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if p.UserID == uuid.Nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the operator is not a member"))
+	}
+	if _, err := s.removeMember(ctx, p.OrgID, p.UserID); err != nil {
+		return nil, err
+	}
+	s.store.Record(ctx, "member.leave", "user", p.UserID.String(), map[string]string{"email": p.Email})
+	return connect.NewResponse(&accountv1.LeaveOrganizationResponse{}), nil
+}
+
+var errLastOwner = connect.NewError(connect.CodeFailedPrecondition, errors.New("a team needs at least one admin: make someone else an admin first"))
+
+// lockMember locks the organization row and returns the member's role and e-mail.
+func lockMember(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) (Role, string, error) {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, orgID); err != nil {
+		return "", "", err
+	}
+	var role, email string
+	err := tx.QueryRow(ctx, `SELECT m.role, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+		WHERE m.org_id = $1 AND m.user_id = $2`, orgID, userID).Scan(&role, &email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", connect.NewError(connect.CodeNotFound, errors.New("member not found"))
+	}
+	return Role(role), email, err
+}
+
+// otherOwners counts the owners of orgID other than userID (organization row locked).
+func otherOwners(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM memberships WHERE org_id = $1 AND role = 'owner' AND user_id <> $2`, orgID, userID).Scan(&n)
+	return n, err
+}
+
+// removeMember removes userID from orgID and, in the same transaction, everything that let
+// them act in it: OAuth grants (MCP clients, the CLI) and pending device approvals, the
+// invitations they sent, and whatever the distribution keeps (Hooks.MemberRemoved, e.g.
+// sessions). Servers, tokens and dashboards belong to the organization and stay.
+func (s *Service) removeMember(ctx context.Context, orgID, userID uuid.UUID) (email string, err error) {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		role, e, err := lockMember(ctx, tx, orgID, userID)
+		if err != nil {
+			return err
+		}
+		email = e
+		if role == RoleOwner {
+			n, err := otherOwners(ctx, tx, orgID, userID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return errLastOwner
+			}
+		}
+		sub := userID.String()
+		for _, q := range []string{
+			`DELETE FROM memberships WHERE org_id = $1 AND user_id = $2::uuid`,
+			`UPDATE oauth_tokens SET revoked_at = now() WHERE org_id = $1 AND identity->>'sub' = $2 AND revoked_at IS NULL`,
+			`DELETE FROM oauth_codes WHERE org_id = $1 AND identity->>'sub' = $2`,
+			`DELETE FROM oauth_device_codes WHERE org_id = $1 AND identity->>'sub' = $2`,
+			`UPDATE org_invitations SET revoked_at = now() WHERE org_id = $1 AND invited_by = $2::uuid AND accepted_at IS NULL AND revoked_at IS NULL`,
+		} {
+			if _, err := tx.Exec(ctx, q, orgID, sub); err != nil {
+				return err
+			}
+		}
+		if s.hooks.MemberRemoved != nil {
+			return s.hooks.MemberRemoved(ctx, tx, orgID, userID)
+		}
+		return nil
+	})
+	return email, err
+}
+
+func (s *Service) SetMemberRole(ctx context.Context, req *connect.Request[accountv1.SetMemberRoleRequest]) (*connect.Response[accountv1.SetMemberRoleResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	userID, err := uuid.Parse(req.Msg.GetUserId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_id must be a UUID"))
+	}
+	var role Role
+	switch req.Msg.GetRole() {
+	case accountv1.Role_ROLE_OWNER:
+		role = RoleOwner
+	case accountv1.Role_ROLE_MEMBER:
+		role = RoleMember
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("role must be ROLE_OWNER or ROLE_MEMBER"))
+	}
+	var email string
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		cur, e, err := lockMember(ctx, tx, p.OrgID, userID)
+		if err != nil {
+			return err
+		}
+		email = e
+		if cur == role {
+			return nil
+		}
+		if cur == RoleOwner {
+			n, err := otherOwners(ctx, tx, p.OrgID, userID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return errLastOwner
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE memberships SET role = $3 WHERE org_id = $1 AND user_id = $2`, p.OrgID, userID, string(role))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.store.Record(ctx, "member.role", "user", userID.String(), map[string]string{"email": email, "role": string(role)})
+	m, err := s.member(ctx, p.OrgID, userID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.SetMemberRoleResponse{Member: m}), nil
+}
+
+const memberColumns = `u.id::text, u.email, u.name, u.picture_url, u.created_at, m.role, m.created_at`
+
+func scanMember(row pgx.Row) (*accountv1.Member, error) {
+	u := &accountv1.User{}
+	var created, joined time.Time
+	var role string
+	if err := row.Scan(&u.Id, &u.Email, &u.Name, &u.PictureUrl, &created, &role, &joined); err != nil {
+		return nil, err
+	}
+	u.CreateTime = timestamppb.New(created)
+	return &accountv1.Member{User: u, Role: roleProto(Role(role)), JoinTime: timestamppb.New(joined)}, nil
+}
+
+func (s *Service) member(ctx context.Context, orgID, userID uuid.UUID) (*accountv1.Member, error) {
+	return scanMember(s.store.pg.QueryRow(ctx, `SELECT `+memberColumns+` FROM memberships m JOIN users u ON u.id = m.user_id
+		WHERE m.org_id = $1 AND m.user_id = $2`, orgID, userID))
 }
 
 const invitationColumns = `i.id, i.email, i.role, i.inviter, i.created_at, i.expires_at, i.emailed_at, o.id, o.name, o.created_at`
@@ -260,6 +382,13 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[acc
 		return nil, err
 	}
 	role := roleFromProto(req.Msg.GetRole())
+	if s.hooks.Invitations != nil {
+		inv, err := s.hooks.Invitations.Create(ctx, p, email, role)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&accountv1.CreateInvitationResponse{Invitation: s.hookInvitation(ctx, p, inv)}), nil
+	}
 	id := uuid.New()
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, p.OrgID); err != nil {
@@ -310,6 +439,17 @@ func (s *Service) ListInvitations(ctx context.Context, _ *connect.Request[accoun
 	if err != nil {
 		return nil, err
 	}
+	if s.hooks.Invitations != nil {
+		list, err := s.hooks.Invitations.List(ctx, p.OrgID)
+		if err != nil {
+			return nil, err
+		}
+		res := &accountv1.ListInvitationsResponse{}
+		for _, inv := range list {
+			res.Invitations = append(res.Invitations, s.hookInvitation(ctx, p, inv))
+		}
+		return connect.NewResponse(res), nil
+	}
 	invs, err := s.queryInvitations(ctx, `i.org_id = $1`, p.OrgID)
 	if err != nil {
 		return nil, err
@@ -322,6 +462,13 @@ func (s *Service) RevokeInvitation(ctx context.Context, req *connect.Request[acc
 	p, err := RequireOwner(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if s.hooks.Invitations != nil {
+		if err := s.hooks.Invitations.Revoke(ctx, p, req.Msg.GetId()); err != nil {
+			return nil, err
+		}
+		s.store.Record(ctx, "invitation.revoke", "invitation", req.Msg.GetId(), nil)
+		return connect.NewResponse(&accountv1.RevokeInvitationResponse{}), nil
 	}
 	id, err := uuid.Parse(req.Msg.GetId())
 	if err != nil {
@@ -357,9 +504,13 @@ func (s *Service) AcceptInvitation(ctx context.Context, req *connect.Request[acc
 	var role string
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
 		// Addressed to the caller's verified e-mail, open and unexpired; locked so it is used once.
+		// The inviter must still be an owner (an operator's invitation has no inviter row):
+		// invitations sent by someone who was removed or demoted since stop working.
 		err := tx.QueryRow(ctx, `SELECT i.org_id, i.role FROM org_invitations i JOIN organizations o ON o.id = i.org_id
 			WHERE i.id = $1 AND i.email = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $3
-			AND o.disabled_at IS NULL FOR UPDATE OF i`, id, email, s.now()).Scan(&orgID, &role)
+			AND o.disabled_at IS NULL
+			AND (i.invited_by IS NULL OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = i.org_id AND m.user_id = i.invited_by AND m.role = 'owner'))
+			FOR UPDATE OF i`, id, email, s.now()).Scan(&orgID, &role)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return notFound
 		}
@@ -387,4 +538,75 @@ func (s *Service) AcceptInvitation(ctx context.Context, req *connect.Request[acc
 		return nil, err
 	}
 	return connect.NewResponse(&accountv1.AcceptInvitationResponse{Organization: orgProto(org), Role: roleProto(Role(role))}), nil
+}
+
+// hookInvitation converts a distribution's invitation for an owner of its organization.
+func (s *Service) hookInvitation(ctx context.Context, p *Principal, inv Invitation) *accountv1.Invitation {
+	out := &accountv1.Invitation{Id: inv.ID, Email: inv.Email, Role: roleProto(inv.Role), Inviter: inv.Inviter, Url: inv.URL,
+		CreateTime: timestamppb.New(inv.Created), ExpireTime: timestamppb.New(inv.Expires)}
+	if !inv.Emailed.IsZero() {
+		out.EmailTime = timestamppb.New(inv.Emailed)
+	}
+	if org, err := s.store.Org(ctx, p.OrgID); err == nil {
+		out.Organization = orgProto(org)
+	}
+	return out
+}
+
+var errNoJoinLinks = connect.NewError(connect.CodeUnimplemented, errors.New("this deployment has no join links"))
+
+func joinLinkProto(l *JoinLink) *accountv1.JoinLink {
+	if l == nil {
+		return nil
+	}
+	return &accountv1.JoinLink{Url: l.URL, Domains: l.Domains, Creator: l.Creator, CreateTime: timestamppb.New(l.Created)}
+}
+
+func (s *Service) joinLinks() (JoinLinks, bool) {
+	j, ok := s.hooks.Invitations.(JoinLinks)
+	return j, ok && s.hooks.Invitations != nil
+}
+
+func (s *Service) GetJoinLink(ctx context.Context, _ *connect.Request[accountv1.GetJoinLinkRequest]) (*connect.Response[accountv1.GetJoinLinkResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	j, ok := s.joinLinks()
+	if !ok {
+		return nil, errNoJoinLinks
+	}
+	l, domain, why, err := j.GetJoinLink(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&accountv1.GetJoinLinkResponse{JoinLink: joinLinkProto(l), Domain: domain, UnavailableReason: why}), nil
+}
+
+func (s *Service) SetJoinLink(ctx context.Context, req *connect.Request[accountv1.SetJoinLinkRequest]) (*connect.Response[accountv1.SetJoinLinkResponse], error) {
+	p, err := RequireOwner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	j, ok := s.joinLinks()
+	if !ok {
+		return nil, errNoJoinLinks
+	}
+	var domains []string
+	for _, d := range req.Msg.GetDomains() {
+		d = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(d)), "@")
+		if d != "" {
+			domains = append(domains, d)
+		}
+	}
+	l, err := j.SetJoinLink(ctx, p, JoinLinkUpdate{Enabled: req.Msg.GetEnabled(), Domains: domains, KeepAddress: req.Msg.GetKeepAddress()})
+	if err != nil {
+		return nil, err
+	}
+	action := "join_link.off"
+	if req.Msg.GetEnabled() {
+		action = "join_link.set"
+	}
+	s.store.Record(ctx, action, "organization", p.OrgID.String(), map[string]string{"domains": strings.Join(domains, ",")})
+	return connect.NewResponse(&accountv1.SetJoinLinkResponse{JoinLink: joinLinkProto(l)}), nil
 }

@@ -23,6 +23,11 @@ type Identity struct {
 	// Organization retention, stamped into every stored row (ADR 0007).
 	EventRetentionDays  uint16
 	RollupRetentionDays uint16
+	// Discard is set by a distribution's Verifier (for example at a storage limit) to accept
+	// the batch's events without storing them. The SDK sees success, so it neither retries nor
+	// logs errors in the host server; the discarded events are counted per day in
+	// usage_daily.ignored_events (ADR 0026). Catalogs and feedback are still stored.
+	Discard bool
 }
 
 // TokenVerifier resolves ingest tokens to MCP server identities. It reads the control-plane

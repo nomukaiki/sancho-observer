@@ -27,7 +27,9 @@ type Service struct {
 	invitationURL func(id uuid.UUID) string
 	// mailer, if set, e-mails each new invitation's link (WithInvitationEmail).
 	mailer email.Sender
-	now    func() time.Time
+	// hooks are a distribution's team hooks (WithHooks).
+	hooks Hooks
+	now   func() time.Time
 }
 
 var _ accountv1connect.AccountServiceHandler = (*Service)(nil)
@@ -95,13 +97,26 @@ func (s *Service) GetCurrentUser(ctx context.Context, _ *connect.Request[account
 		if err != nil {
 			return nil, err
 		}
+		members, err := s.store.MemberCount(ctx, p.OrgID)
+		if err != nil {
+			return nil, err
+		}
 		res.Organization = orgProto(org)
 		res.Role = roleProto(p.Role)
-		res.Usage = &accountv1.Usage{Servers: u32(servers), ActiveTokens: u32(tokens)}
+		res.Usage = &accountv1.Usage{Servers: u32(servers), ActiveTokens: u32(tokens), Members: u32(members)}
+		s.teamFields(ctx, p, res)
 	}
+	res.OrganizationPinned = OrgPinned(ctx)
 	if p.Operator {
 		res.Memberships = []*accountv1.Membership{{Organization: res.Organization, Role: accountv1.Role_ROLE_OWNER}}
 		return connect.NewResponse(res), nil
+	}
+	if s.hooks.AccountMenu != nil {
+		m, err := s.hooks.AccountMenu(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		res.AccountMenu = menuProto(m)
 	}
 	u := &accountv1.User{Id: p.UserID.String()}
 	var created time.Time
@@ -136,6 +151,9 @@ func (s *Service) UpdateOrganization(ctx context.Context, req *connect.Request[a
 	if err != nil {
 		return nil, err
 	}
+	if s.hooks.TeamSettingsURL != nil && s.hooks.TeamSettingsURL(ctx, p.OrgID) != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this team is renamed where it is managed: use Manage team"))
+	}
 	name := strings.TrimSpace(req.Msg.GetName())
 	if name == "" || len(name) > 100 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name is required (max 100 characters)"))
@@ -156,7 +174,7 @@ func (s *Service) ListMembers(ctx context.Context, _ *connect.Request[accountv1.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.store.pg.Query(ctx, `SELECT u.id::text, u.email, u.name, u.picture_url, u.created_at, m.role, m.created_at
+	rows, err := s.store.pg.Query(ctx, `SELECT `+memberColumns+`
 		FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = $1 ORDER BY m.created_at`, p.OrgID)
 	if err != nil {
 		return nil, err
@@ -164,14 +182,11 @@ func (s *Service) ListMembers(ctx context.Context, _ *connect.Request[accountv1.
 	defer rows.Close()
 	res := &accountv1.ListMembersResponse{}
 	for rows.Next() {
-		u := &accountv1.User{}
-		var created, joined time.Time
-		var role string
-		if err := rows.Scan(&u.Id, &u.Email, &u.Name, &u.PictureUrl, &created, &role, &joined); err != nil {
+		m, err := scanMember(rows)
+		if err != nil {
 			return nil, err
 		}
-		u.CreateTime = timestamppb.New(created)
-		res.Members = append(res.Members, &accountv1.Member{User: u, Role: roleProto(Role(role)), JoinTime: timestamppb.New(joined)})
+		res.Members = append(res.Members, m)
 	}
 	return connect.NewResponse(res), rows.Err()
 }
@@ -221,4 +236,48 @@ func (s *Service) ListAuditEvents(ctx context.Context, req *connect.Request[acco
 		lastID = id
 	}
 	return connect.NewResponse(res), rows.Err()
+}
+
+// teamFields fills in what the distribution's team hooks say about the active organization.
+func (s *Service) teamFields(ctx context.Context, p *Principal, res *accountv1.GetCurrentUserResponse) {
+	h := s.hooks
+	if h.TeamAddress != nil {
+		res.TeamAddress = h.TeamAddress(ctx, p.OrgID)
+	}
+	if h.TeamSettingsURL != nil {
+		res.TeamSettingsUrl = h.TeamSettingsURL(ctx, p.OrgID)
+	}
+	if h.TeamIconURL != nil {
+		res.TeamIconUrl = h.TeamIconURL(ctx, p.OrgID)
+	}
+	if h.Invitations != nil {
+		res.TeamInvitations = true
+		_, res.JoinLinks = h.Invitations.(JoinLinks)
+	}
+	if h.StorageQuota != nil {
+		q, err := h.StorageQuota(ctx, p.OrgID)
+		if err != nil {
+			s.store.log.Warn("storage quota", "err", err, "org_id", p.OrgID)
+		} else if q != nil {
+			res.StorageQuota = &accountv1.StorageQuota{LimitBytes: q.LimitBytes, UsedBytes: q.UsedBytes, Label: q.Label, Detail: q.Detail,
+				Url: q.URL, UrlLabel: q.URLLabel, Notice: q.Notice}
+		}
+	}
+}
+
+func menuProto(m *Menu) *accountv1.AccountMenu {
+	if m == nil {
+		return nil
+	}
+	out := &accountv1.AccountMenu{}
+	for _, t := range m.Teams {
+		out.Teams = append(out.Teams, &accountv1.MenuTeam{Name: t.Name, Url: t.URL, Role: roleProto(t.Role), Current: t.Current, IconUrl: t.IconURL})
+	}
+	for _, l := range m.Links {
+		out.Links = append(out.Links, &accountv1.MenuLink{Label: l.Label, Url: l.URL})
+	}
+	if m.TopLink != nil {
+		out.TopLink = &accountv1.MenuLink{Label: m.TopLink.Label, Url: m.TopLink.URL}
+	}
+	return out
 }

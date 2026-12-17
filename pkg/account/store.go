@@ -71,6 +71,12 @@ func (s *Store) Usage(ctx context.Context, orgID uuid.UUID) (servers, activeToke
 	return
 }
 
+// MemberCount counts the people in an organization.
+func (s *Store) MemberCount(ctx context.Context, orgID uuid.UUID) (n int, err error) {
+	err = s.pg.QueryRow(ctx, `SELECT count(*) FROM memberships WHERE org_id = $1`, orgID).Scan(&n)
+	return
+}
+
 // CreateOrganization adds an organization with the default retention.
 func (s *Store) CreateOrganization(ctx context.Context, name string) (uuid.UUID, error) {
 	id := uuid.New()
