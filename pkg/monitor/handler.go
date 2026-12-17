@@ -123,10 +123,15 @@ type Options struct {
 	// RPCs), and GetCurrentUser reports organization_pinned so the web UI hides its switcher.
 	// The distribution's Middleware must still put the caller in that organization.
 	PinOrganization func(r *http.Request) (uuid.UUID, bool)
+	// StorageQuota returns the organization's storage limit, shown on the Usage page with a
+	// meter (and its Notice as a banner on every page). The engine enforces nothing: a
+	// distribution discards events at ingest with collector.Identity.Discard. Nil: no limit
+	// and no meter (ADR 0026).
+	StorageQuota func(ctx context.Context, orgID uuid.UUID) (*account.StorageQuota, error)
 }
 
 // NewHandler returns the monitor API: ServerService, AnalyticsService, SignalsService, CompanionService, LiveService,
-// SettingsService, DashboardService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
+// SettingsService, DashboardService, UsageService (sancho.monitor.v1) and AccountService (sancho.account.v1), plus anything
 // added through Options.
 //
 // Tenant isolation is not optional: TenantInterceptor always runs first, then
@@ -151,10 +156,11 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle(monitorv1connect.NewLiveServiceHandler(NewLiveService(o.ClickHouse, poll), opts...))
 	mux.Handle(monitorv1connect.NewSettingsServiceHandler(NewSettingsService(o.Postgres, o.ClickHouse, o.Secrets, store, o.Limits), opts...))
 	mux.Handle(monitorv1connect.NewDashboardServiceHandler(NewDashboardService(o.Postgres), opts...))
+	mux.Handle(monitorv1connect.NewUsageServiceHandler(NewUsageService(o.Postgres, o.ClickHouse), opts...))
 	accounts := account.NewService(store).WithLimits(o.AccountLimits).WithOrganizationCreation(o.AllowCreateOrganization).
 		WithInvitationURL(o.InvitationURL).WithInvitationEmail(o.Email).
 		WithHooks(account.Hooks{TeamAddress: o.TeamAddress, TeamSettingsURL: o.TeamSettingsURL, TeamIconURL: o.TeamIconURL,
-			AccountMenu: o.AccountMenu, Invitations: o.Invitations, MemberRemoved: o.MemberRemoved})
+			AccountMenu: o.AccountMenu, Invitations: o.Invitations, MemberRemoved: o.MemberRemoved, StorageQuota: o.StorageQuota})
 	mux.Handle(accountv1connect.NewAccountServiceHandler(accounts, opts...))
 	if o.Register != nil {
 		o.Register(mux, opts...)

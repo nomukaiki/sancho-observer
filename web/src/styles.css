@@ -503,3 +503,14 @@ dl.facts dt { color: var(--text-muted); font-size: 13px; }
 dl.facts dd { margin: 0; }
 a.btn { text-decoration: none; }
 a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* Usage */
+.meter { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.meter-fill { height: 100%; border-radius: 6px 0 0 6px; }
+.meter-fill.good { background: var(--series-1); }
+.meter-fill.warning { background: var(--warning); }
+.meter-fill.critical { background: var(--critical); }
+.meter-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.meter-value { font: 700 22px var(--display); }
+.banner.warning { background: var(--status-bg-warning); color: var(--warning-ink); }
+.banner.warning a { color: inherit; text-decoration: underline; font-weight: 600; }

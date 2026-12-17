@@ -10,6 +10,7 @@ import { LiveService } from "./gen/sancho/monitor/v1/live_pb";
 import { SettingsService } from "./gen/sancho/monitor/v1/settings_pb";
 import { DashboardService } from "./gen/sancho/monitor/v1/dashboards_pb";
 import { AccountService } from "./gen/sancho/account/v1/account_pb";
+import { UsageService } from "./gen/sancho/monitor/v1/usage_pb";
 
 const TOKEN_KEY = "sancho.adminToken";
 
@@ -108,6 +109,7 @@ export const liveApi = createClient(LiveService, transport);
 export const settingsApi = createClient(SettingsService, transport);
 export const dashboardsApi = createClient(DashboardService, transport);
 export const accountApi = createClient(AccountService, transport);
+export const usageApi = createClient(UsageService, transport);
 
 export function isUnauthenticated(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.Unauthenticated;

@@ -32,6 +32,7 @@ var orgScopedInHandler = map[string]bool{
 	"sancho.monitor.v1.DashboardService.CreateDashboard":      true,
 	"sancho.monitor.v1.DashboardService.UpdateDashboard":      true,
 	"sancho.monitor.v1.DashboardService.DeleteDashboard":      true,
+	"sancho.monitor.v1.UsageService.GetUsage":                 true,
 	"sancho.account.v1.AccountService.GetCurrentUser":         true,
 	"sancho.account.v1.AccountService.UpdateOrganization":     true,
 	"sancho.account.v1.AccountService.ListMembers":            true,
@@ -55,7 +56,7 @@ func TestEveryRPCIsTenantScoped(t *testing.T) {
 		monitorv1.File_sancho_monitor_v1_servers_proto, monitorv1.File_sancho_monitor_v1_analytics_proto,
 		monitorv1.File_sancho_monitor_v1_live_proto, monitorv1.File_sancho_monitor_v1_settings_proto,
 		monitorv1.File_sancho_monitor_v1_dashboards_proto, monitorv1.File_sancho_monitor_v1_signals_proto,
-		monitorv1.File_sancho_monitor_v1_companion_proto,
+		monitorv1.File_sancho_monitor_v1_companion_proto, monitorv1.File_sancho_monitor_v1_usage_proto,
 		accountv1.File_sancho_account_v1_account_proto,
 	}
 	n := 0

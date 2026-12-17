@@ -52,6 +52,9 @@ Everything under `pkg/` is importable; the `cmd/` binaries are the stock wiring.
 | Which sign-in provider the user picked (`provider=google|github` from `sancho login --provider`), and which one they used | `oauth.ProviderHint(r)` in `SignIn.StartSignIn`; set `account.Principal.Provider` (shown by `whoami`) | `pkg/oauth`, `pkg/account` |
 | Usage of the Sancho MCP server itself (e.g. reported to a Sancho collector with the Go SDK's `Client.Record`) | `mcpserver.Options.Observer` (`mcp.Observer`) | `pkg/mcpserver`, `pkg/mcp` |
 | Quotas or rate limits on ingest | wrap `collector.Verifier` (e.g. around `collector.TokenVerifier`) | `pkg/collector` |
+| Accepting events without storing them, e.g. at a storage limit (counted as ignored per day) ([ADR 0026](adr/0026-storage-usage.md)) | set `collector.Identity.Discard` in your `Verifier` | `pkg/collector` |
+| A storage limit shown on the Usage page and as a banner; the team's stored bytes for checking it | `monitor.Options.StorageQuota` (`account.StorageQuota`), `monitor.StoredBytes` | `pkg/monitor`, `pkg/account` |
+| Removing a deleted team's events from ClickHouse | `retention.Purge` | `pkg/retention` |
 | Extra tables | `migrations.Set` + `PostgresSet` / `ClickHouseSet` (versions recorded as `<namespace>/<version>`) | `pkg/migrations` |
 | Running an HTTP service with health checks and graceful shutdown | `httpserver.Run` | `pkg/httpserver` |
 | The version and commit `/healthz` and the web UI report | `-ldflags "-X …/pkg/buildinfo.Version=… -X …/pkg/buildinfo.Commit=…"` | `pkg/buildinfo` |

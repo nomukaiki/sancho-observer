@@ -31,6 +31,25 @@ type Hooks struct {
 	// LeaveOrganization), after the membership is deleted, so the deployment can end the
 	// person's sessions in that organization and anything else it keeps for them there.
 	MemberRemoved func(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) error
+	// StorageQuota returns the organization's storage limit (nil: none). It runs on every page
+	// load: keep it cheap.
+	StorageQuota func(ctx context.Context, orgID uuid.UUID) (*StorageQuota, error)
+}
+
+// StorageQuota is a storage limit set by a distribution (ADR 0026). The engine shows it and
+// enforces nothing; a distribution enforces it at ingest (collector.Identity.Discard).
+type StorageQuota struct {
+	LimitBytes uint64
+	// UsedBytes counts against the limit when it is shared beyond this organization; 0 means
+	// the organization's own storage.
+	UsedBytes uint64
+	Label     string
+	// Detail is one line on how the limit is made up.
+	Detail   string
+	URL      string
+	URLLabel string
+	// Notice is shown as a banner on every page while set.
+	Notice string
 }
 
 // Menu is a distribution's additions to the person's menu.

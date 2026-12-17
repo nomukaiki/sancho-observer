@@ -168,6 +168,27 @@ message GetCurrentUserResponse {
   // True when the organization is fixed by the address the app is served from: X-Sancho-Org
   // is ignored and the client offers no organization switcher.
   bool organization_pinned = 17;
+  // The organization's storage limit, where the deployment sets one
+  // (monitor.Options.StorageQuota). Unset: no limit.
+  StorageQuota storage_quota = 18;
+}
+
+// A storage limit set by the deployment (ADR 0026). The engine enforces none.
+message StorageQuota {
+  uint64 limit_bytes = 1;
+  // What counts against the limit when it is shared beyond this organization; 0 means the
+  // organization's own storage (UsageService.GetUsage stored_bytes).
+  uint64 used_bytes = 2;
+  // Short name, for example "Free".
+  string label = 3;
+  // One line on how the limit is made up.
+  string detail = 4;
+  // Where to get more storage, and its label.
+  string url = 5;
+  string url_label = 6;
+  // Shown as a banner on every page while set, for example when new events are ignored at
+  // the limit.
+  string notice = 7;
 }
 
 message UpdateOrganizationRequest {

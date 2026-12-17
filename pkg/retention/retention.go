@@ -58,10 +58,35 @@ func Restamp(ctx context.Context, ch driver.Conn, serverIDs []uuid.UUID, eventDa
 			[]any{rollupDays, ids, rollupDays}},
 		{`ALTER TABLE feedback UPDATE retention_days = ? WHERE has(arrayMap(x -> toUUID(x), ?), server_id) AND retention_days != ?`,
 			[]any{eventDays, ids, eventDays}},
+		// Storage usage leaves with the events it measures (ADR 0026).
+		{`ALTER TABLE usage_daily UPDATE retention_days = ? WHERE has(arrayMap(x -> toUUID(x), ?), server_id) AND retention_days != ?`,
+			[]any{eventDays, ids, eventDays}},
 	}
 	for _, s := range stmts {
 		if err := ch.Exec(ctx, s.sql, s.args...); err != nil {
 			return fmt.Errorf("restamp retention: %w", err)
+		}
+	}
+	return nil
+}
+
+// serverTables are the ClickHouse tables keyed by server_id.
+var serverTables = []string{"events", "events_1m", "catalog_snapshots", "catalog_versions", "feedback", "usage_daily"}
+
+// Purge deletes everything stored in ClickHouse for the given servers, for example after a
+// distribution deleted their organization (account.Store.DeleteOrganization). It submits
+// mutations and returns without waiting for them.
+func Purge(ctx context.Context, ch driver.Conn, serverIDs []uuid.UUID) error {
+	if len(serverIDs) == 0 {
+		return nil
+	}
+	ids := make([]string, len(serverIDs))
+	for i, id := range serverIDs {
+		ids[i] = id.String()
+	}
+	for _, t := range serverTables {
+		if err := ch.Exec(ctx, `ALTER TABLE `+t+` DELETE WHERE has(arrayMap(x -> toUUID(x), ?), server_id)`, ids); err != nil {
+			return fmt.Errorf("purge %s: %w", t, err)
 		}
 	}
 	return nil

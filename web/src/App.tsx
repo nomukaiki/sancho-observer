@@ -22,6 +22,7 @@ import { Windmill } from "./components/Windmill";
 import { ThemeSwitch } from "./components/ThemeSwitch";
 import { BuildVersion } from "./components/BuildVersion";
 import { UserMenu } from "./components/UserMenu";
+import { Usage } from "./pages/Usage";
 import { Role, type GetCurrentUserResponse, type Invitation } from "./gen/sancho/account/v1/account_pb";
 
 type Boot =
@@ -106,8 +107,16 @@ export function App() {
     <>
       <TopBar section={section} me={me} onSwitchOrg={switchOrg} onSignOut={canSignOut ? doSignOut : undefined} />
       {isUser && me!.invitations.length > 0 && <InvitationBanner invitations={me!.invitations} onJoined={switchOrg} />}
+      {me?.storageQuota?.notice && (
+        <div className="banner warning" role="status">
+          <span>{me.storageQuota.notice}</span>
+          <a href="#/usage">See usage</a>
+        </div>
+      )}
       {section === "settings" || section === "team" ? (
         <Settings me={me} section={section === "team" ? "people" : id} onChanged={load} onLeft={() => switchOrg("")} />
+      ) : section === "usage" ? (
+        <Usage me={me} />
       ) : section === "dashboards" ? (
         id ? <DashboardView id={id} /> : <Dashboards />
       ) : section === "servers" && id ? (
@@ -161,6 +170,7 @@ function TopBar({
         <nav>
           <a href="#/" className={!["settings", "dashboards", "team", "usage"].includes(section) ? "active" : undefined}>MCP servers</a>
           <a href="#/dashboards" className={section === "dashboards" ? "active" : undefined}>Dashboards</a>
+          <a href="#/usage" className={section === "usage" ? "active" : undefined}>Usage</a>
           <a href="#/settings" className={section === "settings" || section === "team" ? "active" : undefined}>Settings</a>
         </nav>
       )}
