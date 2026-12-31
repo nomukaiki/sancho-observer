@@ -448,6 +448,8 @@ td.tone-warning { color: var(--warning-ink); font-weight: 600; }
 .env-field { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
 .env-field .key { align-self: center; font-size: 12.5px; color: var(--text-secondary); background: none; padding: 0; }
 .env-field .val { padding: 8px 10px; background: var(--surface-2); border-radius: 7px; word-break: break-all; user-select: all; }
+.env-field .val.masked { user-select: none; }
+.env-field .actions { display: flex; gap: 8px; }
 @media (max-width: 640px) { .env-field { grid-template-columns: minmax(0, 1fr) auto; } .env-field .key { grid-column: 1 / -1; } }
 .notice.warn { background: var(--status-bg-warning); border-color: transparent; color: var(--warning-ink); }
 button.small { padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }

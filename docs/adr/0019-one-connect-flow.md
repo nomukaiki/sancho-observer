@@ -20,7 +20,9 @@ person had to finish with shell commands.
    revokes tokens.
 2. **The person holds the token.** It is shown once, to the signed-in person, as
    `SANCHO_TOKEN` and `SANCHO_ENDPOINT` fields with copy buttons, and is kept only in
-   component state. The SDK prompt for the coding agent leaves the variables' values alone.
+   component state. The token is masked (only its public prefix is readable) until the person
+   chooses "View"; "Copy" works without revealing it. The SDK prompt for the coding agent
+   leaves the variables' values alone.
 3. **One SDK prompt for every language.** The agent works out the server's language and picks
    the matching SDK from the list in the prompt, so the person no longer picks a language
    first. Per-language instructions stay under "Do it by hand".
