@@ -49,7 +49,7 @@ export function ConnectSteps({
     <>
       <Step n={first} title="Put the token in your server's environment" state={ready}>
         {token ? (
-          <EnvFields token={token} />
+          <EnvFields key={token} token={token} />
         ) : onCreateToken ? (
           <CreateTokenButton onCreate={onCreateToken} />
         ) : (
@@ -98,21 +98,34 @@ function CreateTokenButton({ onCreate }: { onCreate: () => Promise<void> }) {
   );
 }
 
-/** The two variables the SDK reads, each with its own copy button. */
+/** Hides the secret part of a token; the prefix stays so it can be matched to the token table. */
+function maskToken(token: string): string {
+  const prefix = /^sancho_[^_]+_/.exec(token)?.[0] ?? "";
+  return prefix + "•".repeat(24);
+}
+
+/**
+ * The two variables the SDK reads, each with its own copy button. The token is masked until the
+ * person chooses to view it, so it isn't exposed on a shared screen; copying works either way.
+ */
 export function EnvFields({ token }: { token: string }) {
   const endpoint = collectorEndpoint();
+  const [shown, setShown] = useState(false);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="notice warn small">
-        Copy the token now: it is shown only once, and Sancho keeps only a hash of it. If you lose it, create another one in
-        the server's Setup &amp; tokens tab.
+        Copy the token now: you can't get it again after you leave this page, and Sancho keeps only a hash of it. If you
+        lose it, create another one in the server's Setup &amp; tokens tab.
       </div>
       <div className="env-field">
         <code className="key">SANCHO_TOKEN</code>
-        <code className="val" aria-label="Ingest token">
-          {token}
-        </code>
-        <CopyButton text={token} />
+        <code className={shown ? "val" : "val masked"}>{shown ? token : maskToken(token)}</code>
+        <div className="actions">
+          <button type="button" aria-label={shown ? "Hide token" : "View token"} onClick={() => setShown((v) => !v)}>
+            {shown ? "Hide" : "View"}
+          </button>
+          <CopyButton text={token} />
+        </div>
       </div>
       <div className="env-field">
         <code className="key">SANCHO_ENDPOINT</code>
